@@ -58,12 +58,18 @@ export class DataClient {
   constructor(private transport: Transport, private persistence?: Persistence, private onSaved?: (writes: Write[]) => void) {}
 
   // ------------------------------------------------------------ session
+  /** Makes everything wait as soon as the account changes, until `setUser` says who is signed in. */
+  hold() {
+    if (!this.started) return;
+    this.started = false;
+    this.ready = new Promise<void>(resolve => { this.markReady = resolve; });
+  }
   /** Each account has its own local copy and queue. Nothing is read or sent until we know who is signed in. */
   async setUser(uid: string | null) {
     if (this.started && uid === this.uid) return;
     const session = ++this.session;
     this.saveNow();
-    if (this.started) this.ready = new Promise<void>(resolve => { this.markReady = resolve; });
+    this.hold();
     this.uid = uid; this.cache.clear(); this.pending = []; this.epochs.clear(); this.retry = 0;
     const stored = uid && this.persistence ? await this.persistence.load(uid).catch(() => null) : null;
     if (session !== this.session) return;
@@ -315,7 +321,7 @@ export class DataClient {
     this.flushing = true;
     const session = this.session;
     try {
-      while (this.pending.length && this.network && session === this.session) {
+      while (this.pending.length && this.network && this.started && session === this.session) {
         const batch = this.pending[0];
         const done = await this.alone(async () => {
           // Another tab may have sent it already.

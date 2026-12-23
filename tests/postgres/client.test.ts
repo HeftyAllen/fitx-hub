@@ -152,6 +152,31 @@ describe("offline", () => {
   });
 });
 
+describe("changing accounts", () => {
+  it("waits for the new sign-in instead of refusing what happens straight after it", async () => {
+    const client = await db.client("ann"); await client.setUser(null);
+    client.hold();
+    const save = F.setDoc(log(client, "first"), { v: 1 }), read = F.getDoc(log(client, "first")), view = record(logs(client));
+    let settled = 0; void save.then(() => settled++, () => settled++); void read.then(() => settled++, () => settled++);
+    await wait(80); expect(settled).toBe(0); expect(view.errors).toEqual([]);
+    await client.setUser("ann"); await save; expect((await read).metadata).toBeTruthy();
+    expect((await F.getDoc(log(await db.client("ann"), "first"))).data()).toEqual({ v: 1 });
+    await until(() => view.last()?.ids.includes("first") && !view.last().pending);
+  });
+  it("leaves nothing hanging when the account changes twice in a row", async () => {
+    const client = await db.client("ann", { persistence: memory() });
+    const first = client.setUser("bob"), read = F.getDoc(log(client, "x")); void client.setUser("ann"); await first;
+    await Promise.race([read, wait(2000).then(() => { throw new Error("still waiting"); })]);
+    client.hold(); client.hold(); const save = F.setDoc(log(client, "y"), { v: 2 }); await client.setUser("ann"); await save;
+  });
+  it("never sends one person's waiting changes as someone else", async () => {
+    const wire = { up: true }, disk = memory(), client = await db.client("ann", { wire, persistence: disk });
+    wire.up = false; void F.setDoc(log(client, "mine"), { v: 1 }).catch(() => {}); await wait(30);
+    client.hold(); wire.up = true; client.resync(); await wait(120);
+    expect(disk.batches.size).toBe(1); expect((await F.getDoc(log(await db.client("ann"), "mine"))).exists()).toBe(false);
+  });
+});
+
 describe("transactions", () => {
   it("retries when someone else got there first, so no change is lost", async () => {
     await F.setDoc(log(await db.client("ann"), "n"), { n: 0 });

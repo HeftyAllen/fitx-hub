@@ -66,6 +66,8 @@ export function createLiveClient(app: FirebaseApp, auth: Auth) {
     current = uid;
     const enter = () => { if (current === uid) void client.setUser(uid); };
     if (!uid || E2E || !navigator.onLine) { enter(); return; }
+    // Bringing records across takes a moment. Anything the app does meanwhile waits for it rather than being refused.
+    client.hold();
     const own = bringOwnData(async () => (await import("firebase/firestore")).getFirestore(app), uid, call).catch(error => console.warn("[data] own records not brought across yet", error));
     void Promise.race([own, new Promise(resolve => setTimeout(resolve, 15_000))]).then(enter);
   });
