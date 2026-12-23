@@ -26,11 +26,11 @@ export default function SetLoggerDemo({ ctaTo, ctaLabel }: { ctaTo: string; ctaL
   };
 
   return (
-    <section aria-label="Try logging a set" className="member-card p-5 sm:p-6">
+    <section aria-label="Try logging a set" className="member-card landing-card [--natural:372px]">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold">Barbell bench press</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Try it. This is how a workout feels in the app.</p>
+          <p className="landing-card-hint mt-1 text-xs text-muted-foreground">Try it. This is how a workout feels in the app.</p>
         </div>
         <div className="relative h-12 w-12 shrink-0" role="img" aria-label={rest ? `${rest} seconds of rest left` : `${logged} of ${SETS.length} sets logged`}>
           <svg viewBox="0 0 48 48" className="h-full w-full -rotate-90" aria-hidden="true">
@@ -44,27 +44,27 @@ export default function SetLoggerDemo({ ctaTo, ctaLabel }: { ctaTo: string; ctaL
         </div>
       </div>
 
-      <ol className="mt-5 space-y-2">
+      <ol className="landing-sets">
         {SETS.map((set, index) => {
           const complete = index < logged;
           return (
-            <li key={index} className={`flex h-14 items-center justify-between gap-3 rounded-xl border px-4 text-sm transition-colors ${complete ? "border-success/40 bg-success/10" : "border-border bg-secondary/50"}`}>
+            <li key={index} className={`flex min-h-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl border px-3 text-sm sm:px-4 transition-colors ${complete ? "border-success/40 bg-success/10" : "border-border bg-secondary/50"}`}>
               <span className="font-medium">Set {index + 1}</span>
               <span className="tabular-nums text-muted-foreground">{set.reps} × {set.kg} kg</span>
               {complete
                 ? <span className="inline-flex w-[84px] items-center justify-end gap-1.5 text-xs font-semibold text-success"><Check size={15} />Logged</span>
-                : <button type="button" onClick={logSet} disabled={index !== logged} aria-label={`Log set ${index + 1}`} className="member-action w-[84px] !px-0 disabled:opacity-35">Log set</button>}
+                : <button type="button" onClick={logSet} disabled={index !== logged} aria-label={`Log set ${index + 1}`} className="member-action h-[min(40px,calc(100%-6px))] w-[84px] !p-0 disabled:opacity-35">Log set</button>}
             </li>
           );
         })}
       </ol>
 
-      <div className="mt-5 flex min-h-11 items-center justify-between gap-4" aria-live="polite">
+      <div className="landing-card-foot flex min-h-9 items-center justify-between gap-4" aria-live="polite">
         <p className="whitespace-nowrap text-sm text-muted-foreground"><strong className="mr-1.5 whitespace-nowrap text-lg font-semibold tabular-nums text-foreground sm:text-xl">{volume.toLocaleString()} kg</strong>lifted</p>
         {done && (
           <div className="flex shrink-0 items-center gap-1">
             <button type="button" onClick={() => setLogged(1)} aria-label="Start the demo again" className="member-icon-button"><RotateCcw size={16} /></button>
-            <Link to={ctaTo} className="member-action whitespace-nowrap !px-3.5">{ctaLabel}</Link>
+            <Link to={ctaTo} className="member-action whitespace-nowrap !px-3.5 !py-2.5">{ctaLabel}</Link>
           </div>
         )}
       </div>
