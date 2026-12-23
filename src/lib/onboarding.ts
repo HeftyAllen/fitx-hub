@@ -10,7 +10,7 @@ export const onboardingProfileSchema = z.object({
   dietaryPrefs: z.array(z.string()), equipmentAccess: z.array(z.string()),
 });
 export type OnboardingProfile = z.infer<typeof onboardingProfileSchema>;
-const draftSchema = z.object({ version: z.literal(1), step: z.number().int().min(0).max(7), profile: onboardingProfileSchema });
+const draftSchema = z.object({ version: z.literal(1), step: z.number().int().min(0).max(7), agreed: z.boolean().default(false), profile: onboardingProfileSchema });
 export const onboardingDraftKey = (uid: string) => `fitx:onboarding:${uid}`;
 
 export function defaultOnboardingProfile(name = ""): OnboardingProfile {
@@ -65,20 +65,22 @@ export function firstIncompleteStep(profile: OnboardingProfile): number | null {
 }
 
 export function readOnboardingDraft(uid: string, name = "") {
-  const fallback = { step: 0, profile: defaultOnboardingProfile(name) };
+  const fallback = { step: 0, agreed: false, profile: defaultOnboardingProfile(name) };
   try {
     const saved = sessionStorage.getItem(onboardingDraftKey(uid));
     if (!saved) return fallback;
     const result = draftSchema.safeParse(JSON.parse(saved));
     if (!result.success) return fallback;
     const incomplete = firstIncompleteStep(result.data.profile);
-    return { profile: result.data.profile, step: incomplete === null ? result.data.step : Math.min(result.data.step, incomplete) };
+    // Nobody carries on past the first screen without having agreed there.
+    const { agreed, profile, step } = result.data;
+    return { agreed, profile, step: !agreed ? 0 : incomplete === null ? step : Math.min(step, incomplete) };
   } catch { return fallback; }
 }
 
 export function onboardingSaveError(error: unknown): string {
   const code = (error as { code?: string })?.code;
-  if (code === "permission-denied") return "Your profile could not be saved because access was denied. Ask the app administrator to check your account and Firebase permissions, then retry. Your answers are still here.";
+  if (code === "permission-denied") return "Your profile could not be saved because access was denied. Please contact support, then retry. Your answers are still here.";
   if (code === "unauthenticated") return "Your sign-in session expired. Sign in again with the same account to continue setup.";
   return "We couldn't save your profile. Check your connection and try again. Your answers are still here.";
 }

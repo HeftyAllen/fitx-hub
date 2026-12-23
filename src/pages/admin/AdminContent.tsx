@@ -120,7 +120,7 @@ export default function AdminContent() {
         setResults(list.length ? list : MEAL_FALLBACK);
       }
     } catch (e: any) {
-      toast.error(e?.message === "DAILY_LIMIT_REACHED" ? "API limit reached — using offline catalogue" : "Search failed — using offline catalogue");
+      toast.error(e?.message === "DAILY_LIMIT_REACHED" ? "Today's search limit is reached. Showing the built-in list." : "Search failed. Showing the built-in list.");
       setResults(tab === "workouts" ? EX_FALLBACK : MEAL_FALLBACK);
     } finally { setBusy(false); }
   }
@@ -187,9 +187,9 @@ export default function AdminContent() {
     <div className="space-y-8">
       <header className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">Content library</h1>
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl">Plan studio</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Search {isWorkout ? "ExerciseDB" : "Spoonacular"} and drop results straight into a plan.
+            Find {isWorkout ? "exercises" : "recipes"}, add them to a plan and publish it for members.
           </p>
         </div>
         <div className="flex gap-2">
@@ -275,7 +275,7 @@ export default function AdminContent() {
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input className="pl-9" placeholder={isWorkout ? "Search ExerciseDB…" : "Search Spoonacular…"}
+                    <Input className="pl-9" placeholder={isWorkout ? "Search exercises…" : "Search recipes…"}
                       value={q} onChange={e => setQ(e.target.value)}
                       onKeyDown={e => e.key === "Enter" && runSearch()} />
                   </div>

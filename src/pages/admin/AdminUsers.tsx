@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  collection, deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, setDoc,
-} from "@/lib/data/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, usingPostgres } from "@/lib/data/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +32,12 @@ import { toast } from "sonner";
 import Papa from "papaparse";
 import { ROLE_META, type AdminRole } from "@/lib/permissions";
 import { useOnline } from "@/hooks/useOnline";
+import { useSearchParams } from "react-router-dom";
+import { sectionLabel } from "@/components/admin/AdminLayout";
+import { activeThisWeek, joinedThisWeek, setupUnfinished } from "@/lib/member-counts";
+import { eraseMember } from "@/lib/erase-member";
+import { savedGoal } from "@/lib/goals";
+import { formatHeight, formatWeight, profileCm, profileKg, type UnitSystem } from "@/lib/units";
 import { useAdmin } from "@/hooks/useAdmin";
 
 interface UserRow {
@@ -52,11 +56,14 @@ interface UserRow {
 const ROLES = ["admin", "moderator", "staff", "coach", "readonly"] as const;
 type Role = typeof ROLES[number];
 
-type FilterKey = "all" | "staff" | "online" | "suspended";
+type FilterKey = "all" | "staff" | "online" | "new" | "active" | "setup" | "suspended";
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: "all", label: "Everyone" },
   { key: "staff", label: "Team" },
   { key: "online", label: "Active now" },
+  { key: "new", label: "New this week" },
+  { key: "active", label: "Active this week" },
+  { key: "setup", label: "Setup incomplete" },
   { key: "suspended", label: "Suspended" },
 ];
 
@@ -133,7 +140,10 @@ export default function AdminUsers() {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [admins, setAdmins] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<FilterKey>("all");
+  // The overview links straight to a filtered list.
+  const [params, setParams] = useSearchParams();
+  const filter = FILTERS.find(item => item.key === params.get("show"))?.key ?? "all";
+  const setFilter = (key: FilterKey) => setParams(key === "all" ? {} : { show: key }, { replace: true });
   const [loading, setLoading] = useState(true);
   const [inviteFor, setInviteFor] = useState<UserRow | null>(null);
   const [inviteRole, setInviteRole] = useState<Role>("moderator");
@@ -146,11 +156,15 @@ export default function AdminUsers() {
   useEffect(() => {
     if (!profileFor) { setProfileData(null); return; }
     setProfileLoading(true);
-    getDoc(doc(db, "users", profileFor.uid, "profile", "data"))
-      .then(snap => setProfileData(snap.exists() ? snap.data() : {}))
-      .catch(() => setProfileData({}))
-      .finally(() => setProfileLoading(false));
+    let current = true;
+    const latest = getDocs(query(collection(db, "users", profileFor.uid, "weightLogs"), orderBy("date", "desc"), limit(1))).then(snap => Number(snap.docs[0]?.data().weight) || null).catch(() => null);
+    Promise.all([getDoc(doc(db, "users", profileFor.uid, "profile", "data")), latest])
+      .then(([snap, kg]) => { if (current) setProfileData({ ...(snap.data() ?? {}), latestKg: kg }); })
+      .catch(() => { if (current) setProfileData(null); })
+      .finally(() => { if (current) setProfileLoading(false); });
+    return () => { current = false; };
   }, [profileFor]);
+  const units: UnitSystem = profileData?.units === "imperial" ? "imperial" : "metric";
 
   // Live admins map
   useEffect(() => {
@@ -167,7 +181,8 @@ export default function AdminUsers() {
     const unsub = onSnapshot(
       collection(db, "users"),
       (snap) => {
-        const out: UserRow[] = snap.docs.map(d => {
+        // Accounts their owner deleted leave an empty marker behind in Firestore.
+        const out: UserRow[] = snap.docs.filter(d => !d.data().deleted).map(d => {
           const data = d.data() as any;
           return {
             uid: d.id,
@@ -205,6 +220,9 @@ export default function AdminUsers() {
       .filter(r => {
         if (filter === "staff") return !!r.role;
         if (filter === "online") return isOnline(r.lastLoginAt);
+        if (filter === "new") return joinedThisWeek(r);
+        if (filter === "active") return activeThisWeek(r);
+        if (filter === "setup") return setupUnfinished(r);
         if (filter === "suspended") return !!r.suspended;
         return true;
       })
@@ -224,6 +242,7 @@ export default function AdminUsers() {
 
   const counts: Record<FilterKey, number> = {
     all: stats.total, staff: stats.admins, online: stats.online, suspended: stats.suspended,
+    new: rows.filter(joinedThisWeek).length, active: rows.filter(activeThisWeek).length, setup: rows.filter(setupUnfinished).length,
   };
 
   async function setRole(uid: string, role: string | null) {
@@ -272,10 +291,9 @@ export default function AdminUsers() {
   async function removeUser(uid: string) {
     if (!canManageSystem || !online) return;
     try {
-      await deleteDoc(doc(db, "users", uid, "profile", "data"));
-      await deleteDoc(doc(db, "users", uid));
-      logActivity("admin.user.delete", { uid });
-      toast.success("User data removed");
+      await eraseMember(uid);
+      if (!usingPostgres) logActivity("admin.user.delete", { uid });
+      toast.success("Everything stored for this member was deleted");
     } catch (e: any) { toast.error(e.message); }
     setDeleteFor(null);
   }
@@ -300,7 +318,7 @@ export default function AdminUsers() {
           <MoreHorizontal size={16} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-52 [&_[role=menuitem]]:gap-2.5">
         <DropdownMenuLabel className="truncate text-xs">{r.email ?? r.uid}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!canManageSystem} onClick={() => setProfileFor(r)}>
@@ -309,8 +327,8 @@ export default function AdminUsers() {
         <DropdownMenuItem onClick={() => { navigator.clipboard?.writeText(r.memberCode ?? r.uid); toast.success("Member ID copied"); }}>
           <Copy size={14} /> Copy member ID
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => { navigator.clipboard?.writeText(r.uid); toast.success("UID copied"); }}>
-          <Copy size={14} /> Copy UID
+        <DropdownMenuItem onClick={() => { navigator.clipboard?.writeText(r.uid); toast.success("Account ID copied"); }}>
+          <Copy size={14} /> Copy account ID
         </DropdownMenuItem>
         {r.email && (
           <DropdownMenuItem onClick={() => { navigator.clipboard?.writeText(r.email!); toast.success("Email copied"); }}>
@@ -363,7 +381,7 @@ export default function AdminUsers() {
             <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">
               <Radio size={10} className="animate-pulse" /> Live directory
             </div>
-            <h1 className="text-3xl font-black tracking-tight md:text-4xl">People</h1>
+            <h1 className="text-3xl font-black tracking-tight md:text-4xl">{sectionLabel("users", currentRole)}</h1>
             <p className="mt-1 max-w-lg text-sm text-muted-foreground">
               {currentRole === "moderator" ? "Review member summaries and manage suspensions. Private fitness profiles and team roles are restricted." : "Manage members, team roles and invitations in one place."}
             </p>
@@ -389,7 +407,7 @@ export default function AdminUsers() {
           <Input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search name, email or UID…"
+            placeholder="Search name, email or member ID…"
             className="h-11 rounded-xl pl-9 pr-9"
           />
           {search && (
@@ -632,6 +650,8 @@ export default function AdminUsers() {
 
           {profileLoading ? (
             <div className="p-5"><Skeleton className="h-40 w-full" /></div>
+          ) : !profileData ? (
+            <p role="alert" className="p-5 text-sm text-destructive">This profile could not load. Check your connection and open it again.</p>
           ) : (
             <div className="max-h-[60vh] overflow-y-auto divide-y divide-border">
               {[
@@ -641,11 +661,11 @@ export default function AdminUsers() {
                 ["Setup", profileFor?.onboardingCompleted === true ? "Completed" : profileFor?.onboardingCompleted === false ? "Incomplete" : "Not recorded"],
                 ["Joined", fmtDate(profileFor?.createdAt)],
                 ["Last seen", fmtRelative(profileFor?.lastLoginAt)],
-                ["Goal", profileData?.goal ?? profileData?.goalType ?? "—"],
+                ["Goal", (profileData && savedGoal(profileData)) || "—"],
                 ["Activity level", profileData?.activityLevel ?? "—"],
-                ["Units", profileData?.units ?? "metric"],
-                ["Height", profileData?.height ?? "—"],
-                ["Weight", profileData?.weight ?? "—"],
+                ["Units", units === "imperial" ? "Pounds and feet" : "Kilograms and centimetres"],
+                ["Height", formatHeight(profileCm(profileData), units)],
+                ["Latest weight", formatWeight(profileData?.latestKg ?? profileKg(profileData), units)],
                 ["Gender", profileData?.gender ?? "—"],
                 ["Daily calories", profileData?.targets?.calories ?? profileData?.calorieTarget ?? "—"],
               ].map(([k, v]) => (
@@ -670,7 +690,7 @@ export default function AdminUsers() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this member's data?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the stored profile and activity for {deleteFor?.email ?? deleteFor?.uid}. Their sign-in account remains until removed from authentication.
+              This permanently deletes everything stored for {deleteFor?.email ?? deleteFor?.uid}: profile, workouts, meals, weights, photos, tickets and messages. It can't be undone. Their sign-in still exists, so they could start again with an empty account.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

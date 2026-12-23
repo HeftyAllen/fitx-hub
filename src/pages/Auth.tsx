@@ -86,7 +86,7 @@ export default function Auth() {
       const code = err?.code || "";
       console.warn("[auth] Google sign-in failed", code);
       if (code === "auth/unauthorized-domain") {
-        setError(`This domain (${window.location.hostname}) isn't authorised in Firebase Auth settings yet.`);
+        setError("Google sign-in isn't available on this address yet. Use your email and password, or contact support.");
       } else if (code === "auth/account-exists-with-different-credential") {
         setError(authErrorMessage(err));
       } else {
@@ -161,6 +161,8 @@ export default function Auth() {
             <button type="submit" disabled={loading || signupPaused} className="member-action large w-full disabled:opacity-50">
               {loading ? "Please wait…" : resetting ? "Send reset link" : isSignUp ? "Sign Up" : "Sign In"}
             </button>
+
+            {isSignUp && !resetting && <p className="text-xs leading-relaxed text-muted-foreground">By creating an account you agree to the <Link to="/terms" className="font-medium text-foreground underline">terms of use</Link>. The <Link to="/privacy" className="font-medium text-foreground underline">privacy policy</Link> explains what we keep and why.</p>}
 
             {resetting && (
               <button type="button" onClick={() => { setMode("credentials"); setError(""); setNotice(""); }} className="w-full py-1 text-sm text-muted-foreground transition-colors hover:text-foreground">

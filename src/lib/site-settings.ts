@@ -19,6 +19,7 @@ const asset = z.string().trim().refine(safeAssetUrl).catch("").default("");
 const color = z.string().trim().refine(v => !v || validHsl(v)).catch("").default("");
 export const siteSettingsSchema = z.object({
   businessName: copy(DEFAULT_BRAND, 60), shortName: copy("", 20), tagline: copy("Make every day count.", 160),
+  legalName: copy("", 120),
   supportEmail: z.union([z.literal(""), z.string().email()]).catch("").default(""),
   supportUrl: z.string().trim().refine(safeExternalUrl).catch("").default(""),
   logoUrl: asset, darkLogoUrl: asset, faviconUrl: asset, heroImageUrl: asset,

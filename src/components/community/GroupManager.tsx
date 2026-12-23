@@ -55,7 +55,7 @@ export function CreateGroupDialog({ open, onOpenChange, onCreated }: { open: boo
       const result = await createCommunityGroup(db, user.uid, coachName, { name: parsed.data.name, description: parsed.data.description, tone: parsed.data.tone, coachId }, recipients);
       if (result.warning) toast.error(result.warning); else toast.success("Group created. Invited members can find it in Community.");
       setName(""); setDescription(""); setSelected([]); onCreated(result.id); onOpenChange(false);
-    } catch { setError("The group could not be created. Check your coaching role and Firebase rules."); }
+    } catch { setError("The group could not be created. Check your connection and that you still have the coach role, then try again."); }
     finally { setSaving(false); }
   }
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="community-dialog max-h-[90dvh] overflow-y-auto">

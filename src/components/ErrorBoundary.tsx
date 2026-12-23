@@ -1,6 +1,7 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { RefreshCw, Home, AlertTriangle } from "lucide-react";
 import { appRoute } from "@/lib/app-paths";
+import { reportError } from "@/lib/activity";
 
 interface Props { children: ReactNode }
 interface State { error: Error | null }
@@ -15,6 +16,7 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[crash]", error, info.componentStack);
+    reportError(error);
   }
 
   render() {

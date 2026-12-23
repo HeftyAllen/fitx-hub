@@ -195,9 +195,11 @@ export default function Landing() {
       <footer className="border-t border-border py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-sm text-muted-foreground sm:flex-row md:px-8">
           <p className="flex items-center gap-3"><img src={brand.logo} alt="" className="h-6 w-auto" />© {new Date().getFullYear()} {brand.name}{settings.footerText ? `, ${settings.footerText}` : ""}</p>
-          <nav aria-label="Footer" className="flex items-center gap-6">
+          <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <a href="#features" onClick={event => scrollToSection(event, "#features")} className="transition-colors hover:text-foreground">Features</a>
             <a href="#pricing" onClick={event => scrollToSection(event, "#pricing")} className="transition-colors hover:text-foreground">Pricing</a>
+            <Link to="/privacy" className="transition-colors hover:text-foreground">Privacy</Link>
+            <Link to="/terms" className="transition-colors hover:text-foreground">Terms</Link>
             <Link to="/auth" className="transition-colors hover:text-foreground">Sign in</Link>
           </nav>
         </div>

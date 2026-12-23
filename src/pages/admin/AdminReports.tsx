@@ -9,8 +9,10 @@ import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell,
 } from "recharts";
 import Papa from "papaparse";
+import { activityLabel } from "@/lib/activity";
+import { everyDay, type Bucket } from "@/lib/report-days";
 
-interface Bucket { day: string; count: number; }
+const daysAgo = (count: number) => { const date = new Date(); date.setDate(date.getDate() - count); return date; };
 
 function fmtDay(day: string) {
   const d = new Date(`${day}T00:00:00`);
@@ -37,6 +39,7 @@ export default function AdminReports() {
   const [signups, setSignups] = useState<Bucket[]>([]);
   const [activity, setActivity] = useState<Bucket[]>([]);
   const [topActions, setTopActions] = useState<{ action: string; count: number }[]>([]);
+  const [lastJoined, setLastJoined] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -44,28 +47,22 @@ export default function AdminReports() {
     (async () => {
       try {
         const usersSnap = await getDocs(collection(db, "users"));
-        const buckets: Record<string, number> = {};
-        for (const u of usersSnap.docs) {
-          const data = u.data();
-          const ts = data.createdAt?.toDate?.();
-          if (!ts || ts.getTime() < Date.now() - 30 * 86400000) continue;
-          const day = ts.toISOString().slice(0, 10);
-          buckets[day] = (buckets[day] ?? 0) + 1;
-        }
-        setSignups(Object.entries(buckets).sort().slice(-30).map(([day, count]) => ({ day, count })));
+        const joined = usersSnap.docs.filter(item => !item.data().deleted).map(item => item.data().createdAt?.toDate?.() as Date | undefined).filter((date): date is Date => !!date);
+        setSignups(everyDay(joined, daysAgo(29), new Date()));
+        setLastJoined(joined.sort((a, b) => b.getTime() - a.getTime())[0] ?? null);
       } catch { setError(true); }
 
       try {
         const snap = await getDocs(query(collection(db, "activityLogs"), orderBy("createdAt", "desc"), limit(1000)));
-        const dayB: Record<string, number> = {};
-        const actB: Record<string, number> = {};
+        const actB: Record<string, number> = {}, dates: Date[] = [];
         snap.forEach(d => {
-          const x = d.data();
-          const day = x.createdAt?.toDate?.()?.toISOString?.()?.slice(0, 10);
-          if (day) dayB[day] = (dayB[day] ?? 0) + 1;
-          if (x.action) actB[x.action] = (actB[x.action] ?? 0) + 1;
+          const x = d.data(), date = x.createdAt?.toDate?.();
+          if (date) dates.push(date);
+          if (x.action) { const label = activityLabel(x.action); actB[label] = (actB[label] ?? 0) + 1; }
         });
-        setActivity(Object.entries(dayB).sort().map(([day, count]) => ({ day, count })));
+        // With 1,000 events loaded there may be older ones, so start at the first full day we have.
+        const oldest = dates.at(-1), first = snap.size === 1000 && oldest && oldest > daysAgo(29) ? new Date(oldest.getFullYear(), oldest.getMonth(), oldest.getDate() + 1) : daysAgo(29);
+        setActivity(everyDay(dates, first, new Date()));
         setTopActions(Object.entries(actB).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([action, count]) => ({ action, count })));
       } catch { setError(true); }
 
@@ -77,8 +74,7 @@ export default function AdminReports() {
     const totalEvents = activity.reduce((s, b) => s + b.count, 0);
     const peak = activity.reduce<Bucket | null>((best, b) => (!best || b.count > best.count ? b : best), null);
     const signupTotal = signups.reduce((s, b) => s + b.count, 0);
-    const lastSignup = signups.length ? signups[signups.length - 1].day : null;
-    return { totalEvents, activeDays: activity.length, peak, signupTotal, lastSignup };
+    return { totalEvents, activeDays: activity.filter(b => b.count).length, days: activity.length, peak: peak?.count ? peak : null, signupTotal };
   }, [activity, signups]);
 
   const maxAction = topActions[0]?.count ?? 1;
@@ -95,27 +91,27 @@ export default function AdminReports() {
     <div className="space-y-6">
       <header>
         <h1 className="text-3xl font-black tracking-tight md:text-4xl">Reports</h1>
-        <p className="text-sm text-muted-foreground">Signups in the last 30 days and activity from the latest 1,000 recorded events.</p>
+        <p className="text-sm text-muted-foreground">Sign-ups and activity over the last 30 days.</p>
       </header>
 
       {error && <p role="alert" className="text-sm text-destructive">Some report data could not load. Figures below may be incomplete.</p>}
       {/* Headline stats — no chrome, just numbers */}
       <div className="grid grid-cols-2 gap-6 md:grid-cols-3">
-        <Stat label="Loaded events" value={totals.totalEvents} loading={loading} />
-        <Stat label="Active days" value={totals.activeDays} loading={loading} />
+        <Stat label="Things recorded" value={totals.totalEvents.toLocaleString()} loading={loading} />
+        <Stat label="Days with activity" value={totals.activeDays} sub={`of ${totals.days}`} loading={loading} />
         <Stat
-          label="Peak day"
+          label="Busiest day"
           value={totals.peak?.count ?? 0}
           sub={totals.peak ? `on ${fmtDay(totals.peak.day)}` : undefined}
           loading={loading}
         />
       </div>
 
-      {/* Signups — a single number, not a one-bar chart */}
+      {/* Signups */}
       <Card className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold">Signups</h2>
+            <h2 className="text-lg font-bold">Sign-ups</h2>
             <p className="text-xs text-muted-foreground">Last 30 days</p>
           </div>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={downloadCsv(signups, "signups")}>
@@ -126,11 +122,9 @@ export default function AdminReports() {
           <>
             <div className="mt-3 text-5xl font-black tabular-nums tracking-tight">{totals.signupTotal}</div>
             <p className="mt-2 text-sm text-muted-foreground">
-              {totals.lastSignup
-                ? `Most recent signup was recorded on ${new Date(`${totals.lastSignup}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}.`
-                : "No signups recorded in this window yet."}
+              {lastJoined ? `The newest member joined on ${lastJoined.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}.` : "Nobody has signed up yet."}
             </p>
-            {signups.length > 1 && (
+            {totals.signupTotal > 0 && (
               <div className="mt-4 h-28">
                 <ResponsiveContainer>
                   <BarChart data={signups}>
@@ -151,12 +145,12 @@ export default function AdminReports() {
       {/* Activity per day */}
       <Card className="p-5">
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-bold">Activity per day</h2>
+          <div><h2 className="text-lg font-bold">Activity per day</h2><p className="text-xs text-muted-foreground">Every day is shown, including quiet ones</p></div>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={downloadCsv(activity, "activity-per-day")}>
             <Download size={13} /> Export
           </Button>
         </div>
-        {loading ? <Skeleton className="h-64 w-full" /> : activity.length === 0 ? (
+        {loading ? <Skeleton className="h-64 w-full" /> : totals.totalEvents === 0 ? (
           <p className="py-12 text-center text-sm text-muted-foreground">No activity recorded yet.</p>
         ) : (
           <div className="h-64">
@@ -187,7 +181,7 @@ export default function AdminReports() {
       {/* Top actions with inline bars */}
       <Card className="p-5">
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-bold">Top actions</h2>
+          <h2 className="text-lg font-bold">What people do most</h2>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={downloadCsv(topActions, "top-actions")}>
             <Download size={13} /> Export
           </Button>
@@ -200,7 +194,7 @@ export default function AdminReports() {
           {!loading && topActions.map(a => (
             <div key={a.action}>
               <div className="flex items-baseline justify-between gap-3">
-                <span className="truncate font-mono text-xs">{a.action}</span>
+                <span className="truncate text-sm">{a.action}</span>
                 <span className="text-sm font-bold tabular-nums">{a.count}</span>
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary">

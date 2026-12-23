@@ -17,4 +17,6 @@ createRoot(root).render(
 );
 
 import { registerOfflineShell } from "./lib/offline/register";
+import { watchForErrors } from "./lib/activity";
+watchForErrors();
 void registerOfflineShell();

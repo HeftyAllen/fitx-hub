@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import {
   createContext,
   useCallback,
@@ -82,6 +83,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
               ...payload,
               date: Timestamp.fromMillis(dateMs),
             });
+            void logActivity("workout.complete");
             await saveNewRecords(entry);
           },
           retryFailed,

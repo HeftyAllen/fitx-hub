@@ -89,7 +89,7 @@ export const SECTION_META: Record<
   reports: {
     label: "Reports",
     icon: BarChart3,
-    desc: "Explore real recorded data",
+    desc: "Sign-ups and activity over time",
   },
   settings: {
     label: "Platform settings",
@@ -97,6 +97,13 @@ export const SECTION_META: Record<
     desc: "Branding and platform controls",
   },
 };
+
+/** One name per page, used by the menu, the breadcrumb and the page's own heading. */
+export function sectionLabel(section: AdminSection, role?: string | null) {
+  if (section === "users" && role === "moderator") return "Member safety";
+  if (section === "coaching" && role === "admin") return "Coach assignments";
+  return SECTION_META[section].label;
+}
 
 export default function AdminLayout() {
   const { role, sections } = useAdmin();
@@ -146,7 +153,7 @@ export default function AdminLayout() {
       </p>
       <nav aria-label={`${meta.label} navigation`} className="space-y-1 flex-1">
         {sections.map((s) => {
-          const { icon: Icon, label } = SECTION_META[s];
+          const { icon: Icon } = SECTION_META[s];
           return (
             <NavLink
               key={s}
@@ -159,11 +166,7 @@ export default function AdminLayout() {
             >
               <Icon size={18} />
               <span>
-                {s === "users" && role === "moderator"
-                  ? "Member safety"
-                  : s === "coaching" && role === "admin"
-                    ? "Coach assignments"
-                    : label}
+                {sectionLabel(s, role)}
               </span>
             </NavLink>
           );
@@ -242,7 +245,7 @@ export default function AdminLayout() {
               className="text-muted-foreground hidden sm:block"
             />
             <span className="text-sm font-semibold truncate">
-              {SECTION_META[active].label}
+              {sectionLabel(active, role)}
             </span>
           </div>
           <div className="flex items-center gap-2">

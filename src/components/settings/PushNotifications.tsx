@@ -12,7 +12,7 @@ const COPY: Record<PushStatus, string> = {
   denied: "Notifications are blocked. Allow them in your browser's site settings.",
   unsupported: "This browser does not support push notifications.",
   "open-in-new-tab": "Open FitX Journey in its own tab to enable notifications.",
-  "not-configured": "Web push needs to be enabled on the Firebase Messaging connection.",
+  "not-configured": "Notifications are not set up for this app yet.",
 };
 
 export default function PushNotifications({ preferences }: { preferences: PushPreferences }) {

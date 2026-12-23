@@ -81,7 +81,7 @@ export default function AccountSecurity() {
     setDeleting(true);
     try {
       await deleteAccount(usesPassword ? delPw : undefined);
-      toast.success("Your account has been deleted");
+      toast.success("Your account and everything in it has been deleted");
       navigate("/", { replace: true });
     } catch (err: any) {
       toast.error(friendly(err));
@@ -225,7 +225,7 @@ export default function AccountSecurity() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold leading-snug text-destructive">Delete account</p>
-            <p className={rowDesc}>Permanently removes your sign-in and stops all access</p>
+            <p className={rowDesc}>Permanently removes your account and everything in it</p>
           </div>
           <ChevronRight size={16} className={`shrink-0 mt-0.5 text-muted-foreground transition-transform ${delOpen ? "rotate-90" : ""}`} />
         </Button>
@@ -240,7 +240,7 @@ export default function AccountSecurity() {
             >
               <div className="px-4 pb-5 space-y-3 sm:px-5">
                 <p className="text-xs text-muted-foreground">
-                  This can't be undone. You'll be signed out immediately and won't be able to sign in again with this email.
+                  This can't be undone. Your profile, workouts, meals, weights, photos, messages and support tickets will be deleted, and you'll be signed out.
                 </p>
                 {usesPassword && (
                   <input

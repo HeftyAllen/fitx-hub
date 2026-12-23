@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Users, Plus, CheckCircle2, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { sectionLabel } from "@/components/admin/AdminLayout";
 import CoachProgrammeStudio from "@/components/admin/CoachProgrammeStudio";
 import type { CoachAssignment } from "@/lib/coaching";
 type Row = DocumentData & { id: string };
@@ -31,7 +32,7 @@ export default function AdminCoaching() {
   const online = useOnline();
   const [assignments, setAssignments] = useState<CoachAssignment[]>([]);
   const [members, setMembers] = useState<Row[]>([]);
-  const [coaches, setCoaches] = useState<Row[]>([]);
+  const [team, setTeam] = useState<Row[] | null>(null);
   const [notes, setNotes] = useState<Row[]>([]);
   const [active, setActive] = useState<string>("");
   const [memberId, setMemberId] = useState("");
@@ -74,9 +75,8 @@ export default function AdminCoaching() {
       );
       stops.push(
         onSnapshot(
-          query(collection(db, "admins"), where("role", "==", "coach")),
-          (snap) =>
-            setCoaches(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
+          collection(db, "admins"),
+          (snap) => setTeam(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
           () => setError("Could not load coaches."),
         ),
       );
@@ -98,6 +98,11 @@ export default function AdminCoaching() {
       () => setError("Could not load these check-ins."),
     );
   }, [active]);
+  const nameOf = (id: string) => { const person = members.find((m) => m.id === id); return String(person?.name || person?.email || id); };
+  const byName = (a: Row, b: Row) => nameOf(a.id).localeCompare(nameOf(b.id), undefined, { sensitivity: "base" });
+  const coaches = (team ?? []).filter((person) => person.role === "coach").sort(byName);
+  // Team members and deleted accounts can't be given a coach.
+  const assignable = members.filter((m) => !m.deleted && !team?.some((person) => person.id === m.id)).sort(byName);
   const selected = assignments.find((r) => r.id === active);
   async function assign() {
     if (!canManageSystem || !online || !memberId || !coachId) return;
@@ -167,14 +172,7 @@ export default function AdminCoaching() {
     <div className="space-y-6">
       <header className="flex flex-wrap justify-between items-end gap-4">
         <div>
-          <p className="text-[10px] uppercase tracking-widest workspace-accent mb-2 font-bold">
-            Coaching studio
-          </p>
-          <h1 className="text-3xl md:text-4xl">
-            {canManageSystem
-              ? "Connect members with coaches."
-              : "Your members. Their next milestone."}
-          </h1>
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl">{sectionLabel("coaching", role)}</h1>
           <p className="text-sm text-muted-foreground mt-3">
             {canManageSystem
               ? "Assign a member to a coach and review their check-ins."
@@ -208,6 +206,7 @@ export default function AdminCoaching() {
           <h2 className="text-sm mb-4 flex items-center gap-2">
             <Plus size={16} /> Assign a member
           </h2>
+          {team && !coaches.length && <p className="mb-4 rounded-xl bg-secondary p-4 text-sm">Nobody has the Coach role yet. Give someone the role in <Link to="/admin/users" className="font-semibold text-primary underline">Members & team</Link> first, then come back here.</p>}
           <div className="grid md:grid-cols-4 gap-3">
             <label className="text-xs">
               Member
@@ -218,10 +217,8 @@ export default function AdminCoaching() {
                 onChange={(e) => setMemberId(e.target.value)}
               >
                 <option value="">Select member</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name || m.email || m.id}
-                  </option>
+                {assignable.map((m) => (
+                  <option key={m.id} value={m.id}>{nameOf(m.id)}</option>
                 ))}
               </select>
             </label>
@@ -235,11 +232,7 @@ export default function AdminCoaching() {
               >
                 <option value="">Select coach</option>
                 {coaches.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {members.find((m) => m.id === c.id)?.name ||
-                      members.find((m) => m.id === c.id)?.email ||
-                      c.id}
-                  </option>
+                  <option key={c.id} value={c.id}>{nameOf(c.id)}</option>
                 ))}
               </select>
             </label>

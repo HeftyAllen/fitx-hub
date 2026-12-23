@@ -254,7 +254,7 @@ export default function Settings() {
     } catch (err: any) {
       console.error("[avatar upload]", err);
       toast.error(err?.code === "storage/unauthorized"
-        ? "Upload blocked — publish the storage rules in Firebase Console."
+        ? "Your photo could not be uploaded. Please contact support."
         : "Photo upload failed — check the storage bucket name in firebase.ts.");
     } finally {
       setPhotoUploading(false);

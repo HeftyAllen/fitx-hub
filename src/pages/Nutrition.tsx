@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef, useMemo } from "react";
 import FeatureGate from "@/components/member/FeatureGate";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
@@ -721,11 +722,11 @@ function DiaryTab() {
   }, [uid, dateStr]);
 
   /* Keep save acknowledgement visible before a reload or leaving the app. */
-  const persist = async (next: Partial<DayLog>) => {
-    if (!uid) return;
+  const persist = async (next: Partial<DayLog>): Promise<boolean> => {
+    if (!uid) return false;
     setPendingSaves(count => count + 1); setDiarySaved(false); setSaveError("");
-    try { await setDoc(doc(db, "users", uid, "foodLogs", dateStr), next, { merge: true }); setDiarySaved(true); }
-    catch { setSaveError("Diary changes could not save. Please retry."); toast.error("Diary changes could not save. Please retry."); }
+    try { await setDoc(doc(db, "users", uid, "foodLogs", dateStr), next, { merge: true }); setDiarySaved(true); return true; }
+    catch { setSaveError("Diary changes could not save. Please retry."); toast.error("Diary changes could not save. Please retry."); return false; }
     finally { setPendingSaves(count => Math.max(0, count - 1)); }
   };
 
@@ -751,7 +752,7 @@ function DiaryTab() {
 
   const addFood = (item: LoggedFood) => {
     const next: DayLog = { ...dayLog, foods: [...dayLog.foods, { ...item, id: `${item.id}_${Date.now()}` }] };
-    setDayLog(next); persist(next);
+    setDayLog(next); void persist(next).then(saved => saved && logActivity("meal.log"));
     toast.success(`${item.name} added`);
   };
 
@@ -778,8 +779,8 @@ function DiaryTab() {
     if (!yLog.foods?.length) { toast.error("Nothing logged yesterday"); return; }
     const cloned = yLog.foods.map(f => ({ ...f, id: `${f.id}_${Date.now()}_${Math.random().toString(36).slice(2,5)}` }));
     const next: DayLog = { ...dayLog, foods: [...dayLog.foods, ...cloned] };
-    setDayLog(next); persist(next);
-    toast.success(`Copied ${cloned.length} items from yesterday — zero API calls`);
+    setDayLog(next); void persist(next).then(saved => saved && logActivity("meal.log"));
+    toast.success(`Copied ${countOf(cloned.length, "item")} from yesterday`);
   };
 
   // FoodSearchPanel is a Dialog and manages its own close via onOpenChange.
@@ -1263,6 +1264,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
       }
       setPlan(result);
       countMealPlan();
+      void logActivity("meal.plan");
       toast.success("Meal plan generated and synced to calendar 🎉");
     } catch (e: any) {
       if (e.message?.startsWith("MEAL_PLAN_THROTTLED:")) {
@@ -1698,6 +1700,7 @@ export default function Nutrition() {
       if (navigator.onLine) await write;
       else write.catch(() => toast.error(`${food.name} could not sync. Please log it again.`));
       pushRecentFood(uid, food);
+      void logActivity("meal.log");
       return true;
     } catch {
       toast.error(`${food.name} could not be logged. Please try again.`);

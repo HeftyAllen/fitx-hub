@@ -3,6 +3,7 @@ import { doc, runTransaction, serverTimestamp } from "@/lib/data/firestore";
 import { db } from "./firebase";
 import { computeTargets } from "./nutrition";
 import { activityFor, goalLabel } from "./goals";
+import { LEGAL_VERSION } from "./legal";
 import { firstIncompleteStep, parseMeasurement, type OnboardingProfile } from "./onboarding";
 
 export async function saveOnboardingProfile(user: User, profile: OnboardingProfile) {
@@ -22,6 +23,7 @@ export async function saveOnboardingProfile(user: User, profile: OnboardingProfi
     transaction.set(refs.profile, {
       ...normalised, ...computeTargets(normalised), goal: goalLabel(normalised.goalType), activityLevel: activityFor(normalised.daysPerWeek),
       ...(!saved.data()?.units ? { units: normalised.weightUnit === "lbs" ? "imperial" : "metric" } : {}), onboardingCompletedAt: completedAt, updatedAt: serverTimestamp(),
+      consent: { version: LEGAL_VERSION, at: serverTimestamp() },
       ...(!saved.data()?.createdAt ? { createdAt: directory.data()?.createdAt ?? serverTimestamp() } : {}),
     }, { merge: true });
     transaction.set(refs.directory, {

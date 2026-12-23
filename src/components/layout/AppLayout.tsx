@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import MemberNavigation from "./MemberNavigation";
+import ConsentGate from "@/components/ConsentGate";
 import { motion, useReducedMotion } from "framer-motion";
 import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { useAdmin } from "@/hooks/useAdmin";
@@ -13,6 +14,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="member-shell min-h-screen bg-background text-foreground">
       <MemberNavigation />
+      <ConsentGate />
       <a className="sr-only focus:not-sr-only fixed top-2 left-3 z-[100] member-action" href="#member-main" onClick={event => { event.preventDefault(); document.getElementById("member-main")?.focus(); }}>Skip to content</a>
       <motion.main
         id="member-main"

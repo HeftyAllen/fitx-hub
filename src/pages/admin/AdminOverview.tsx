@@ -4,6 +4,7 @@ import {
   collection,
   limit,
   onSnapshot,
+  orderBy,
   query,
   where,
   type DocumentData,
@@ -12,20 +13,13 @@ import { db } from "@/lib/firebase";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/contexts/AuthContext";
 import { ROLE_META, SECTION_PATH, type AdminSection } from "@/lib/permissions";
-import { SECTION_META } from "@/components/admin/AdminLayout";
-import {
-  ArrowUpRight,
-  ArrowRight,
-  ShieldCheck,
-  Clock,
-  CheckCircle2,
-  Sparkles,
-  AlertCircle,
-  Dumbbell,
-} from "lucide-react";
+import { sectionLabel } from "@/components/admin/AdminLayout";
+import { ArrowUpRight, ArrowRight, Clock, CheckCircle2, AlertCircle, Dumbbell, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import SyncStatus from "@/components/SyncStatus";
 import { memberGreetingName } from "@/lib/member-identity";
+import { activityLabel } from "@/lib/activity";
+import { activeThisWeek, joinedThisWeek, setupUnfinished } from "@/lib/member-counts";
+import { countOf } from "@/lib/units";
 
 type Feed = {
   rows: (DocumentData & { id: string })[];
@@ -35,7 +29,7 @@ type Feed = {
 };
 const initial: Feed = { rows: [], loading: true, error: false, cached: false };
 export default function AdminOverview() {
-  const { role, sections } = useAdmin();
+  const { role } = useAdmin();
   const { user, userProfile } = useAuth();
   const name = memberGreetingName(userProfile, user?.displayName);
   const [feeds, setFeeds] = useState<Record<string, Feed>>({});
@@ -71,6 +65,7 @@ export default function AdminOverview() {
         query(
           collection(db, path),
           ...(own ? [where("coachId", "==", user.uid)] : []),
+          ...(name === "activity" ? [orderBy("createdAt", "desc")] : []),
           limit(max),
         ),
         { includeMetadataChanges: true },
@@ -78,7 +73,7 @@ export default function AdminOverview() {
           setFeeds((f) => ({
             ...f,
             [name]: {
-              rows: snap.docs.map((d) => ({ ...d.data(), id: d.id })),
+              rows: snap.docs.map((d) => ({ ...d.data(), id: d.id }) as DocumentData & { id: string }).filter((row) => !row.deleted),
               loading: false,
               error: false,
               cached: snap.metadata.fromCache,
@@ -94,60 +89,27 @@ export default function AdminOverview() {
     return () => stops.forEach((stop) => stop());
   }, [role, user]);
   const feed = (key: string) => feeds[key] ?? initial;
-  const metrics =
+  const people = (match: (row: DocumentData) => boolean) => ({ key: "members", match });
+  const metrics: { label: string; note?: string; to: string; key: string; match: (row: DocumentData) => boolean }[] =
     role === "coach"
       ? [
-          {
-            label: "Assigned members",
-            key: "assignments",
-            match: (r: DocumentData) => r.status === "active",
-          },
-          {
-            label: "Published workouts",
-            key: "plans",
-            match: (r: DocumentData) => r.status === "published",
-          },
-          {
-            label: "Workout drafts",
-            key: "plans",
-            match: (r: DocumentData) => r.status === "draft",
-          },
+          { label: "Assigned members", to: SECTION_PATH.coaching, key: "assignments", match: (r) => r.status === "active" },
+          { label: "Published workouts", to: SECTION_PATH.content, key: "plans", match: (r) => r.status === "published" },
+          { label: "Workout drafts", to: SECTION_PATH.content, key: "plans", match: (r) => r.status === "draft" },
         ]
       : role === "staff"
         ? [
-            {
-              label: "Open tickets",
-              key: "tickets",
-              match: (r: DocumentData) => r.status === "open",
-            },
-            {
-              label: "Awaiting follow-up",
-              key: "tickets",
-              match: (r: DocumentData) => r.status === "pending",
-            },
-            {
-              label: "Team announcements",
-              key: "announcements",
-              match: () => true,
-            },
+            { label: "Open tickets", to: SECTION_PATH.support, key: "tickets", match: (r) => r.status === "open" },
+            { label: "Awaiting follow-up", to: SECTION_PATH.support, key: "tickets", match: (r) => r.status === "pending" },
+            { label: "Announcements", to: SECTION_PATH.announcements, key: "announcements", match: () => true },
           ]
         : [
-            { label: "Member directory", key: "members", match: () => true },
-            {
-              label: role === "readonly" ? "Recorded events" : "Open tickets",
-              key: role === "readonly" ? "activity" : "tickets",
-              match: (r: DocumentData) =>
-                role === "readonly" || r.status === "open",
-            },
-            {
-              label:
-                role === "admin"
-                  ? "Active coach assignments"
-                  : "Suspended members",
-              key: role === "admin" ? "assignments" : "members",
-              match: (r: DocumentData) =>
-                role === "admin" ? r.status === "active" : r.suspended === true,
-            },
+            { label: "New this week", note: "Joined in the last 7 days", to: "/admin/users?show=new", ...people(joinedThisWeek) },
+            { label: "Active this week", note: "Opened the app in the last 7 days", to: "/admin/users?show=active", ...people(activeThisWeek) },
+            { label: "Setup incomplete", note: "Signed up but never finished", to: "/admin/users?show=setup", ...people(setupUnfinished) },
+            role === "readonly"
+              ? { label: "Faults", note: "In the latest 100 events", to: SECTION_PATH.activity, key: "activity", match: (r) => r.action === "app.error" }
+              : { label: "Open tickets", note: "Waiting for a reply", to: SECTION_PATH.support, key: "tickets", match: (r) => r.status === "open" },
           ];
   const focusKey =
     role === "coach"
@@ -171,89 +133,47 @@ export default function AdminOverview() {
       : role === "readonly"
         ? "activity"
         : "support";
+  const total = feed("members");
+  const newest = [...total.rows].filter((row) => row.createdAt?.toDate).sort((x, y) => y.createdAt.toDate().getTime() - x.createdAt.toDate().getTime()).slice(0, 5);
+  const showsMembers = ["admin", "moderator", "readonly"].includes(role ?? "");
+  // Analysts can count members but have no page to open them on.
+  const linked = (to: string) => role !== "readonly" || !to.startsWith("/admin/users");
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-        <p className="text-muted-foreground">
-          YOUR WORKSPACE <span className="mx-2">/</span>{" "}
-          <span className="workspace-accent font-semibold">
-            {meta.label.toUpperCase()}
-          </span>
-        </p>
-        <span className="text-muted-foreground">
-          {new Date().toLocaleDateString(undefined, {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          })}
-        </span>
-      </div>
-      <section className="workspace-hero relative overflow-hidden rounded-3xl border border-border p-6 md:p-9">
-        <div className="relative z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-card/80 border border-border px-3 py-1.5 text-[11px] font-semibold">
-            <Sparkles size={12} className="workspace-accent" /> {meta.focus}
-          </span>
-          <p className="mt-6 text-sm text-muted-foreground">
-            Welcome back{name ? `, ${name}` : ""}.
+    <div className="space-y-6">
+      <section className="workspace-hero flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border px-5 py-5 md:px-6">
+        <div className="relative z-10 min-w-0">
+          <h1 className="text-2xl font-black tracking-tight md:text-3xl">Welcome back{name ? `, ${name}` : ""}.</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+            {showsMembers && !total.loading && !total.error ? `. ${total.rows.length >= 500 ? "500 or more members" : countOf(total.rows.length, "member")} in total.` : ""}
           </p>
-          <h1 className="text-3xl md:text-5xl leading-[1.1] font-extrabold mt-2 max-w-xl">
-            {meta.title}
-          </h1>
-          <p className="text-sm text-muted-foreground mt-4 max-w-lg leading-relaxed">
-            {meta.blurb}
-          </p>
-          <Button asChild className="mt-6 workspace-button rounded-xl gap-2">
-            <Link to={SECTION_PATH[meta.primary]}>
-              {SECTION_META[meta.primary].label}
-              <ArrowUpRight size={16} />
-            </Link>
-          </Button>
         </div>
-        <ShieldCheck
-          className="absolute -right-6 bottom-0 h-64 w-64 opacity-[.04] workspace-accent"
-          strokeWidth={1}
-        />
+        <Button asChild className="relative z-10 workspace-button gap-2 rounded-xl">
+          <Link to={SECTION_PATH[meta.primary]}>{sectionLabel(meta.primary, role)}<ArrowUpRight size={16} /></Link>
+        </Button>
       </section>
-      <div className="grid sm:grid-cols-3 gap-4">
-        {metrics.map(({ label, key, match }, i) => {
+      <div className={`grid grid-cols-2 gap-3 md:gap-4 ${metrics.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+        {metrics.map(({ label, note, to, key, match }, i) => {
           const f = feed(key);
-          return (
-            <div key={label} data-tone={["blue", "amber", "violet"][i]} className="workspace-card member-tone-card p-5 md:p-6">
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-muted-foreground">{label}</span>
-                <span className="text-[10px] workspace-accent font-bold">
-                  0{i + 1}
-                </span>
-              </div>
-              <p className="text-4xl font-extrabold mt-5 tracking-tight">
-                {f.loading || f.error ? "—" : f.rows.filter(match).length}
-              </p>
-              <p className="text-[10px] text-muted-foreground mt-3">
-                {f.error
-                  ? "Data unavailable · check access"
-                  : f.loading
-                    ? "Loading recorded data…"
-                    : `${f.cached ? "Cached" : "Loaded"} sample · up to ${key === "members" ? "500" : key === "plans" ? "200" : "100"} records`}
-              </p>
-            </div>
-          );
+          const card = <>
+            <p className="text-sm font-semibold">{label}</p>
+            <p className="mt-3 text-4xl font-extrabold tracking-tight tabular-nums">{f.loading || f.error ? "—" : f.rows.filter(match).length}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{f.error ? "Data unavailable. Check your connection." : f.loading ? "Loading recorded data…" : note}</p>
+          </>;
+          const look = { "data-tone": ["blue", "mint", "amber", "violet"][i], className: "workspace-card member-tone-card block p-4 md:p-5" };
+          return linked(to) ? <Link key={label} to={to} {...look} className={`${look.className} transition-transform hover:-translate-y-0.5`}>{card}</Link> : <div key={label} {...look}>{card}</div>;
         })}
       </div>
-      <div className="grid xl:grid-cols-[1.35fr_1fr] gap-6">
+      <div className={`grid gap-6 ${showsMembers ? "xl:grid-cols-[1.35fr_1fr]" : ""}`}>
         <section className="workspace-card p-5 md:p-6">
           <div className="flex items-center justify-between gap-3 mb-6">
-            <div>
-              <p className="text-[10px] uppercase tracking-widest workspace-accent font-bold">
-                Your focus
-              </p>
-              <h2 className="text-lg mt-1">
+            <h2 className="text-lg">
                 {role === "coach"
                   ? "Member check-ins"
                   : role === "readonly"
                     ? "Recorded activity"
                     : "Tickets to follow up"}
               </h2>
-            </div>
             <Link
               to={SECTION_PATH[focusSection]}
               className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
@@ -267,8 +187,7 @@ export default function AdminOverview() {
             </p>
           ) : focus.error ? (
             <div className="flex gap-2 text-sm text-destructive py-8">
-              <AlertCircle size={17} /> We couldn't load this feed. Check your
-              connection and permissions.
+              <AlertCircle size={17} /> This list could not load. Check your connection.
             </div>
           ) : priorityRows.length === 0 ? (
             <div className="text-center py-10">
@@ -304,7 +223,7 @@ export default function AdminOverview() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold truncate">
-                      {r.memberName || r.subject || r.action || "Record"}
+                      {r.memberName || r.subject || (r.action && activityLabel(r.action)) || "Record"}
                     </p>
                     <p className="text-[11px] text-muted-foreground truncate">
                       {r.goal ||
@@ -320,52 +239,20 @@ export default function AdminOverview() {
             </div>
           )}
         </section>
-        <section className="workspace-card p-5 md:p-6">
-          <p className="text-[10px] uppercase tracking-widest workspace-accent font-bold">
-            Tools for your role
-          </p>
-          <h2 className="text-lg mt-1 mb-5">Make your next move</h2>
-          <div className="space-y-1">
-            {sections
-              .filter((s) => s !== "overview")
-              .slice(0, 5)
-              .map((s) => {
-                const m = SECTION_META[s];
-                return (
-                  <Link
-                    key={s}
-                    to={SECTION_PATH[s]}
-                    className="flex gap-3 p-3 rounded-xl hover:bg-secondary transition-colors"
-                  >
-                    <m.icon
-                      size={18}
-                      className="workspace-accent shrink-0 mt-1"
-                    />
-                    <div className="flex-1">
-                      <p className="text-sm font-semibold">{m.label}</p>
-                      <p className="text-[11px] text-muted-foreground mt-1">
-                        {m.desc}
-                      </p>
-                    </div>
-                    <ArrowRight
-                      size={14}
-                      className="text-muted-foreground mt-1"
-                    />
-                  </Link>
-                );
-              })}
+        {showsMembers && <section className="workspace-card p-5 md:p-6">
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <h2 className="text-lg">Newest members</h2>
+            {role !== "readonly" && <Link to={SECTION_PATH.users} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">View all <ArrowRight size={13} /></Link>}
           </div>
-        </section>
-      </div>
-      <div className="workspace-card p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-sm">Take your journey with you.</h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Saved workouts and session recovery work offline. Team changes need
-            a connection.
-          </p>
-        </div>
-        <SyncStatus />
+          {total.loading ? <p className="py-10 text-center text-sm text-muted-foreground">Loading your workspace…</p>
+            : total.error ? <p className="py-8 text-sm text-destructive">Members could not load. Check your connection.</p>
+            : !newest.length ? <p className="py-10 text-center text-sm text-muted-foreground">New members appear here when they sign up.</p>
+            : <ul className="space-y-1">{newest.map((row) => <li key={row.id} className="flex items-center gap-3 rounded-xl p-2.5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary workspace-accent"><UserRound size={16} /></span>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{row.name || row.email || "New member"}</p><p className="truncate text-xs text-muted-foreground">{row.onboardingCompleted === false ? "Setup incomplete" : "Ready to train"}</p></div>
+              <span className="shrink-0 text-xs text-muted-foreground">{row.createdAt.toDate().toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+            </li>)}</ul>}
+        </section>}
       </div>
     </div>
   );

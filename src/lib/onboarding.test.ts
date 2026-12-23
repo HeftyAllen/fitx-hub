@@ -27,10 +27,10 @@ describe("onboarding recovery", () => {
   });
   it("recovers this member's valid draft without exposing it to another account", () => {
     const profile = { ...defaultOnboardingProfile("Friend"), dob: "2003-09-23", gender: "Female", height: "169,5", weight: "72", goalType: "lose", experienceLevel: "Beginner" };
-    sessionStorage.setItem(onboardingDraftKey("friend"), JSON.stringify({ version: 1, step: 7, profile }));
-    expect(readOnboardingDraft("friend")).toEqual({ step: 7, profile });
-    expect(readOnboardingDraft("another", "Another friend")).toEqual({ step: 0, profile: defaultOnboardingProfile("Another friend") });
-    sessionStorage.setItem(onboardingDraftKey("friend"), JSON.stringify({ version: 1, step: 7, profile: { ...profile, heightUnit: "ft" } }));
+    sessionStorage.setItem(onboardingDraftKey("friend"), JSON.stringify({ version: 1, step: 7, agreed: true, profile }));
+    expect(readOnboardingDraft("friend")).toEqual({ step: 7, agreed: true, profile });
+    expect(readOnboardingDraft("another", "Another friend")).toEqual({ step: 0, agreed: false, profile: defaultOnboardingProfile("Another friend") });
+    sessionStorage.setItem(onboardingDraftKey("friend"), JSON.stringify({ version: 1, step: 7, agreed: true, profile: { ...profile, heightUnit: "ft" } }));
     expect(readOnboardingDraft("friend").step).toBe(1);
     sessionStorage.setItem(onboardingDraftKey("friend"), "invalid JSON");
     expect(readOnboardingDraft("friend").step).toBe(0);

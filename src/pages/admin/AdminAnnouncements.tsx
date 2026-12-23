@@ -74,8 +74,10 @@ const TEMPLATES: { name: string; title: string; body: string; severity: Severity
 ];
 
 const AUDIENCE_LABEL: Record<Audience, string> = {
-  all: "Everyone", active: "Active users (7d)", admins: "Team only",
+  all: "Everyone", active: "Everyone", admins: "Team only",
 };
+// "active" only exists on older announcements. It always reached everyone, so it is no longer offered.
+const AUDIENCES: Audience[] = ["all", "admins"];
 
 export default function AdminAnnouncements() {
   const { canPerform } = useAdmin();
@@ -123,7 +125,7 @@ export default function AdminAnnouncements() {
         createdAt: serverTimestamp(),
       });
       logActivity("admin.announcement.send", { title, severity, audience });
-      toast.success("Broadcast sent to every notification center");
+      toast.success(audience === "admins" ? "Announcement sent to your team" : "Announcement sent to everyone");
       void sendPush({ title: title.trim(), body: body.trim(), audience, path: ctaUrl.trim() });
       setTitle(""); setBody(""); setCtaLabel(""); setCtaUrl(""); setPinned(false);
     } catch (e: any) { toast.error(e.message); }
@@ -141,8 +143,8 @@ export default function AdminAnnouncements() {
   }
   function reuse(a: Announcement) {
     setTitle(a.title); setBody(a.body); setSeverity(a.severity);
-    setAudience(a.audience ?? "all"); setCtaLabel(a.ctaLabel ?? ""); setCtaUrl(a.ctaUrl ?? "");
-    toast.success("Loaded into composer");
+    setAudience(a.audience === "admins" ? "admins" : "all"); setCtaLabel(a.ctaLabel ?? ""); setCtaUrl(a.ctaUrl ?? "");
+    toast.success("Copied into the form above");
   }
   function applyTemplate(t: typeof TEMPLATES[number]) {
     setTitle(t.title); setBody(t.body); setSeverity(t.severity);
@@ -156,7 +158,7 @@ export default function AdminAnnouncements() {
   );
 
   if (!canPerform("publish-announcements")) return <div className="space-y-6">
-    <header><p className="text-[10px] uppercase tracking-widest workspace-accent mb-2 font-bold">Team updates</p><h1 className="text-3xl">Stay in the loop.</h1><p className="text-sm text-muted-foreground mt-3">Read announcements from your platform administrators.</p></header>
+    <header><p className="text-[10px] uppercase tracking-widest workspace-accent mb-2 font-bold">Team updates</p><h1 className="text-3xl font-black tracking-tight md:text-4xl">Announcements</h1><p className="text-sm text-muted-foreground mt-3">Read announcements from your platform administrators.</p></header>
     {sorted.length === 0 ? <Card className="p-10 text-center text-sm text-muted-foreground">No announcements published yet.</Card> : sorted.map(a => <article key={a.id} className="workspace-card p-6"><div className="flex gap-2 items-center mb-3">{a.pinned && <Badge variant="outline">Pinned</Badge>}<Badge variant="secondary">{a.severity}</Badge><span className="text-[11px] text-muted-foreground">{a.createdAt?.toDate?.()?.toLocaleDateString?.() || "Published"}</span></div><h2 className="text-lg">{a.title}</h2><p className="mt-3 text-sm text-muted-foreground whitespace-pre-wrap">{a.body}</p></article>)}
   </div>;
 
@@ -215,7 +217,7 @@ export default function AdminAnnouncements() {
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">Severity</label>
+              <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">Type</label>
               <div className="flex gap-1.5 mt-1.5">
                 {(Object.keys(SEVERITY_META) as Severity[]).map(s => {
                   const m = SEVERITY_META[s]; const I = m.icon;
@@ -235,14 +237,14 @@ export default function AdminAnnouncements() {
               <Select value={audience} onValueChange={(v) => setAudience(v as Audience)} disabled={!canWrite}>
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {(Object.keys(AUDIENCE_LABEL) as Audience[]).map(a => (
+                  {AUDIENCES.map(a => (
                     <SelectItem key={a} value={a}>{AUDIENCE_LABEL[a]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-            <Input placeholder="CTA label (optional)" value={ctaLabel} onChange={e => setCtaLabel(e.target.value)} disabled={!canWrite} />
-            <Input placeholder="CTA URL" value={ctaUrl} onChange={e => setCtaUrl(e.target.value)} disabled={!canWrite} />
+            <Input placeholder="Button text (optional)" value={ctaLabel} onChange={e => setCtaLabel(e.target.value)} disabled={!canWrite} />
+            <Input placeholder="Button link" value={ctaUrl} onChange={e => setCtaUrl(e.target.value)} disabled={!canWrite} />
           </div>
 
           <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-secondary/30">
@@ -251,7 +253,7 @@ export default function AdminAnnouncements() {
           </div>
 
           <Button onClick={send} disabled={saving || !canWrite} className="w-full sm:w-auto">
-            <Send size={14} className="mr-1" /> {saving ? "Sending…" : "Broadcast now"}
+            <Send size={14} className="mr-1" /> {saving ? "Sending…" : "Send now"}
           </Button>
         </Card>
 

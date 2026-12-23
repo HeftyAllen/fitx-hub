@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef } from "react";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import AppLayout from "@/components/layout/AppLayout";
@@ -111,6 +112,7 @@ export default function WorkoutPlanner() {
     try {
       await deleteDoc(doc(db, "users", user.uid, "workoutPlans", planId));
       setPlans(p => p.filter(x => x.id !== planId));
+      void logActivity("plan.delete");
       toast.success("Plan deleted");
     } catch { toast.error("The plan could not be deleted. Please try again."); }
   };
@@ -226,6 +228,7 @@ export default function WorkoutPlanner() {
                   const ref = await addDoc(collection(db, "users", user.uid, "workoutPlans"), { ...plan, createdAt: Timestamp.now() });
                   planId = ref.id;
                   setPlans(p => [{ ...plan, id: ref.id, createdAt: Timestamp.now() } as WorkoutPlan, ...p]);
+                  void logActivity("plan.create");
                   toast.success("Plan created!");
                 }
                 // Calendar sync — schedule this plan on selected weekdays for the next N weeks

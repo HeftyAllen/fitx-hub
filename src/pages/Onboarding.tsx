@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useBrand } from "@/contexts/SiteSettingsContext";
@@ -9,6 +9,8 @@ import { computeTargets, PACE_OPTIONS } from "@/lib/nutrition";
 import { basicProfileErrors, firstIncompleteStep, onboardingDraftKey, onboardingSaveError, parseMeasurement, readOnboardingDraft, type OnboardingProfile } from "@/lib/onboarding";
 import { saveOnboardingProfile } from "@/lib/onboarding-save";
 import { FITNESS_GOALS, goalLabel } from "@/lib/goals";
+import { logActivity } from "@/lib/activity";
+import { LEGAL_VERSION } from "@/lib/legal";
 
 const NUTRITION_PREFS: { id: OnboardingProfile["nutritionPreference"]; label: string; sub: string }[] = [
   { id: "balanced",     label: "Balanced",      sub: "30P / 40C / 30F" },
@@ -25,6 +27,7 @@ export default function Onboarding() {
   const { user, userProfile, refreshProfile, logout } = useAuth();
   const [draft] = useState(() => readOnboardingDraft(user!.uid, userProfile?.name || user?.displayName || ""));
   const [step, setStep] = useState(draft.step);
+  const [agreed, setAgreed] = useState(draft.agreed);
   const [profile, setProfile] = useState(draft.profile);
   const [saving, setSaving] = useState(false);
   const [switchingAccount, setSwitchingAccount] = useState(false);
@@ -36,8 +39,8 @@ export default function Onboarding() {
 
   useEffect(() => {
     if (!user) return;
-    try { sessionStorage.setItem(onboardingDraftKey(user.uid), JSON.stringify({ version: 1, step, profile })); } catch { /* Storage may be blocked; keep the current form usable. */ }
-  }, [user, step, profile]);
+    try { sessionStorage.setItem(onboardingDraftKey(user.uid), JSON.stringify({ version: 1, step, agreed, profile })); } catch { /* Storage may be blocked; keep the current form usable. */ }
+  }, [user, step, agreed, profile]);
 
   const update = <K extends keyof OnboardingProfile>(field: K, value: OnboardingProfile[K]) => { setSaveError(""); setProfile((p) => ({ ...p, [field]: value })); };
   // What was typed in the other unit, so switching there and back gives exactly the same number.
@@ -81,6 +84,7 @@ export default function Onboarding() {
   const basicErrors = useMemo(() => basicProfileErrors(profile), [profile]);
 
   const canNext = () => {
+    if (step === 0) return agreed;
     if (step === 1) return Object.keys(basicErrors).length === 0;
     if (step === 2) return !!profile.goalType;
     if (step === 4) return !!profile.experienceLevel;
@@ -102,6 +106,7 @@ export default function Onboarding() {
       await saveOnboardingProfile(user, profile);
       await refreshProfile();
       try { sessionStorage.removeItem(onboardingDraftKey(user.uid)); } catch { /* Optional local draft. */ }
+      void logActivity("account.consent", { version: LEGAL_VERSION });
       navigate("/dashboard", { replace: true });
     } catch (error) {
       setSaveError(onboardingSaveError(error));
@@ -127,7 +132,7 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center overflow-x-clip p-4">
       <div className="w-full max-w-lg">
         <div className="mb-6 h-1.5 bg-secondary rounded-full overflow-hidden">
           <motion.div
@@ -145,6 +150,10 @@ export default function Onboarding() {
                   <motion.img src={brand.logo} alt={brand.name} className="h-24 w-auto" animate={{ scale: [0.9, 1.05, 1] }} transition={{ duration: 0.8 }} />
                   <h1 className="text-3xl font-heading font-bold gradient-text">Your transformation starts here</h1>
                   <p className="text-muted-foreground">Let's set up your profile to personalise your experience</p>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-secondary/40 p-4 text-left text-sm leading-relaxed">
+                    <input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+                    <span>I agree to the <Link to="/terms" target="_blank" className="font-medium text-primary underline">terms of use</Link>, and to {brand.name} keeping my body, food and fitness details as the <Link to="/privacy" target="_blank" className="font-medium text-primary underline">privacy policy</Link> explains.</span>
+                  </label>
                 </div>
               )}
 

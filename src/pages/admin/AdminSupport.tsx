@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { logActivity } from "@/lib/activity";
+import { countOf } from "@/lib/units";
 import { toast } from "sonner";
 
 interface Ticket {
@@ -91,8 +92,8 @@ export default function AdminSupport() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Support Inbox</h1>
-          <p className="text-sm text-muted-foreground">{tickets.length} total tickets across all users</p>
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl">Support inbox</h1>
+          <p className="text-sm text-muted-foreground">{countOf(tickets.length, "ticket")} from members</p>
         </div>
         <div className="flex gap-2">
           <Badge variant="destructive">{openCount} open</Badge>

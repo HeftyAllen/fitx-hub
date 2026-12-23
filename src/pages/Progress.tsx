@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
@@ -226,6 +227,7 @@ export default function Progress() {
       setNewWeightNote("");
       setShowWeightForm(false);
       await loadWeightLogs();
+      void logActivity("progress.weight");
       toast.success("Weight logged!");
     } catch {
       toast.error("Failed to log weight");
@@ -251,6 +253,7 @@ export default function Progress() {
       setNewMeasure({});
       setShowMeasureForm(false);
       await loadMeasurements();
+      void logActivity("progress.measurements");
       toast.success("Measurements saved!");
     } catch {
       toast.error("Failed to save measurements");
@@ -277,6 +280,7 @@ export default function Progress() {
         date: Timestamp.now(),
       });
       await loadPhotos();
+      void logActivity("progress.photo");
       toast.success("Photo uploaded!");
     } catch {
       toast.error("Upload failed — try again");

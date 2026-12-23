@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
@@ -248,6 +249,7 @@ export default function Records() {
                 ...record, date: Timestamp.now(),
               });
               setRecords(prev => [{ id: ref.id, ...record, date: Timestamp.now() }, ...prev]);
+              void logActivity("record.add");
               toast.success("Record added! 🏆");
               setShowAddModal(false);
               fetchChallenges();

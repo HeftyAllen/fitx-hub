@@ -37,6 +37,7 @@ const Support = lazy(() => import("./pages/Support"));
 const WorkoutPlanner = lazy(() => import("./pages/WorkoutPlanner"));
 const WorkoutSession = lazy(() => import("./pages/WorkoutSession"));
 const MealPlanner = lazy(() => import("./pages/MealPlanner"));
+const Legal = lazy(() => import("./pages/Legal"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
@@ -126,6 +127,8 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/auth" element={<AuthRedirect />} />
+        <Route path="/privacy" element={<Legal page="privacy" />} />
+        <Route path="/terms" element={<Legal page="terms" />} />
         <Route
           path="/onboarding"
           element={

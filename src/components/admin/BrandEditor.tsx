@@ -17,7 +17,7 @@ const PRESETS = [
   { name: "Ember", primaryHsl: "24 90% 45%", accentHsl: "346 75% 45%" },
 ];
 type AssetKey = "logoUrl" | "darkLogoUrl" | "faviconUrl" | "heroImageUrl";
-type TextKey = "businessName" | "shortName" | "tagline" | "supportEmail" | "supportUrl" | "heroTitle" | "heroHighlight" | "heroDescription" | "heroCta" | "loginTitle" | "loginDescription" | "dashboardSubtitle" | "welcomeTitle" | "sidebarTitle" | "sidebarDescription" | "footerText" | "announcementBanner" | "maintenanceMessage";
+type TextKey = "businessName" | "shortName" | "tagline" | "legalName" | "supportEmail" | "supportUrl" | "heroTitle" | "heroHighlight" | "heroDescription" | "heroCta" | "loginTitle" | "loginDescription" | "dashboardSubtitle" | "welcomeTitle" | "sidebarTitle" | "sidebarDescription" | "footerText" | "announcementBanner" | "maintenanceMessage";
 export default function BrandEditor() {
   const editor = useSettingsEditor("branding", normalizeSiteSettings);
   const { draft, edit, readOnly, loading, saving, dirty } = editor;
@@ -69,7 +69,7 @@ export default function BrandEditor() {
     {(editor.error || editor.conflict) && <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm">{editor.error || "A new version was published while you were editing. Discard to reload it, then reapply your changes."}</div>}
     <div className="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-5">
       <div className="space-y-5">
-        <section className="workspace-card p-5 md:p-6 space-y-5"><h2 className="text-lg">App identity</h2><div className="grid sm:grid-cols-2 gap-4">{text("businessName", "App name", false, 60)}{text("shortName", "Short name / installed app", false, 20)}{text("tagline", "Tagline", false, 160)}{text("supportEmail", "Support email")}{text("supportUrl", "Support website")}{text("footerText", "Footer text")}</div></section>
+        <section className="workspace-card p-5 md:p-6 space-y-5"><h2 className="text-lg">App identity</h2><div className="grid sm:grid-cols-2 gap-4">{text("businessName", "App name", false, 60)}{text("shortName", "Short name / installed app", false, 20)}{text("tagline", "Tagline", false, 160)}{text("supportEmail", "Support email")}{text("supportUrl", "Support website")}{text("footerText", "Footer text")}{text("legalName", "Registered business name", false, 120)}</div><p className="text-xs text-muted-foreground">The registered name and support email appear on your privacy policy and terms. Without them, those pages can't tell people who runs the app or how to reach you.</p></section>
         <section className="workspace-card p-5 md:p-6 space-y-5"><h2 className="text-lg">Brand assets</h2>
           <input ref={uploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/x-icon,image/vnd.microsoft.icon" className="hidden" aria-label="Brand asset file" onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); event.target.value = ""; }} />
           {([{ key: "logoUrl", label: "Main logo" }, { key: "darkLogoUrl", label: "Dark mode logo" }, { key: "faviconUrl", label: "Favicon / browser icon" }, { key: "heroImageUrl", label: "Landing hero image" }] as const).map(asset => <div key={asset.key} className="space-y-2">

@@ -53,6 +53,7 @@ test.beforeAll(async () => {
         email: `${role}@fitx.test`,
         goalType: "strength",
         createdAt: Timestamp.now(),
+        consent: { version: "2026-12-23" },
       };
       await setDoc(doc(db, "users", uid), { ...profile, uid });
       await setDoc(doc(db, "users", uid, "profile", "data"), profile);
@@ -97,7 +98,11 @@ test.beforeAll(async () => {
 test.afterAll(async () => env?.cleanup());
 
 async function fillOnboardingBasics(page: Page, name = "New Friend") {
-  await page.getByRole("button", { name: "Get Started", exact: true }).click();
+  const agree = page.getByRole("checkbox", { name: /I agree to the terms of use/ }), start = page.getByRole("button", { name: "Get Started", exact: true });
+  await expect(agree).toBeVisible();
+  // Someone who came back to the first screen has already agreed.
+  if (!(await agree.isChecked())) { await expect(start).toBeDisabled(); await agree.check(); }
+  await start.click();
   await expect(page.getByRole("heading", { name: "Basic Profile", exact: true })).toBeVisible();
   await page.getByLabel("Full Name", { exact: true }).fill(name);
   await page.getByLabel("Date of birth", { exact: true }).fill("2003-09-23");
@@ -192,20 +197,14 @@ async function workoutLogCount() {
   });
   return count;
 }
-const titles: Record<string, string> = {
-  admin: "A stronger community starts here.",
-  moderator: "Keep the journey safe for everyone.",
-  staff: "Make every member feel supported.",
-  coach: "Help your members move forward.",
-  readonly: "See the progress behind the numbers.",
-};
-for (const role of Object.keys(titles))
+const roles = ["admin", "moderator", "staff", "coach", "readonly"];
+for (const role of roles)
   test(`${role} gets a distinct workspace and guarded navigation`, async ({
     page,
   }) => {
     await login(page, role);
     await expect(
-      page.getByRole("heading", { name: titles[role] }),
+      page.getByRole("heading", { level: 1, name: /^Welcome back, / }),
     ).toBeVisible();
     await expect(page.locator(".workspace-shell").first()).toHaveAttribute(
       "data-role",
@@ -1106,7 +1105,7 @@ test("new members complete onboarding with comma decimals and recover answers af
   try {
     await login(admin, "admin");
     await admin.goto("/admin/users");
-    await admin.getByPlaceholder("Search name, email or UID…").fill(email);
+    await admin.getByPlaceholder("Search name, email or member ID…").fill(email);
     await expect(admin.getByText("Setup incomplete", { exact: true }).first()).toBeVisible();
     await finishOnboardingSteps(page);
     await page.getByRole("button", { name: "Enter Dashboard", exact: true }).click();
@@ -1186,6 +1185,7 @@ test("Google members complete onboarding and get correct guidance for password s
   await page.goto("/auth");
   await restoreEmulatorGoogleSession(page, email);
   await expect(page).toHaveURL(/\/onboarding$/);
+  await page.getByRole("checkbox", { name: /I agree to the terms of use/ }).check();
   await page.getByRole("button", { name: "Get Started", exact: true }).click();
   await expect(page.getByLabel("Full Name", { exact: true })).toHaveValue("Google Friend");
   await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -1232,4 +1232,33 @@ test("a denied profile read shows recovery instead of restarting onboarding", as
     await restored?.cleanup();
     await temporary?.cleanup();
   }
+});
+
+test("policies are public, older members are asked to agree once, and the team sees what members did", async ({ page, browser }) => {
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+  await page.getByRole("link", { name: "Read the terms of use" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Terms of use" })).toBeVisible();
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "users", identities.member, "profile", "data"), { consent: deleteField() }, { merge: true }); });
+  await login(page, "member");
+  const ask = page.getByRole("alertdialog", { name: "Your information, your choice" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("link", { name: "in Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/); await expect(ask).toHaveCount(0);
+  await page.goto("/dashboard"); await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "I agree" }).click(); await expect(ask).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await page.reload(); await expect(page.getByRole("heading", { level: 1 })).toContainText("Alex"); await expect(ask).toHaveCount(0);
+  await page.goto("/progress");
+  await page.evaluate(() => { void Promise.reject(new Error("Test fault from member@fitx.test")); });
+  const team = await browser.newContext(), admin = await team.newPage();
+  try {
+    await login(admin, "admin"); await admin.goto("/admin/activity");
+    await expect(admin.getByRole("heading", { level: 1, name: "Activity trail" })).toBeVisible();
+    await expect(admin.getByText("Agreed to the terms and privacy policy", { exact: true }).first()).toBeVisible();
+    await expect(admin.getByText("Test fault from [email] on /progress", { exact: true })).toBeVisible();
+    for (const [path, name] of [["users?show=setup", "Members & team"], ["coaching", "Coach assignments"], ["content", "Plan studio"], ["support", "Support inbox"], ["reports", "Reports"], ["settings", "Platform settings"], ["announcements", "Announcements"]]) {
+      await admin.goto(`/admin/${path}`); await expect(admin.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+    }
+  } finally { await team.close(); }
 });

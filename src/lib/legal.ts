@@ -1,0 +1,58 @@
+import { usingPostgres } from "@/lib/data/firestore";
+
+/** Change this date whenever the wording changes in a way members must agree to again. */
+export const LEGAL_VERSION = "2026-12-23";
+export const hasConsented = (profile: { consent?: { version?: string } } | null | undefined) => profile?.consent?.version === LEGAL_VERSION;
+export interface LegalSection { title: string; body?: string; points?: string[] }
+
+export function privacyPolicy(name: string, app: string, contact: string): LegalSection[] {
+  return [
+    { title: "Who is responsible", body: `${name} runs ${app} and decides how your information is used. ${contact}` },
+    { title: "What we keep", points: [
+      "Your account: email address, name, profile photo and how you sign in. We never see your password.",
+      "Your body and health details: date of birth, gender, height, weight, measurements, food preferences and progress photos.",
+      "What you log: workouts, personal records, meals, water, goals and calendar entries.",
+      "Messages you send to support, your coach or a community group.",
+      "How the app is used: sign-ins, which kinds of things you logged and when, faults, and your browser type.",
+    ] },
+    { title: "Why we keep it", body: "To run your account, work out your calorie and training targets, show your progress, connect you with a coach if you have one, answer support requests, and find and fix faults. We don't sell your information or use it for advertising." },
+    { title: "Your consent for health details", body: "Your weight, measurements, food and photos can say something about your health, so we only keep them because you agree to it. You can choose not to add optional details such as photos and measurements. You can withdraw your consent at any time by deleting your account. The app can't work without your basic details." },
+    { title: "Who can see it", points: [
+      "You, when you are signed in.",
+      "Administrators can see your profile details and your activity trail, and can reach your stored records when they need to help you or fix a fault. Moderators see your account summary and activity trail. Analysts see the activity trail.",
+      "A coach you are assigned to sees the goal, feedback and check-ins you share with each other.",
+      "Members of a community group you join see your name and what you post there.",
+    ] },
+    { title: "Services we use", points: [
+      usingPostgres ? "Google Firebase handles sign-in, photos and notifications. Supabase stores the rest of your app data on servers in London, United Kingdom."
+        : "Google Firebase handles sign-in and notifications, and stores your photos and app data.",
+      "Spoonacular, ExerciseDB and FatSecret answer recipe, exercise and food searches. They receive the search, not your name or email address.",
+      "These companies may handle information outside South Africa. By agreeing to this policy you agree to that.",
+    ] },
+    { title: "How long we keep it", body: "We keep your information while you have an account. When you delete your account in Settings, your profile, logs, photos, tickets and messages are deleted from the app. Copies in backups can last a little longer before they are replaced." },
+    { title: "Your rights", points: [
+      "Ask what we hold about you and get a copy.",
+      "Correct anything that is wrong. You can change most details in Settings.",
+      "Delete your account and your information in Settings.",
+      "Object to how we use your information.",
+      "Complain to the Information Regulator of South Africa: enquiries@inforegulator.org.za or 010 023 5200.",
+    ] },
+    { title: "Keeping it safe", body: "Information travels over encrypted connections, and each record can only be opened by the people listed above. If someone gets hold of your information without permission, we will tell you and the Information Regulator as soon as reasonably possible." },
+    { title: "Age", body: `${app} is for people aged 16 and over. If you are under 18, please get permission from a parent or guardian before you sign up.` },
+    { title: "Changes", body: "If we change this policy in a way that affects you, the app will ask you to agree again." },
+  ];
+}
+export function termsOfUse(name: string, app: string, contact: string): LegalSection[] {
+  return [
+    { title: "The agreement", body: `These terms are between you and ${name}, who runs ${app}. By creating an account you agree to them.` },
+    { title: "Not medical advice", body: "The app gives general fitness and food information. Calorie targets, meal plans and workouts are estimates. Speak to a doctor before you start if you are pregnant, injured, have a medical condition, or have a history of difficulty with eating. Stop and get help if you feel pain, dizziness or shortness of breath." },
+    { title: "Allergies", body: "Recipe and food details come from other companies and can be wrong. Always check the ingredients yourself." },
+    { title: "Your account", points: ["You must be 16 or older.", "Keep your password private, and give correct details.", "One person per account."] },
+    { title: "Fair use", points: ["Don't harass others or post anything unlawful or harmful.", "Don't try to break into the app, copy it or overload it.", "We may suspend an account that breaks these terms. You can ask us to look at it again."] },
+    { title: "Free trial and plans", body: "New members may get a free trial of the paid features. When it ends you move to the Free plan. We never charge you without your clear agreement. The price is shown before you pay." },
+    { title: "What you add", body: "Your photos, logs and messages stay yours. You allow us to store and show them so the app can work." },
+    { title: "Availability", body: "We work to keep the app running and your logs safe, but we can't promise it will never be down or lose something. Nothing in these terms takes away rights you have under South African consumer law." },
+    { title: "Leaving", body: "You can delete your account at any time in Settings." },
+    { title: "Law and questions", body: `South African law applies. ${contact}` },
+  ];
+}

@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import Papa from "papaparse";
+import { activityLabel } from "@/lib/activity";
+import { ROLE_META, type AdminRole } from "@/lib/permissions";
 import {
   Activity, Users, Dumbbell, UtensilsCrossed, ShieldCheck, LifeBuoy,
-  Download, RefreshCw, Search, Clock, AlertCircle,
+  Download, RefreshCw, Search, Clock, AlertCircle, TrendingUp, Trophy, UserCog,
 } from "lucide-react";
 
 interface LogRow {
@@ -22,18 +24,28 @@ interface LogRow {
 }
 
 const GROUP_META: Record<string, { icon: any; tone: string; label: string }> = {
-  auth:     { icon: ShieldCheck,      tone: "text-sky-400",     label: "Auth" },
+  auth:     { icon: ShieldCheck,      tone: "text-sky-400",     label: "Sign-ins" },
   workout:  { icon: Dumbbell,         tone: "text-primary",     label: "Workouts" },
   plan:     { icon: Dumbbell,         tone: "text-primary",     label: "Plans" },
   meal:     { icon: UtensilsCrossed,  tone: "text-emerald-400", label: "Nutrition" },
-  admin:    { icon: ShieldCheck,      tone: "text-amber-400",   label: "Admin" },
+  admin:    { icon: ShieldCheck,      tone: "text-amber-400",   label: "Team" },
   library:  { icon: Activity,         tone: "text-violet-400",  label: "Library" },
+  progress: { icon: TrendingUp,       tone: "text-teal-400",    label: "Progress" },
+  record:   { icon: Trophy,           tone: "text-yellow-400",  label: "Records" },
+  account:  { icon: UserCog,          tone: "text-sky-400",     label: "Accounts" },
+  app:      { icon: AlertCircle,      tone: "text-destructive", label: "Faults" },
   support:  { icon: LifeBuoy,         tone: "text-rose-400",    label: "Support" },
 };
 
 function groupOf(action: string) { return action.split(".")[0]; }
 function metaOf(action: string) {
   return GROUP_META[groupOf(action)] ?? { icon: Activity, tone: "text-muted-foreground", label: groupOf(action) };
+}
+/** Only the details a person can use. Record numbers stay in the CSV. */
+function detailOf(row: LogRow) {
+  const meta = row.meta ?? {};
+  if (row.action === "app.error") return `${meta.message ?? "Unknown fault"}${meta.page ? ` on ${meta.page}` : ""}`;
+  return [meta.title, meta.role && `Role: ${ROLE_META[meta.role as AdminRole]?.label ?? meta.role}`, meta.plan && `Plan: ${meta.plan}`, meta.category].filter(Boolean).join(", ");
 }
 function relative(d?: Date) {
   if (!d) return "—";
@@ -81,7 +93,7 @@ export default function AdminActivity() {
     const q = search.toLowerCase().trim();
     return enriched.filter(r =>
       (!groupFilter || groupOf(r.action) === groupFilter) &&
-      (!q || r.userEmail?.toLowerCase().includes(q) || r.userId.includes(q) || r.action.includes(q))
+      (!q || r.userEmail?.toLowerCase().includes(q) || r.userId.includes(q) || activityLabel(r.action).toLowerCase().includes(q) || (r.action === "app.error" && String(r.meta?.message ?? "").toLowerCase().includes(q)))
     );
   }, [enriched, search, groupFilter]);
 
@@ -94,7 +106,7 @@ export default function AdminActivity() {
   const now = Date.now();
   const last24 = enriched.filter(r => r.date && now - r.date.getTime() < 864e5);
   const activeUsers = new Set(last24.map(r => r.userId)).size;
-  const errors = enriched.filter(r => r.action.includes("error")).length;
+  const errors = enriched.filter(r => r.action === "app.error").length;
   const perDay = useMemo(() => {
     const buckets = Array.from({ length: 14 }, () => 0);
     enriched.forEach(r => {
@@ -110,6 +122,7 @@ export default function AdminActivity() {
     const csv = Papa.unparse(filtered.map(r => ({
       time: r.date?.toISOString() ?? "",
       user: r.userEmail ?? r.userId,
+      what: activityLabel(r.action),
       action: r.action,
       meta: JSON.stringify(r.meta ?? {}),
     })));
@@ -135,16 +148,16 @@ export default function AdminActivity() {
     { label: "Events (24h)", value: last24.length, icon: Activity, tone: "text-primary" },
     { label: "Active users (24h)", value: activeUsers, icon: Users, tone: "text-sky-400" },
     { label: "Events loaded", value: rows.length, icon: Clock, tone: "text-violet-400" },
-    { label: "Errors", value: errors, icon: AlertCircle, tone: errors ? "text-destructive" : "text-muted-foreground" },
+    { label: "Faults", value: errors, icon: AlertCircle, tone: errors ? "text-destructive" : "text-muted-foreground" },
   ];
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight">Activity</h1>
+          <h1 className="text-3xl md:text-4xl font-black tracking-tight">Activity trail</h1>
           <p className="text-sm text-muted-foreground">
-            Real-time audit trail of everything happening in the app — newest 500 events.
+            What members and your team did, and anything that broke. Shows the newest 500 events.
           </p>
         </div>
         <div className="flex gap-2">
@@ -186,7 +199,7 @@ export default function AdminActivity() {
       <Card className="p-3 flex flex-wrap gap-2 items-center">
         <div className="relative flex-1 min-w-[220px]">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search user or action…" className="pl-9" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search a person or an action…" className="pl-9" />
         </div>
         <div className="flex gap-1 flex-wrap">
           <Button size="sm" variant={!groupFilter ? "default" : "outline"} onClick={() => setGroupFilter("")}>All</Button>
@@ -223,14 +236,10 @@ export default function AdminActivity() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold truncate">{r.userEmail ?? r.userId.slice(0, 10)}</span>
-                      <Badge variant="secondary" className="text-[10px] font-mono">{r.action}</Badge>
+                      <span className="text-sm font-semibold">{activityLabel(r.action)}</span>
+                      <span className="text-xs text-muted-foreground truncate">{r.userEmail ?? "Deleted account"}</span>
                     </div>
-                    {r.meta && Object.keys(r.meta).length > 0 && (
-                      <p className="text-[11px] text-muted-foreground font-mono truncate mt-0.5">
-                        {Object.entries(r.meta).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}
-                      </p>
-                    )}
+                    {detailOf(r) && <p className="mt-0.5 truncate text-xs text-muted-foreground">{detailOf(r)}</p>}
                   </div>
                   <span className="text-[11px] text-muted-foreground whitespace-nowrap">{relative(r.date)}</span>
                 </div>

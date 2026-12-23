@@ -18,7 +18,8 @@ Firebase keeps: sign-in, photo storage, push notifications. PostgreSQL (Supabase
 5. For the real switch: turn on maintenance mode, empty `fitx.docs`, copy again, then deploy with `VITE_DATA_BACKEND=postgres`.
    The copy brings back the old "everything free" settings, so open Platform settings > Feature access, press "Load recommended plans" and publish. That starts each member's 14-day trial.
 6. The `catalog` server function reads two secrets from Vault on the database project (Integrations > Vault): `SPOONACULAR_KEY` and `RAPIDAPI_KEY`. Without them recipes and exercises say they are unavailable.
-7. Remove `import_uid`. Publish Firestore rules that refuse writes outside the mirrored records, so an old open tab can't save to the wrong place. Keep the old data for at least a month.
+7. Remove `import_uid`. Publish Firestore rules that refuse writes outside the mirrored records, so an old open tab can't save to the wrong place. Keep the old data for at least a month, then delete it: the privacy policy promises that a deleted account leaves nothing behind.
+8. Before launch, add the registered business name and support email under Platform settings > Brand studio. The privacy policy and terms (`src/lib/legal.ts`) print them. Have a lawyer read both.
 
 ## Going back
 Deploy without `VITE_DATA_BACKEND`. Anything saved in PostgreSQL after the switch would need copying back first.

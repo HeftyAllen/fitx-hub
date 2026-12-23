@@ -18,6 +18,7 @@ import {
 } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp, onSnapshot, runTransaction } from "@/lib/data/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase";
+import { eraseMember } from "@/lib/erase-member";
 import { unregisterPushBeforeSignOut } from "@/lib/pushNotifications";
 import { appRouteUrl } from "@/lib/app-paths";
 
@@ -124,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (auth.currentUser?.uid !== user.uid) return;
           console.warn("[auth] profile read failed", error.code);
           setProfileError(error.code === "permission-denied"
-            ? "You're signed in, but access to your profile was denied. Ask the app administrator to check your account and Firebase permissions, then retry."
+            ? "You're signed in, but access to your profile was denied. Please contact support, then retry."
             : "You're signed in, but we couldn't load your profile. Check your connection and try again.");
           setLoading(false);
         });
@@ -219,12 +220,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteAccount = async (currentPassword?: string) => {
     const current = await reauth(currentPassword);
-    // Mark the member document so admins keep an audit trail of the deletion.
-    try {
-      await setDoc(doc(db, "users", current.uid), { deletedAt: serverTimestamp(), deleted: true }, { merge: true });
-    } catch (e) {
-      console.warn("[auth] delete marker failed", e);
-    }
+    // Turning notifications off first forgets this device. Their records go before the sign-in, which is what allows deleting them.
+    await unregisterPushBeforeSignOut();
+    await eraseMember(current.uid);
     await deleteUser(current);
     setUserProfile(null);
   };
