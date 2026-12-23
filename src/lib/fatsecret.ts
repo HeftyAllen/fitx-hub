@@ -40,8 +40,8 @@ async function call<T = any>(action: string, payload: Record<string, unknown>): 
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in to use food search.");
   const { data, error } = await supabase.functions.invoke("fatsecret", {
-    body: { action, ...payload },
-    headers: { "x-firebase-token": await user.getIdToken() },
+    // Sent in the body because a header the server doesn't list makes the browser block the whole request.
+    body: { action, ...payload, idToken: await user.getIdToken() },
   });
   if (error) throw new Error(error.message || "Edge function error");
   if (!data?.ok) throw new Error(data?.error || "FatSecret request failed");

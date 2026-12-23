@@ -5,6 +5,7 @@ import {
   addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where,
 } from "@/lib/data/firestore";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { db, storage } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card } from "@/components/ui/card";
@@ -73,9 +74,10 @@ export default function Support() {
 
   const activeTicket = useMemo(() => tickets.find(t => t.id === active), [tickets, active]);
 
-  async function uploadAttachment(ticketId: string, file: File): Promise<string | null> {
+  async function uploadAttachment(ticketId: string, chosen: File): Promise<string | null> {
     if (!user) return null;
     try {
+      const file = await shrinkPhoto(chosen);
       const path = `users/${user.uid}/support/${ticketId}/${Date.now()}_${file.name}`;
       const r = storageRef(storage, path);
       await uploadBytes(r, file, { contentType: file.type || "image/jpeg" });
@@ -253,14 +255,15 @@ function NewTicketDialog({ open, onOpenChange, onCreated }: {
         createdAt: serverTimestamp(), lastMessageAt: serverTimestamp(),
       });
       let attachmentURL: string | null = null;
-      const file = fileRef.current?.files?.[0];
-      if (file) {
+      const chosen = fileRef.current?.files?.[0];
+      if (chosen) {
         try {
+          const file = await shrinkPhoto(chosen);
           const path = `users/${user.uid}/support/${ticketRef.id}/${Date.now()}_${file.name}`;
           const r = storageRef(storage, path);
           await uploadBytes(r, file, { contentType: file.type || "image/jpeg" });
           attachmentURL = await getDownloadURL(r);
-        } catch { /* ignore */ }
+        } catch { toast.error("Your ticket was sent, but the attachment did not upload."); }
       }
       await addDoc(collection(db, "supportTickets", ticketRef.id, "messages"), {
         authorId: user.uid, authorRole: "user", body: body.trim(),

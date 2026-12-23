@@ -12,6 +12,7 @@ import { motion } from "framer-motion";
 import { doc, setDoc, getDoc, writeBatch } from "@/lib/data/firestore";
 import { cleanMemberName } from "@/lib/member-identity";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { db, storage } from "@/lib/firebase";
 import { toast } from "sonner";
 import {
@@ -232,14 +233,12 @@ export default function Settings() {
   const handlePhotoClick = () => fileInputRef.current?.click();
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !user) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Photo must be under 5MB");
-      return;
-    }
+    const chosen = e.target.files?.[0];
+    if (!chosen || !user) return;
     setPhotoUploading(true);
     try {
+      const file = await shrinkPhoto(chosen, 512);
+      if (file.size > 5 * 1024 * 1024) { toast.error("Photo must be under 5MB"); return; }
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
       const storageRef = ref(storage, `users/${user.uid}/avatar.${ext}`);
       await uploadBytes(storageRef, file, { contentType: file.type || "image/jpeg" });
@@ -259,8 +258,8 @@ export default function Settings() {
         : "Photo upload failed — check the storage bucket name in firebase.ts.");
     } finally {
       setPhotoUploading(false);
+      e.target.value = "";
     }
-    e.target.value = "";
   };
 
   const handleLogout = async () => {

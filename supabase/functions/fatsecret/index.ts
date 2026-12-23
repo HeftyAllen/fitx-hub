@@ -85,11 +85,11 @@ Deno.serve(async (req) => {
   }
   try {
     if (req.method !== "POST") return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    const token = req.headers.get("x-firebase-token") || "";
+    const body = await req.json().catch(() => ({}));
+    const token = String(body.idToken || req.headers.get("x-firebase-token") || "");
     let identity;
     try { identity = await verifyFirebaseToken(token); }
     catch { return new Response(JSON.stringify({ ok: false, error: "Sign in to use food search." }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }); }
-    const body = await req.json().catch(() => ({}));
     const action = String(body.action || "").trim();
     const role = await getFirebaseAdminRole(identity.uid, token);
     if (role !== "admin") {

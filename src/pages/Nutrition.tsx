@@ -37,6 +37,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { computeTargets, distributeMealTargets } from "@/lib/nutrition";
+import { toDayLog } from "@/lib/food-log";
 import { Link } from "react-router-dom";
 
 /* ────────────────── CONSTANTS ────────────────── */
@@ -238,9 +239,16 @@ function RecipeCard({ recipe, onSelect, onSave, saved }: {
 
 /* ────────────────── RECIPE DETAIL MODAL ────────────────── */
 function RecipeDetailModal({ recipe: initialRecipe, onClose, onLogMeal }: {
-  recipe: any; onClose: () => void; onLogMeal: (r: any, meal: string) => void;
+  recipe: any; onClose: () => void; onLogMeal: (r: any, meal: string) => Promise<boolean>;
 }) {
   const [chosenMeal, setChosenMeal] = useState("lunch");
+  const [logging, setLogging] = useState(false);
+  const logMeal = async () => {
+    setLogging(true);
+    const saved = await onLogMeal(recipe, chosenMeal);
+    setLogging(false);
+    if (saved) onClose();
+  };
   const { data: full, isLoading } = useQuery({
     queryKey: ["recipe", initialRecipe.id],
     queryFn: () => getRecipeById(initialRecipe.id),
@@ -360,9 +368,9 @@ function RecipeDetailModal({ recipe: initialRecipe, onClose, onLogMeal }: {
             className="flex-1 py-3 rounded-2xl bg-secondary text-foreground text-sm font-semibold hover:bg-secondary/80 transition-colors">
             Close
           </button>
-          <button onClick={() => { onLogMeal(recipe, chosenMeal); onClose(); }}
-            className="flex-1 py-3 rounded-2xl gradient-bg text-primary-foreground text-sm font-bold shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
-            <Plus size={16} /> Log This Meal
+          <button onClick={logMeal} disabled={logging}
+            className="disabled:opacity-60 flex-1 py-3 rounded-2xl gradient-bg text-primary-foreground text-sm font-bold shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
+            <Plus size={16} /> {logging ? "Saving…" : "Log This Meal"}
           </button>
         </div>
       </motion.div>
@@ -727,8 +735,7 @@ function DiaryTab() {
     return onSnapshot(doc(db, "users", uid, "foodLogs", dateStr), { includeMetadataChanges: true }, snap => {
       if (snap.metadata.fromCache && !snap.exists() && navigator.onLine) return;
       if (snap.exists()) {
-        const d = snap.data() as DayLog;
-        setDayLog({ date: dateStr, foods: d.foods || [], water: d.water || 0 });
+        setDayLog(toDayLog<LoggedFood>(dateStr, snap.data()));
       } else {
         setDayLog({ date: dateStr, foods: [], water: 0 });
       }
@@ -1051,7 +1058,7 @@ function AdjustGoalsButton() {
 }
 
 /* ────────────────── RECIPES TAB ────────────────── */
-function RecipesTab({ onLog }: { onLog: (recipe: any, meal: string) => void }) {
+function RecipesTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<boolean> }) {
   const [search, setSearch]     = useState("");
   const [query, setQuery]       = useState("");
   const [diet, setDiet]         = useState("");
@@ -1220,7 +1227,7 @@ function RecipesTab({ onLog }: { onLog: (recipe: any, meal: string) => void }) {
 /* ────────────────── MEAL PLAN TAB ────────────────── */
 const PLAN_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 
-function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => void }) {
+function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<boolean> }) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
   const [activeDay, setActiveDay] = useState(0);
@@ -1399,7 +1406,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => void }) 
 }
 
 /* ────────────────── BARCODE SCAN TAB (FatSecret) ────────────────── */
-function BarcodeTab({ onLog }: { onLog: (food: LoggedFood) => void }) {
+function BarcodeTab({ onLog }: { onLog: (food: LoggedFood) => Promise<boolean> }) {
   const { getAccess } = useFeatureAccess();
   const groceryAccess = getAccess("grocery");
   const { user } = useAuth();
@@ -1471,7 +1478,7 @@ function BarcodeTab({ onLog }: { onLog: (food: LoggedFood) => void }) {
   const serving = product?.servings[servingIdx];
   const macros = serving ? scaleServing(serving, quantity) : null;
 
-  const logProduct = (mealId: string) => {
+  const logProduct = async (mealId: string) => {
     if (!product || !serving || !macros) return;
     const food: LoggedFood = {
       id: `fs_${product.food_id}_${serving.serving_id}_${Date.now()}`,
@@ -1484,8 +1491,7 @@ function BarcodeTab({ onLog }: { onLog: (food: LoggedFood) => void }) {
       carbs: macros.carbs,
       fat: macros.fat,
     };
-    onLog(food);
-    pushRecentFood(uid, food);
+    if (!(await onLog(food))) return;
     toast.success(`${food.name} logged to ${MEALS.find(m => m.id === mealId)?.label}`);
     setProduct(null);
     setUpc("");
@@ -1693,39 +1699,47 @@ export default function Nutrition() {
     })();
   }, [uid]);
 
-  /* Logging from recipes / barcode → today's foodLog */
-  const logRecipeToToday = async (recipe: any, mealId: string) => {
-    if (!uid) return;
-    const dateStr = format(new Date(), "yyyy-MM-dd");
-    const ref = doc(db, "users", uid, "foodLogs", dateStr);
-    const snap = await getDoc(ref);
-    const existing = snap.exists() ? (snap.data() as DayLog) : { date: dateStr, foods: [], water: 0 };
+  /* Logging from recipes / barcode → today's foodLog. Resolves false (and tells the member) if it did not save. */
+  const saveFoodToToday = async (food: LoggedFood): Promise<boolean> => {
+    if (!uid) return false;
+    try {
+      const dateStr = format(new Date(), "yyyy-MM-dd");
+      const ref = doc(db, "users", uid, "foodLogs", dateStr);
+      const existing = toDayLog<LoggedFood>(dateStr, (await getDoc(ref)).data());
+      const write = setDoc(ref, { ...existing, foods: [...existing.foods, food] }, { merge: true });
+      // Offline writes are queued locally and only settle after reconnecting, so don't wait for them.
+      if (navigator.onLine) await write;
+      else write.catch(() => toast.error(`${food.name} could not sync. Please log it again.`));
+      pushRecentFood(uid, food);
+      return true;
+    } catch {
+      toast.error(`${food.name} could not be logged. Please try again.`);
+      return false;
+    }
+  };
 
-    const n = recipe.nutrition?.nutrients || [];
-    const food: LoggedFood = {
+  const logRecipeToToday = async (recipe: any, mealId: string): Promise<boolean> => {
+    let nutrients = recipe.nutrition?.nutrients;
+    if (!nutrients?.length) {
+      // Meal-plan entries carry no nutrition; without this they would log as 0 kcal.
+      try { nutrients = (await getRecipeById(recipe.id))?.nutrition?.nutrients; } catch { /* handled below */ }
+      if (!nutrients?.length) {
+        toast.error(`Nutrition for "${recipe.title}" could not load, so it was not logged. Please try again.`);
+        return false;
+      }
+    }
+    const saved = await saveFoodToToday({
       id:       `recipe_${recipe.id}_${Date.now()}`,
       name:     recipe.title,
       meal:     mealId,
       image:    recipe.image,
-      calories: getNutrient(n, "Calories"),
-      protein:  getNutrient(n, "Protein"),
-      carbs:    getNutrient(n, "Carbohydrates"),
-      fat:      getNutrient(n, "Fat"),
-    };
-    const next: DayLog = { ...existing, foods: [...existing.foods, food] };
-    await setDoc(ref, next);
-    pushRecentFood(uid, food);
-    toast.success(`"${recipe.title}" logged to ${MEALS.find(m => m.id === mealId)?.label || mealId}`);
-  };
-
-  const logFoodToToday = async (food: LoggedFood) => {
-    if (!uid) return;
-    const dateStr = format(new Date(), "yyyy-MM-dd");
-    const ref = doc(db, "users", uid, "foodLogs", dateStr);
-    const snap = await getDoc(ref);
-    const existing = snap.exists() ? (snap.data() as DayLog) : { date: dateStr, foods: [], water: 0 };
-    const next: DayLog = { ...existing, foods: [...existing.foods, food] };
-    await setDoc(ref, next);
+      calories: getNutrient(nutrients, "Calories"),
+      protein:  getNutrient(nutrients, "Protein"),
+      carbs:    getNutrient(nutrients, "Carbohydrates"),
+      fat:      getNutrient(nutrients, "Fat"),
+    });
+    if (saved) toast.success(`"${recipe.title}" logged to ${MEALS.find(m => m.id === mealId)?.label || mealId}`);
+    return saved;
   };
 
   const TAB_ICONS: Record<Tab, any> = {
@@ -1779,7 +1793,7 @@ export default function Nutrition() {
             {activeTab === "Diary"        && <DiaryTab />}
             {activeTab === "Recipes"      && <FeatureGate inline feature="recipes"><RecipesTab onLog={logRecipeToToday} /></FeatureGate>}
             {activeTab === "Meal Plan"    && <FeatureGate inline feature="mealPlanner"><MealPlanTab onLog={logRecipeToToday} /></FeatureGate>}
-            {activeTab === "Barcode Scan" && <FeatureGate inline feature="barcode"><BarcodeTab onLog={logFoodToToday} /></FeatureGate>}
+            {activeTab === "Barcode Scan" && <FeatureGate inline feature="barcode"><BarcodeTab onLog={saveFoodToToday} /></FeatureGate>}
           </motion.div>
         </AnimatePresence>
 

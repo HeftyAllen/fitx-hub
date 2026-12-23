@@ -7,6 +7,7 @@ import {
   collection, addDoc, getDocs, deleteDoc, doc, orderBy, query, Timestamp,
 } from "@/lib/data/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip,
@@ -258,13 +259,14 @@ export default function Progress() {
 
   /* ──────────────── PHOTOS ──────────────── */
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !user) return;
-    if (file.size > 10 * 1024 * 1024) { toast.error("Photo must be under 10MB"); return; }
+    const chosen = e.target.files?.[0];
+    if (!chosen || !user) return;
     setUploadingPhoto(true);
     try {
+      const file = await shrinkPhoto(chosen);
+      if (file.size > 5 * 1024 * 1024) { toast.error("This photo is too large. Try a JPG or PNG under 5MB."); return; }
       const storageRef = ref(storage, `users/${user.uid}/progress/${Date.now()}_${file.name}`);
-      await uploadBytes(storageRef, file);
+      await uploadBytes(storageRef, file, { contentType: file.type || "image/jpeg" });
       const url = await getDownloadURL(storageRef);
       await addDoc(collection(db, "users", user.uid, "progressPhotos"), {
         photoURL: url,
@@ -278,8 +280,8 @@ export default function Progress() {
       toast.error("Upload failed — try again");
     } finally {
       setUploadingPhoto(false);
+      e.target.value = "";
     }
-    e.target.value = "";
   }
 
   async function deletePhoto(photo: any) {
