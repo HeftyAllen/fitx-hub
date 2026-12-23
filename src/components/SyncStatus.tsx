@@ -22,7 +22,7 @@ export default function SyncStatus({ compact = false }: { compact?: boolean }) {
           ? `${queue.length} workout${queue.length === 1 ? "" : "s"} need sync`
           : queue.length
             ? `${queue.length} workout${queue.length === 1 ? "" : "s"} waiting`
-            : "Workout queue clear";
+            : "All synced";
   return (
     <div className="flex items-center gap-2" role="status" aria-live="polite">
       <span

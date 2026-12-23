@@ -1,4 +1,5 @@
 import { format, startOfWeek } from "date-fns";
+import type { Ingredient } from "./meal-builder";
 
 /**
  * One weekly plan from two sources: meals generated in Nutrition (one saved entry per day) and meals typed
@@ -9,7 +10,7 @@ export const PLAN_MEALS = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
 export type PlanMeal = typeof PLAN_MEALS[number];
 export interface PlanCell { title: string; calories?: number; removed?: boolean }
 export type WeekCells = Record<string, PlanCell | undefined>;
-export interface GeneratedMeal { id: number; title: string; image?: string; readyInMinutes?: number }
+export interface GeneratedMeal { id: number; title: string; image?: string; readyInMinutes?: number; portions?: number; ingredients?: Ingredient[] }
 export interface GeneratedDay { date: string; meals?: GeneratedMeal[]; nutrients?: unknown }
 export interface PlannedMeal { meal: PlanMeal; cell: PlanCell; generated?: GeneratedMeal }
 

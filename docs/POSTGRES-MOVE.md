@@ -16,7 +16,9 @@ Firebase keeps: sign-in, photo storage, push notifications. PostgreSQL (Supabase
 3. On localhost, still on Firestore, open `/admin/move-data` and run the copy. It must report that all records match.
 4. Set `VITE_DATA_BACKEND=postgres` in `.env.local` and use the app. This changes PostgreSQL only, apart from the role and plan records above.
 5. For the real switch: turn on maintenance mode, empty `fitx.docs`, copy again, then deploy with `VITE_DATA_BACKEND=postgres`.
-6. Remove `import_uid`. Publish Firestore rules that refuse writes outside the mirrored records, so an old open tab can't save to the wrong place. Keep the old data for at least a month.
+   The copy brings back the old "everything free" settings, so open Platform settings > Feature access, press "Load recommended plans" and publish. That starts each member's 14-day trial.
+6. The `catalog` server function needs two secrets on the database project: `SPOONACULAR_KEY` and `RAPIDAPI_KEY`. Without them recipes and exercises say they are unavailable.
+7. Remove `import_uid`. Publish Firestore rules that refuse writes outside the mirrored records, so an old open tab can't save to the wrong place. Keep the old data for at least a month.
 
 ## Going back
 Deploy without `VITE_DATA_BACKEND`. Anything saved in PostgreSQL after the switch would need copying back first.

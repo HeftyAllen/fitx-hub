@@ -2,16 +2,19 @@ import { useEffect, useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingCart, Plus, Trash2, Check, X, Loader2 } from "lucide-react";
+import { CalendarDays, ShoppingCart, Plus, Trash2, Check, X, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   GroceryItem, GROCERY_CATEGORIES,
-  listGrocery, addGrocery, toggleGrocery, removeGrocery, clearChecked,
+  addPlanToGrocery, listGrocery, addGrocery, toggleGrocery, removeGrocery, clearChecked,
 } from "@/lib/grocery";
 import { toast } from "sonner";
+import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
+import { countOf } from "@/lib/units";
 
 export default function GroceryList() {
   const { user } = useAuth();
+  const mealPlanAllowed = useFeatureAccess().getAccess("mealPlanner").state === "allowed";
   const uid = user?.uid ?? null;
   const [items, setItems] = useState<GroceryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,6 +58,19 @@ export default function GroceryList() {
     reload();
   };
 
+  const [adding, setAdding] = useState(false);
+  const addPlan = async () => {
+    if (!uid) return;
+    setAdding(true);
+    try {
+      const { added, meals } = await addPlanToGrocery(uid);
+      if (!meals) toast.info("No planned meals with ingredients are left this week. Generate a new plan in Nutrition first.");
+      else toast.success(`${countOf(added, "item")} added for ${countOf(meals, "meal")}`);
+      await reload();
+    } catch { toast.error("Your meal plan could not be added. Reconnect and try again."); }
+    finally { setAdding(false); }
+  };
+
   const grouped = GROCERY_CATEGORIES.map(c => ({
     cat: c,
     rows: items.filter(i => (i.category || "other") === c),
@@ -65,7 +81,9 @@ export default function GroceryList() {
   return (
     <AppLayout>
       <div className="max-w-3xl mx-auto px-4 md:px-6 py-6 pb-24 space-y-6">
-        <MemberPageHeader eyebrow="From your plan to your pantry" title="Your grocery list" description={`${items.length} items on your list · ${totalChecked} checked off`} actions={totalChecked > 0 ? <button onClick={clearDone} className="member-action secondary"><Trash2 size={14} />Clear checked</button> : undefined} />
+        <MemberPageHeader eyebrow="From your plan to your pantry" title="Your grocery list" description={`${countOf(items.length, "item")} on your list, ${totalChecked} checked off`} actions={<div className="flex flex-wrap gap-2">
+          {mealPlanAllowed && <button onClick={addPlan} disabled={adding} className="member-action">{adding ? <Loader2 size={14} className="animate-spin" /> : <CalendarDays size={14} />}Add this week's meals</button>}
+          {totalChecked > 0 && <button onClick={clearDone} className="member-action secondary"><Trash2 size={14} />Clear checked</button>}</div>} />
 
         <form onSubmit={submit} className="glass-card p-4 grid grid-cols-1 md:grid-cols-[1fr_140px_140px_auto] gap-2">
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Item (e.g. Bananas)"
@@ -88,7 +106,7 @@ export default function GroceryList() {
           <div className="glass-card p-10 text-center">
             <ShoppingCart size={32} className="mx-auto text-muted-foreground/30 mb-3" />
             <p className="text-sm font-bold">Your list is empty</p>
-            <p className="text-xs text-muted-foreground mt-1">Add items above or use the barcode scanner in Nutrition to add scanned products straight here.</p>
+            <p className="text-xs text-muted-foreground mt-1">Add this week's planned meals, type an item above, or scan a product in Nutrition.</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -101,7 +119,7 @@ export default function GroceryList() {
                     {g.rows.map(item => (
                       <div key={item.id}
                         className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${item.checked ? "bg-secondary/30 opacity-50" : "bg-secondary/50 hover:bg-secondary/70"}`}>
-                        <button onClick={() => toggle(item)}
+                        <button onClick={() => toggle(item)} aria-pressed={item.checked} aria-label={`${item.checked ? "Untick" : "Tick off"} ${item.name}`}
                           className={`w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-colors ${item.checked ? "bg-emerald-500 border-emerald-500" : "border-border hover:border-primary"}`}>
                           {item.checked && <Check size={12} className="text-white" />}
                         </button>
@@ -113,8 +131,8 @@ export default function GroceryList() {
                             {item.qty && <span>· {item.qty}</span>}
                           </div>
                         </div>
-                        <button onClick={() => remove(item)}
-                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive transition-all">
+                        <button onClick={() => remove(item)} aria-label={`Remove ${item.name}`}
+                          className="text-muted-foreground p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive transition-all">
                           <X size={13} />
                         </button>
                       </div>

@@ -155,13 +155,13 @@ function calorieCompliance(profile: any, consumed: number): Suggestion | null {
   const goal = targets.calorieTarget;
   const remaining = goal - consumed;
   const lateAfternoon = HOUR >= 18;
-  if (lateAfternoon && remaining > 300) {
+  if (lateAfternoon && consumed > 0 && remaining > 300) {
     return {
       id: "calorie-compliance",
       kind: "calorie-compliance",
       priority: 700,
       title: "You're Under Target",
-      body: `You're ~${remaining} kcal below your ${goal} goal. Consider a balanced dinner or snack before bed — undereating slows recovery.`,
+      body: `You're about ${Math.round(remaining).toLocaleString()} kcal below your ${goal.toLocaleString()} goal. Consider a balanced dinner or snack before bed — undereating slows recovery.`,
       icon: "🍽️",
       accent: "text-yellow-400",
     };

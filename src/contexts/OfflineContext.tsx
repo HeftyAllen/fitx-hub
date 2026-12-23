@@ -7,8 +7,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
+import { findNewRecords, type SavedRecord } from "@/lib/new-records";
 import {
+  collection,
   doc,
+  getDocs,
   setDoc,
   Timestamp,
   disableNetwork,
@@ -31,6 +35,17 @@ interface State {
   retry: () => void;
 }
 const OfflineContext = createContext<State | null>(null);
+
+/** Best effort: the workout itself is already saved, and plans without Personal records simply refuse this. */
+async function saveNewRecords(entry: QueuedWorkout) {
+  try {
+    const records = collection(db, "users", entry.uid, "personalRecords");
+    const saved = (await getDocs(records)).docs.filter((item) => !item.id.startsWith(entry.id)).map((item) => item.data() as SavedRecord);
+    const found = findNewRecords(entry.id, entry.payload.exercises, saved);
+    await Promise.all(found.map(({ id, ...record }) => setDoc(doc(records, id), { ...record, date: Timestamp.fromMillis(entry.payload.dateMs) })));
+    if (found.length) toast.success(found.length === 1 ? `New personal record: ${found[0].exerciseName}, ${found[0].value} kg` : `${found.length} new personal records from this workout`);
+  } catch { /* Not on this plan, or offline again. */ }
+}
 export function OfflineProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const online = useOnline();
@@ -67,6 +82,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
               ...payload,
               date: Timestamp.fromMillis(dateMs),
             });
+            await saveNewRecords(entry);
           },
           retryFailed,
         );

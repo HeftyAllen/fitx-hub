@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
+import { trainingStreak } from "@/lib/member-metrics";
 import {
   collection, getDocs, setDoc, doc, Timestamp, getDoc,
 } from "@/lib/data/firestore";
@@ -165,11 +166,10 @@ export function useChallenges(enabled = true) {
     if (!user || !enabled) { setChallenges([]); setLoading(false); return; }
     setLoading(true);
     try {
-      const [joinedSnap, logsSnap, prsSnap, calSnap] = await Promise.all([
+      const [joinedSnap, logsSnap, prsSnap] = await Promise.all([
         getDocs(collection(db, "users", user.uid, "joinedChallenges")),
         getDocs(collection(db, "users", user.uid, "workoutLogs")),
         getDocs(collection(db, "users", user.uid, "personalRecords")),
-        getDocs(collection(db, "users", user.uid, "calendarEntries")),
       ]);
 
       const joined: Record<string, JoinedChallenge> = {};
@@ -179,19 +179,8 @@ export function useChallenges(enabled = true) {
       const totalVolume = logsSnap.docs.reduce((s, d) => s + ((d.data().totalVolume as number) || 0), 0);
       const prCount = prsSnap.docs.length;
 
-      // Streak calc from calendar entries
-      const completedDates = new Set(
-        calSnap.docs.filter(d => d.data().completed).map(d => d.data().date as string)
-      );
-      let streak = 0;
-      const today = new Date();
-      for (let i = 0; i < 365; i++) {
-        const d = new Date(today);
-        d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().split("T")[0];
-        if (completedDates.has(dateStr)) streak++;
-        else if (i > 0) break;
-      }
+      // The same streak as Today and the calendar: days with a finished workout.
+      const streak = trainingStreak(logsSnap.docs.map(d => ({ id: d.id, date: d.data().date })));
 
       const getProgress = (type: ChallengeTemplate["type"]): number => {
         if (type === "workouts") return workoutCount;
@@ -204,7 +193,8 @@ export function useChallenges(enabled = true) {
       const result: ChallengeWithProgress[] = CHALLENGE_TEMPLATES.map(tmpl => {
         const j = joined[tmpl.id];
         const progress = getProgress(tmpl.type);
-        const completed = j?.completedAt != null || (j != null && progress >= tmpl.target);
+        // Reaching the target is enough. Joining only pins a challenge to the member's list.
+        const completed = j?.completedAt != null || progress >= tmpl.target;
         return {
           ...tmpl,
           joined: !!j,

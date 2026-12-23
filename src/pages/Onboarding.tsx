@@ -8,15 +8,7 @@ import { ChevronRight, ChevronLeft, Check, Flame, Beef, Wheat, Droplets } from "
 import { computeTargets, PACE_OPTIONS } from "@/lib/nutrition";
 import { basicProfileErrors, firstIncompleteStep, onboardingDraftKey, onboardingSaveError, parseMeasurement, readOnboardingDraft, type OnboardingProfile } from "@/lib/onboarding";
 import { saveOnboardingProfile } from "@/lib/onboarding-save";
-
-const GOALS = [
-  { id: "muscle", label: "Build Muscle", icon: "🏋️", kind: "gain" as const },
-  { id: "lose", label: "Lose Weight", icon: "🔥", kind: "lose" as const },
-  { id: "flex", label: "Improve Flexibility", icon: "🧘", kind: "maintain" as const },
-  { id: "endurance", label: "Increase Endurance", icon: "🏃", kind: "maintain" as const },
-  { id: "maintain", label: "Maintain Weight", icon: "⚖️", kind: "maintain" as const },
-  { id: "general", label: "General Fitness", icon: "💪", kind: "maintain" as const },
-];
+import { FITNESS_GOALS, goalLabel } from "@/lib/goals";
 
 const NUTRITION_PREFS: { id: OnboardingProfile["nutritionPreference"]; label: string; sub: string }[] = [
   { id: "balanced",     label: "Balanced",      sub: "30P / 40C / 30F" },
@@ -48,8 +40,16 @@ export default function Onboarding() {
   }, [user, step, profile]);
 
   const update = <K extends keyof OnboardingProfile>(field: K, value: OnboardingProfile[K]) => { setSaveError(""); setProfile((p) => ({ ...p, [field]: value })); };
+  // What was typed in the other unit, so switching there and back gives exactly the same number.
+  const typed = useRef<Partial<Record<"height" | "weight", { from: string; shown: string }>>>({});
   const switchUnit = (field: "height" | "weight") => {
-    setProfile(p => {
+    const before = profile[field], memory = typed.current[field];
+    if (memory && memory.shown === before) {
+      typed.current[field] = { from: before, shown: memory.from };
+      setProfile(p => field === "height" ? { ...p, height: memory.from, heightUnit: p.heightUnit === "cm" ? "ft" : "cm" } : { ...p, weight: memory.from, weightUnit: p.weightUnit === "kg" ? "lbs" : "kg" });
+      return;
+    }
+    const convert = (p: OnboardingProfile): OnboardingProfile => {
       const value = parseMeasurement(p[field]);
       const invalidCurrentUnit = !!basicProfileErrors(p)[field];
       if (field === "height") {
@@ -58,11 +58,16 @@ export default function Onboarding() {
       }
       const weightUnit = p.weightUnit === "kg" ? "lbs" : "kg";
       return { ...p, weightUnit, weight: value === null || invalidCurrentUnit ? p.weight : String(Math.round(value * (weightUnit === "lbs" ? 1 / 0.453592 : 0.453592) * 100) / 100) };
-    });
+    };
+    const next = convert(profile);
+    typed.current[field] = { from: before, shown: next[field] };
+    setProfile(next);
   };
   const toggleArray = (field: "dietaryPrefs" | "equipmentAccess", val: string) => {
     const arr = profile[field];
-    update(field, arr.includes(val) ? arr.filter((v: string) => v !== val) : [...arr, val]);
+    if (arr.includes(val)) return update(field, arr.filter((v: string) => v !== val));
+    // "None" means no preference, so it can't sit beside one.
+    update(field, val === "None" ? ["None"] : [...arr.filter((v: string) => v !== "None"), val]);
   };
 
   // Always show all pace options (lose, maintain, gain) — users can decide their direction freely.
@@ -180,7 +185,7 @@ export default function Onboarding() {
                 <div className="space-y-4">
                   <h2 className="text-xl font-heading font-bold">Fitness Goal</h2>
                   <div className="grid grid-cols-2 gap-3">
-                    {GOALS.map((g) => (
+                    {FITNESS_GOALS.map((g) => (
                       <button key={g.id} onClick={() => update("goalType", g.id)} className={`p-4 rounded-2xl text-left transition-all hover:scale-[1.02] ${profile.goalType === g.id ? "gradient-border bg-primary/10" : "bg-secondary hover:bg-secondary/80"}`}>
                         <span className="text-2xl">{g.icon}</span>
                         <p className="text-sm font-medium mt-2">{g.label}</p>
@@ -257,7 +262,7 @@ export default function Onboarding() {
                   <h2 className="text-xl font-heading font-bold">Dietary Preferences</h2>
                   <div className="flex flex-wrap gap-2">
                     {DIETS.map((d) => (
-                      <button key={d} onClick={() => toggleArray("dietaryPrefs", d)} className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${profile.dietaryPrefs.includes(d) ? "gradient-bg text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>{d}</button>
+                      <button key={d} aria-pressed={profile.dietaryPrefs.includes(d)} onClick={() => toggleArray("dietaryPrefs", d)} className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${profile.dietaryPrefs.includes(d) ? "gradient-bg text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>{d}</button>
                     ))}
                   </div>
                 </div>
@@ -281,7 +286,7 @@ export default function Onboarding() {
                       <Check size={32} className="text-primary-foreground" />
                     </motion.div>
                     <h2 className="text-2xl font-heading font-bold gradient-text">Your personalised plan</h2>
-                    <p className="text-muted-foreground text-sm">Calibrated to your goal of <span className="text-foreground font-semibold">{profile.goalType || "fitness"}</span></p>
+                    <p className="text-muted-foreground text-sm">Calibrated to your goal: <span className="text-foreground font-semibold">{(goalLabel(profile.goalType) || "General Fitness").toLowerCase()}</span></p>
                   </div>
 
                   <div className="rounded-2xl bg-secondary/40 border border-border p-5 flex items-center gap-4">
@@ -309,7 +314,7 @@ export default function Onboarding() {
                     ))}
                   </div>
 
-                  <p className="text-[11px] text-muted-foreground text-center">You can fine-tune these any time in Settings.</p>
+                  <p className="text-[11px] text-muted-foreground text-center">You can change these any time on the Nutrition page.</p>
                 </div>
               )}
             </motion.div>

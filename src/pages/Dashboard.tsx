@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { collection, doc, onSnapshot } from "@/lib/data/firestore";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, Clock, Droplets, Dumbbell, Flame, Leaf, Scale, Sparkles, Trophy, WifiOff } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronRight, Clock, Droplets, Dumbbell, Flame, Leaf, LockKeyhole, Scale, Sparkles, Trophy, WifiOff, Zap, type LucideIcon } from "lucide-react";
 import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { type FeatureId } from "@/lib/feature-access";
@@ -17,11 +17,14 @@ import { buildSuggestions } from "@/lib/suggestions";
 import { loadWorkoutDraft } from "@/lib/offline/drafts";
 import { localDay, trainingStreak, weeklyActivity, workoutDate, type MemberWorkout } from "@/lib/member-metrics";
 import SyncStatus from "@/components/SyncStatus";
-import { memberGreetingName } from "@/lib/member-identity";
+import { cleanMemberName, memberGreetingName } from "@/lib/member-identity";
+import { countOf, plural, profileKg, showWeight, weightLabel } from "@/lib/units";
 
 interface Plan { id: string; name: string; days?: string[]; exercises?: { name: string; sets?: number }[] }
 interface Weight { weight?: number; weightKg?: number; date?: unknown; id: string }
 interface Food { calories?: number; protein?: number; carbs?: number; fat?: number }
+interface ProgressRow { feature: FeatureId; label: string; value: string; detail: string; to: string; icon: LucideIcon; tone: string; part?: number }
+const WATER_GOAL = 8;
 const weekNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function Dashboard() {
@@ -74,7 +77,9 @@ export default function Dashboard() {
     ];
     return () => unsubscribers.forEach(stop => stop());
   }, [user, today, nutritionAllowed, trainingAllowed, progressAllowed, recordsAllowed]);
-  const name = memberGreetingName(userProfile, user?.displayName);
+  // The greeting uses the name they chose for it, or just their first name.
+  const name = cleanMemberName(userProfile?.greetingName) || memberGreetingName(userProfile, user?.displayName).split(" ")[0];
+  const [moreTips, setMoreTips] = useState(false);
   const hour = clock.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const week = useMemo(() => weeklyActivity(logs, new Date(`${today}T12:00:00`)), [logs, today]);
@@ -86,16 +91,20 @@ export default function Dashboard() {
   const targets = { ...computedTargets, calorieTarget: Number(userProfile?.calorieTarget) || computedTargets.calorieTarget };
   const totals = foods.reduce((sum, food) => ({ calories: sum.calories + (Number(food.calories) || 0), protein: sum.protein + (Number(food.protein) || 0), carbs: sum.carbs + (Number(food.carbs) || 0), fat: sum.fat + (Number(food.fat) || 0) }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
   const scheduled = trainingAllowed ? plans.find(plan => plan.days?.includes(weekNames[clock.getDay()])) : undefined;
-  const latestKg = weights[0]?.weightKg ?? weights[0]?.weight;
-  const imperial = userProfile?.units === "imperial";
-  const latestWeight = latestKg === undefined ? undefined : Math.round(Number(latestKg) * (imperial ? 2.20462 : 1) * 10) / 10;
+  const units = userProfile?.units === "imperial" ? "imperial" : "metric";
+  // Until a first entry is logged, show the weight given at sign-up instead of a blank.
+  const loggedKg = weights.length ? Number(weights[0].weightKg ?? weights[0].weight) : null, startKg = profileKg(userProfile);
+  const latestKg = loggedKg || startKg;
   const joinedChallenges = challenges.filter(challenge => challenge.joined && !challenge.completed);
   const ready = (key: string, value: string | number) => loaded.includes(key) && !errors.includes(key) ? value : "—";
   const primaryTo = draft || scheduled ? "/workout-session" : "/workout-planner";
+  const nextChallenge = joinedChallenges[0] ?? [...challenges].filter(challenge => !challenge.completed).sort((a, b) => b.progress / b.target - a.progress / a.target)[0];
+  const todayMinutes = week.find(day => day.date === today)?.minutes ?? 0;
   const maxMinutes = Math.max(30, ...week.map(day => day.minutes));
+  const isReady = (key: string) => loaded.includes(key) && !errors.includes(key);
   const daySteps = [
-    ...(trainingAllowed ? [{ id: "training", label: "Move your body", detail: "Save a workout session", to: primaryTo, icon: Dumbbell, tone: "blue", ready: loaded.includes("workouts") && !errors.includes("workouts"), done: week.some(day => day.date === today && day.workouts > 0) }] : []),
-    ...(nutritionAllowed ? [{ id: "food", label: "Fuel your day", detail: "Log a meal in your diary", to: "/nutrition", icon: Leaf, tone: "mint", ready: loaded.includes("nutrition") && !errors.includes("nutrition"), done: foods.length > 0 }, { id: "water", label: "Make time for water", detail: "Record a glass of water", to: "/nutrition", icon: Droplets, tone: "cyan", ready: loaded.includes("nutrition") && !errors.includes("nutrition"), done: water > 0 }] : []),
+    ...(trainingAllowed ? [{ id: "training", label: "Move your body", value: week.some(day => day.date === today && day.workouts > 0) ? todayMinutes ? `${todayMinutes} min` : "Done" : "Not yet", part: 0, to: primaryTo, icon: Dumbbell, tone: "blue", ready: isReady("workouts"), done: week.some(day => day.date === today && day.workouts > 0) }] : []),
+    ...(nutritionAllowed ? [{ id: "food", label: "Fuel your day", value: `${Math.round(totals.calories).toLocaleString()} / ${targets.calorieTarget.toLocaleString()} kcal`, part: totals.calories / targets.calorieTarget, to: "/nutrition", icon: Leaf, tone: "mint", ready: isReady("nutrition"), done: foods.length > 0 }, { id: "water", label: "Make time for water", value: `${water} / ${WATER_GOAL} glasses`, part: water / WATER_GOAL, to: "/nutrition", icon: Droplets, tone: "cyan", ready: isReady("nutrition"), done: water > 0 }] : []),
   ];
   const completedSteps = daySteps.filter(step => step.ready && step.done).length;
   const suggestions = buildSuggestions({
@@ -110,6 +119,17 @@ export default function Dashboard() {
       return date && weightKg > 0 ? [{ dateISO: date.toISOString(), weightKg }] : [];
     }) : [],
   }).filter(suggestion => !["nutrition-tip", "calorie-compliance"].includes(suggestion.kind) || (nutritionAllowed && loaded.includes("nutrition") && !errors.includes("nutrition")));
+  // The most useful tip first. The daily quote only leads when there is nothing more specific to say.
+  const tips = [...suggestions].sort((a, b) => Number(a.kind === "motivation") - Number(b.kind === "motivation") || b.priority - a.priority);
+  const lastWorkout = logs[0], lastDate = lastWorkout && workoutDate(lastWorkout.date);
+  const allRows: ProgressRow[] = [
+    { feature: "progress", tone: "violet", icon: Scale, label: "Latest weight", to: "/progress", value: isReady("weight") && latestKg ? `${showWeight(latestKg, units)} ${weightLabel(units)}` : "—", detail: loggedKg ? "From your last entry" : latestKg ? "From when you signed up" : "Log your first entry" },
+    { feature: "training", tone: "blue", icon: Check, label: "Last workout", to: "/calendar", value: !isReady("workouts") ? "—" : lastDate ? lastDate.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "None yet", detail: lastWorkout ? `${lastWorkout.planName || "Workout"}, ${Math.round((lastWorkout.duration || 0) / 60)} min` : "Your first session starts here" },
+    { feature: "records", tone: "rose", icon: Trophy, label: "Personal records", to: "/records", value: String(ready("records", recordCount)), detail: "Saved from your workouts" },
+    ...(nextChallenge ? [{ feature: "records" as FeatureId, tone: "amber", icon: Zap, label: nextChallenge.name, to: "/records", value: `${Math.min(nextChallenge.progress, nextChallenge.target).toLocaleString()} / ${nextChallenge.target.toLocaleString()}`, detail: nextChallenge.description, part: nextChallenge.progress / nextChallenge.target }] : []),
+  ];
+  const progressRows = allRows.filter(row => visible(row.feature));
+  const fill = (part: number) => `${Math.min(100, Math.max(0, part * 100))}%`;
   return <AppLayout>
     <div className="max-w-7xl mx-auto px-4 md:px-7 lg:px-8 space-y-6 member-content-stagger">
       <div className="flex items-end justify-between gap-4">
@@ -124,51 +144,45 @@ export default function Dashboard() {
           <div className="relative z-10"><p className="text-[10px] uppercase tracking-[.2em] member-hero-caption">{draft ? "Pick up where you left off" : scheduled ? "On your schedule today" : "Build your routine"}</p><h2 className="text-3xl sm:text-4xl font-semibold mt-4 max-w-sm !tracking-[-.04em]">{draft ? draft.plan.name : scheduled ? scheduled.name : settings.welcomeTitle}</h2><p className="text-xs member-hero-caption mt-3 max-w-sm leading-relaxed">{draft ? "Your sets and notes are saved. Continue your session whenever you're ready." : scheduled ? `${scheduled.exercises?.length || 0} exercises, one session at a time. Your training is ready when you are.` : "Create a workout that fits your day, or explore a plan from the coach library."}</p></div>
           <div className="flex flex-wrap gap-2 mt-6 relative z-10">{visible("training") && <Link to={primaryTo} state={!draft && scheduled ? { plan: scheduled } : undefined} className="member-action"><Dumbbell size={16} />{!trainingAllowed ? "Explore training" : draft ? "Resume workout" : scheduled ? "Start today's workout" : "Plan a workout"}<ArrowRight size={15} /></Link>}{visible("library") && <Link to="/library" className="member-action secondary">Explore plans<ArrowUpRight size={14} /></Link>}</div>
         </section>
-        {visible("training") && (allowed("training") ? <section className="member-card member-tone-card p-6 flex flex-col justify-between" data-tone="amber">
-          <div className="flex items-center justify-between"><div><p className="member-eyebrow !mb-2">This week's focus</p><h2 className="member-panel-title">Keep showing up</h2></div><span className="member-tone-icon"><Flame size={20} /></span></div>
-          <div className="my-5 flex items-end justify-between"><p className="text-4xl font-semibold tracking-tight">{ready("workouts", weeklyCount)}<span className="text-lg text-muted-foreground font-normal"> / {trainingGoal}</span></p><span className="text-xs text-muted-foreground mb-1">sessions this week</span></div>
-          <div className="h-2 bg-secondary rounded-full overflow-hidden"><div className="h-full rounded-full member-tone-fill" style={{ width: `${loaded.includes("workouts") && !errors.includes("workouts") ? Math.min(100, weeklyCount / trainingGoal * 100) : 0}%` }} /></div>
-          <div className="flex items-center justify-between mt-4"><p className="text-xs text-muted-foreground">{loaded.includes("workouts") && !errors.includes("workouts") && weeklyCount >= trainingGoal ? "Your weekly target is complete." : "Your pace. Your progress."}</p><Link to="/settings?section=prefs" aria-label="Edit weekly training target" className="text-xs text-primary">Edit target</Link></div>
-        </section> : <FeatureSummary feature="training" />)}
+        {daySteps.length > 0 ? <section className="member-card p-5 sm:p-6 flex flex-col gap-4" aria-label="Today check-in">
+          <div className="flex items-center justify-between gap-3"><h2 className="member-panel-title">Today</h2><span className="member-checkin-count">{daySteps.every(step => step.ready) ? `${completedSteps} of ${daySteps.length} done` : "Loading…"}</span></div>
+          <div className="grid gap-2.5">{daySteps.map(step => <Link key={step.id} to={step.to} state={step.id === "training" && !draft && scheduled ? { plan: scheduled } : undefined} data-tone={step.tone} aria-label={`${step.label}: ${step.ready ? step.done ? "complete" : "not yet logged" : "awaiting data"}`} className={`member-checkin-step ${step.ready && step.done ? "is-done" : ""}`}>
+            <span className="member-tone-icon !h-9 !w-9">{step.ready && step.done ? <Check size={17} /> : <step.icon size={17} />}</span>
+            <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><strong className="truncate text-sm font-semibold">{step.label}</strong><span className="shrink-0 text-xs text-muted-foreground">{step.ready ? step.value : "—"}</span></span>
+              {step.id !== "training" && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-secondary"><span className="member-tone-fill block h-full rounded-full" style={{ width: step.ready ? fill(step.part) : 0 }} /></span>}</span>
+          </Link>)}</div>
+          {nutritionAllowed && <dl className="grid grid-cols-3 gap-2 border-t border-border pt-4">{[{ label: "Protein", value: totals.protein, goal: targets.protein }, { label: "Carbs", value: totals.carbs, goal: targets.carbs }, { label: "Fat", value: totals.fat, goal: targets.fat }].map(item => <div key={item.label}><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="mt-0.5 text-sm font-semibold">{ready("nutrition", Math.round(item.value))}<span className="font-normal text-muted-foreground"> / {item.goal} g</span></dd></div>)}</dl>}
+        </section> : <FeatureSummary feature="nutrition" />}
       </div>
-      <section className="grid grid-cols-2 xl:grid-cols-4 gap-3" aria-label="Your recorded progress">
-        {[{ feature: "training" as FeatureId, tone: "blue", label: "Training time", value: ready("workouts", minutes), unit: "min", detail: "This week", icon: Clock }, { feature: "training" as FeatureId, tone: "amber", label: "Training streak", value: ready("workouts", streak), unit: "days", detail: "Consecutive training days", icon: Flame }, { feature: "progress" as FeatureId, tone: "violet", label: "Latest weight", value: ready("weight", latestWeight ?? "—"), unit: imperial ? "lbs" : "kg", detail: weights.length ? "Latest recorded entry" : "Log your first entry", icon: Scale }, { feature: "records" as FeatureId, tone: "rose", label: "Personal records", value: ready("records", recordCount), unit: "", detail: "Your all-time achievements", icon: Trophy }].filter(item => allowed(item.feature)).map(item => <article key={item.label} data-tone={item.tone} className="member-card member-data-tile member-tone-card"><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{item.label}</p><span className="member-tone-icon !h-8 !w-8 !rounded-lg"><item.icon size={16} /></span></div><p className="text-2xl sm:text-3xl font-semibold tracking-tight mt-4">{item.value}<span className="text-xs font-normal text-muted-foreground ml-1.5">{item.unit}</span></p><p className="text-[10px] text-muted-foreground mt-2">{item.detail}</p></article>)}
-      </section>
-      {daySteps.length > 0 && <section className="member-card p-5 sm:p-6" aria-label="Today check-in"><div className="flex flex-wrap justify-between gap-3 mb-4"><div><h2 className="member-panel-title">Small steps, a better day.</h2><p className="text-xs text-muted-foreground mt-1">Your check-in updates from your saved activity.</p></div><span className="member-checkin-count">{daySteps.every(step => step.ready) ? `${completedSteps} / ${daySteps.length} complete` : "Loading your check-in…"}</span></div><div className="grid sm:grid-cols-3 gap-3">{daySteps.map(step => <Link key={step.id} to={step.to} state={step.id === "training" && !draft && scheduled ? { plan: scheduled } : undefined} data-tone={step.tone} aria-label={`${step.label}: ${step.ready ? step.done ? "complete" : "not yet logged" : "awaiting data"}`} className={`member-checkin-step ${step.ready && step.done ? "is-done" : ""}`}><span className="member-tone-icon"><step.icon size={18} /></span><span className="min-w-0 flex-1"><strong className="block text-xs">{step.label}</strong><span className="block text-[10px] text-muted-foreground mt-1">{step.ready && step.done ? "Logged today · Nice work" : step.detail}</span></span>{step.ready && step.done ? <Check size={16} className="member-tone-text" /> : <ArrowUpRight size={14} className="text-muted-foreground shrink-0" />}</Link>)}</div></section>}
       <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5">
-        {visible("training") && (allowed("training") ? <section className="member-card p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-3"><div><p className="member-eyebrow !mb-2">A week in motion</p><h2 className="member-panel-title">Your training rhythm</h2><p className="text-xs text-muted-foreground mt-1">Minutes from your saved workout sessions</p></div>{visible("calendar") && <Link to="/calendar" className="text-xs text-primary flex items-center gap-1">View all<ArrowUpRight size={14} /></Link>}</div>
-          <div className="grid grid-cols-7 gap-2 mt-6" role="img" aria-label={week.map(day => `${day.day}: ${day.minutes} minutes`).join(", ")}>
-            {week.map(day => <div key={day.day} className="text-center min-w-0"><div className="h-[120px] flex flex-col justify-end items-center"><span className="text-[10px] text-muted-foreground mb-2">{day.minutes || ""}</span><div className={`member-training-bar ${day.date === today ? "today" : ""}`} style={{ height: `${Math.max(4, day.minutes / maxMinutes * 92)}px` }} /></div><p className={`text-[10px] mt-3 ${day.date === today ? "text-primary font-semibold" : "text-muted-foreground"}`}>{day.day}</p></div>)}
+        {visible("training") && (trainingAllowed ? <section className="member-card p-5 sm:p-6 flex flex-col" aria-label="Your week">
+          <div className="flex items-start justify-between gap-3"><div><h2 className="member-panel-title">Your week</h2><p className="text-xs text-muted-foreground mt-1">{isReady("workouts") && weeklyCount >= trainingGoal ? "Weekly target reached. Nice work." : `${ready("workouts", Math.max(0, trainingGoal - weeklyCount))} more to reach your target of ${trainingGoal}.`}</p></div><Link to="/settings?section=prefs" aria-label="Edit weekly training target" className="text-xs text-primary shrink-0">Edit target</Link></div>
+          <div className="grid grid-cols-7 gap-2 mt-5 flex-1 items-end" role="img" aria-label={week.map(day => `${day.day}: ${day.minutes} minutes`).join(", ")}>
+            {week.map(day => <div key={day.day} className="text-center min-w-0"><div className="h-[112px] flex flex-col justify-end items-center"><span className="text-xs text-muted-foreground mb-1.5">{day.minutes || ""}</span><div className={`member-training-bar ${day.date === today ? "today" : ""}`} style={{ height: `${Math.max(day.workouts ? 14 : 4, day.minutes / maxMinutes * 84)}px` }} /></div><p className={`text-xs mt-2.5 ${day.date === today ? "text-primary font-semibold" : "text-muted-foreground"}`}>{day.day}</p></div>)}
           </div>
-          <p className="text-[10px] text-muted-foreground border-t border-border pt-4 mt-5">{ready("workouts", weeklyCount)} sessions recorded this week{cached.includes("workouts") ? " · showing device cache" : ""}</p>
+          <dl className="grid grid-cols-3 gap-3 border-t border-border pt-4 mt-5">{[{ label: "Sessions", value: `${ready("workouts", weeklyCount)} / ${trainingGoal}`, icon: Dumbbell, tone: "blue" }, { label: "Training time", value: `${ready("workouts", minutes)} min`, icon: Clock, tone: "cyan" }, { label: "Streak", value: `${ready("workouts", streak)} ${plural(streak, "day")}`, icon: Flame, tone: "amber" }].map(item => <div key={item.label} data-tone={item.tone} className="min-w-0"><dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><item.icon size={14} className="member-tone-text shrink-0" /><span className="truncate">{item.label}</span></dt><dd className="mt-1 text-lg font-semibold tracking-tight">{item.value}</dd></div>)}</dl>
+          {cached.includes("workouts") && <p className="text-xs text-muted-foreground mt-3">Showing what was saved on this device.</p>}
         </section> : <FeatureSummary feature="training" />)}
-        {visible("nutrition") && (allowed("nutrition") ? <section className="member-card member-tone-card p-5 sm:p-6" data-tone="mint">
-          <div className="flex items-start justify-between"><div><p className="member-eyebrow !mb-2">Fuel your day</p><h2 className="member-panel-title">Today's nutrition</h2></div><span className="member-tone-icon"><Leaf size={18} /></span></div>
-          <div className="mt-5 flex justify-between items-end"><p className="text-3xl font-semibold tracking-tight">{ready("nutrition", Math.round(totals.calories))}<span className="text-xs text-muted-foreground font-normal ml-2">kcal logged</span></p><span className="text-[10px] text-muted-foreground">/ {targets.calorieTarget.toLocaleString()}</span></div>
-          <div className="h-1.5 bg-secondary rounded-full overflow-hidden mt-3"><div className="h-full member-tone-fill rounded-full" style={{ width: `${Math.min(100, totals.calories / targets.calorieTarget * 100)}%` }} /></div>
-          <div className="grid grid-cols-3 gap-2 mt-5">{[{ label: "Protein", value: totals.protein }, { label: "Carbs", value: totals.carbs }, { label: "Fat", value: totals.fat }].map(item => <div key={item.label}><p className="text-[10px] text-muted-foreground">{item.label}</p><p className="text-sm font-semibold mt-1">{ready("nutrition", Math.round(item.value))}<span className="font-normal text-muted-foreground"> g</span></p></div>)}</div>
-          <div className="flex items-center justify-between mt-5 border-t border-border pt-4"><p className="text-xs text-muted-foreground">{ready("nutrition", water)} glasses of water logged</p><Link to="/nutrition" className="text-xs text-primary font-semibold">Open food diary<ArrowRight size={13} className="inline ml-1" /></Link></div>
-        </section> : <FeatureSummary feature="nutrition" />)}
-        {visible("training") && (allowed("training") ? <section className="member-card p-5 sm:p-6">
-          <div className="flex items-center justify-between mb-5"><h2 className="member-panel-title">Recent sessions</h2>{visible("calendar") && <Link to="/calendar" className="text-xs text-primary">History<ArrowUpRight size={13} className="inline ml-1" /></Link>}</div>
-          {!loaded.includes("workouts") ? <p className="text-sm text-muted-foreground py-5">Loading your sessions…</p> : logs.length === 0 ? <div className="rounded-xl bg-secondary/50 p-5"><Dumbbell size={22} className="text-primary mb-3" /><p className="text-sm font-semibold">Your first session starts here.</p><p className="text-xs text-muted-foreground mt-1 mb-4">Completed workouts will appear in your history.</p><Link to="/workout-planner" className="text-xs text-primary">Choose a workout<ArrowRight size={14} className="inline ml-1" /></Link></div> : <div className="space-y-3">{logs.slice(0, 3).map(log => <div key={log.id} className="flex items-center gap-3 py-2"><span className="w-10 h-10 rounded-xl bg-primary/10 text-primary grid place-items-center shrink-0"><Check size={17} /></span><div className="flex-1 min-w-0"><p className="text-xs font-semibold truncate">{log.planName || "Workout"}</p><p className="text-[10px] text-muted-foreground mt-1">{workoutDate(log.date)?.toLocaleDateString(undefined, { month: "short", day: "numeric" }) || "Date unavailable"}</p></div><span className="text-xs text-muted-foreground">{Math.round((log.duration || 0) / 60)} min</span></div>)}</div>}
-        </section> : <FeatureSummary feature="training" />)}
-        {visible("records") && (allowed("records") ? <section className="member-card member-tone-card p-5 sm:p-6" data-tone="violet">
-          <div className="flex items-center justify-between mb-5"><h2 className="member-panel-title">A little extra motivation</h2><span className="member-tone-icon"><Trophy size={18} /></span></div>
-          {joinedChallenges.length ? joinedChallenges.slice(0, 2).map(challenge => <div key={challenge.id} className="mb-4"><div className="flex justify-between gap-3 text-xs"><p>{challenge.icon} {challenge.name}</p><span className="text-muted-foreground">{Math.min(challenge.progress, challenge.target)}/{challenge.target}</span></div><div className="mt-2 h-1.5 bg-secondary rounded-full overflow-hidden"><div className="h-full bg-primary" style={{ width: `${Math.min(100, challenge.progress / challenge.target * 100)}%` }} /></div></div>) : <p className="text-xs text-muted-foreground leading-relaxed mb-5">Pick a challenge and turn small wins into a routine. Your recorded sessions track your progress.</p>}
-          <Link to="/records" className="member-action secondary w-full">Explore challenges<ArrowRight size={14} /></Link>
-        </section> : <FeatureSummary feature="records" />)}
+        {progressRows.length > 0 && <section className="member-card p-5 sm:p-6" aria-label="Your recorded progress">
+          <h2 className="member-panel-title mb-2">Your progress</h2>
+          <div className="divide-y divide-border">{progressRows.map(row => { const open = allowed(row.feature); return <Link key={row.label} to={open ? row.to : `/membership?feature=${row.feature}`} data-tone={row.tone} className="group flex items-center gap-3 py-3.5 last:pb-0">
+            <span className="member-tone-icon !h-9 !w-9">{open ? <row.icon size={17} /> : <LockKeyhole size={16} />}</span>
+            <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><strong className="truncate text-sm font-semibold">{row.label}</strong><span className="shrink-0 text-sm font-semibold">{open ? row.value : "See plans"}</span></span>
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">{open ? row.detail : "Included in a paid plan"}</span>
+              {open && row.part !== undefined && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-secondary"><span className="member-tone-fill block h-full rounded-full" style={{ width: fill(row.part) }} /></span>}</span>
+            <ChevronRight size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>; })}</div>
+        </section>}
       </div>
-      <section aria-label="Personalised suggestions">
-        <div className="mb-4"><p className="member-eyebrow !mb-2">A little guidance</p><h2 className="member-panel-title">Smart suggestions</h2></div>
-        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">{suggestions.map(suggestion => {
+      {tips.length > 0 && <section aria-label="Personalised suggestions" className="space-y-3">
+        <div className="flex items-center justify-between gap-3"><h2 className="member-panel-title">A tip for today</h2>{tips.length > 1 && <button onClick={() => setMoreTips(open => !open)} aria-expanded={moreTips} className="inline-flex items-center gap-1 text-xs font-semibold text-primary">{moreTips ? "Show less" : `${countOf(tips.length - 1, "more tip")}`}<ChevronDown size={14} className={moreTips ? "rotate-180" : ""} /></button>}</div>
+        <div className={`grid gap-3 ${moreTips ? "md:grid-cols-2" : ""}`}>{(moreTips ? tips : tips.slice(0, 1)).map(suggestion => {
           const Icon = suggestion.kind === "motivation" ? Sparkles : ["nutrition-tip", "calorie-compliance"].includes(suggestion.kind) ? Leaf : suggestion.kind === "plateau" ? Scale : suggestion.kind === "recovery-alert" ? Clock : Flame;
           const tone = Icon === Sparkles ? "violet" : Icon === Leaf ? "mint" : Icon === Scale ? "rose" : Icon === Clock ? "blue" : "amber";
-          return <article key={suggestion.id} data-tone={tone} className="member-card member-tone-card p-5"><span className="member-tone-icon"><Icon size={20} aria-hidden="true" /></span><h3 className="text-sm font-semibold mt-3">{suggestion.title}</h3><p className="text-xs text-muted-foreground leading-relaxed mt-2">{suggestion.body}</p>{suggestion.kind === "burn-prediction" && <p className="text-[10px] text-muted-foreground mt-3">Estimated from your plan; actual energy use varies.</p>}</article>;
+          return <article key={suggestion.id} data-tone={tone} className="member-card member-tone-card flex items-start gap-4 p-4 sm:p-5"><span className="member-tone-icon"><Icon size={19} aria-hidden="true" /></span><div className="min-w-0"><h3 className="text-sm font-semibold">{suggestion.title}</h3><p className="text-xs text-muted-foreground leading-relaxed mt-1">{suggestion.body}{suggestion.kind === "burn-prediction" && " This is an estimate; actual energy use varies."}</p></div></article>;
         })}</div>
-      </section>
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2"><p className="text-[10px] text-muted-foreground">{queue.length ? `${queue.length} workout${queue.length > 1 ? "s" : ""} saved on this device and awaiting sync.` : "A steady routine is built one day at a time."}</p><SyncStatus /></div>
+      </section>}
+      {queue.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 pb-2"><p className="text-xs text-muted-foreground">{countOf(queue.length, "workout")} saved on this device and waiting to sync.</p><SyncStatus /></div>}
     </div>
   </AppLayout>;
 }

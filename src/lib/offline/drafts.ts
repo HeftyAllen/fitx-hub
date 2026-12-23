@@ -7,6 +7,10 @@ export interface WorkoutDraft {
   elapsedSeconds: number;
   setNotes: Record<string, string>;
   savedAt: number;
+  showWeight?: boolean;
+  /** When the running rest ends, so it survives a refresh. */
+  restEndsAt?: number;
+  restTotal?: number;
 }
 export function loadWorkoutDraft(uid: string): WorkoutDraft | null {
   try {

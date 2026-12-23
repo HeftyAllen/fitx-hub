@@ -2,6 +2,7 @@ import type { User } from "firebase/auth";
 import { doc, runTransaction, serverTimestamp } from "@/lib/data/firestore";
 import { db } from "./firebase";
 import { computeTargets } from "./nutrition";
+import { activityFor, goalLabel } from "./goals";
 import { firstIncompleteStep, parseMeasurement, type OnboardingProfile } from "./onboarding";
 
 export async function saveOnboardingProfile(user: User, profile: OnboardingProfile) {
@@ -19,7 +20,8 @@ export async function saveOnboardingProfile(user: User, profile: OnboardingProfi
     ]);
     const completedAt = saved.data()?.onboardingCompletedAt ?? directory.data()?.onboardingCompletedAt ?? serverTimestamp();
     transaction.set(refs.profile, {
-      ...normalised, ...computeTargets(normalised), onboardingCompletedAt: completedAt, updatedAt: serverTimestamp(),
+      ...normalised, ...computeTargets(normalised), goal: goalLabel(normalised.goalType), activityLevel: activityFor(normalised.daysPerWeek),
+      ...(!saved.data()?.units ? { units: normalised.weightUnit === "lbs" ? "imperial" : "metric" } : {}), onboardingCompletedAt: completedAt, updatedAt: serverTimestamp(),
       ...(!saved.data()?.createdAt ? { createdAt: directory.data()?.createdAt ?? serverTimestamp() } : {}),
     }, { merge: true });
     transaction.set(refs.directory, {

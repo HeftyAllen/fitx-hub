@@ -1,0 +1,59 @@
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { handle, upstream, type Env } from "../../supabase/functions/catalog/handler";
+import { createDatabase, type TestDatabase } from "./harness";
+
+let db: TestDatabase;
+beforeAll(async () => { db = await createDatabase("fitx_catalog_test"); });
+afterAll(() => db.close());
+beforeEach(async () => { await db.clear(); await db.pool.query("truncate fitx.catalog_cache, fitx.catalog_usage"); await db.pool.query("update fitx.config set value = case key when 'catalog_member_limit' then '60' when 'catalog_recipes_limit' then '140' else '400' end where key like 'catalog_%'"); await db.pool.query("insert into fitx.docs (path, parent, id, data) values ('users/ann','users','ann','{}'), ('users/bob','users','bob','{}'), ('users/boss','users','boss','{}'), ('admins/boss','admins','boss','{\"role\":\"admin\"}')"); });
+
+/** The real server function and the real database, with only the outside service pretended. */
+function setup(outside: () => Response = () => Response.json({ results: [{ id: 1, title: "Soup", summary: "x".repeat(5000), nutrition: { nutrients: [{ name: "Calories", amount: 200 }, { name: "Zinc", amount: 1 }] } }] })) {
+  const asked: { url: string; headers: Record<string, string> }[] = [];
+  const env: Env = { databaseUrl: "http://db", serviceKey: "service", recipesKey: "recipe-secret", exercisesKey: "exercise-secret", fetch: (async (input: string, init: RequestInit) => {
+    const headers = init.headers as Record<string, string>;
+    if (!input.startsWith("http://db")) { asked.push({ url: input, headers }); return outside(); }
+    const name = input.split("/rpc/")[1], args = JSON.parse(String(init.body)), who = headers.Authorization.replace(/^Bearer ?/, "");
+    if (name === "fitx_catalog_save") { expect(who).toBe("service"); await db.pool.query("select public.fitx_catalog_save($1,$2,$3)", [args.p_service, args.p_key, JSON.stringify(args.p_data)]); return new Response(null, { status: 204 }); }
+    return Response.json(await db.call(who || null, name, args));
+  }) as typeof fetch };
+  const ask = async (who: string, body: unknown) => { const response = await handle(new Request("http://fn", { method: "POST", headers: { authorization: `Bearer ${who}` }, body: JSON.stringify(body) }), env); return { status: response.status, body: await response.json(), raw: response }; };
+  return { ask, asked, env };
+}
+const plans = (features: object) => db.pool.query("insert into fitx.docs (path, parent, id, data) values ('siteSettings/access','siteSettings','access',$1)", [JSON.stringify({ features })]);
+
+it("asks the service once, shares the answer, and never sends a key back", async () => {
+  const { ask, asked } = setup(), search = { action: "recipes.search", query: "soup" };
+  const first = await ask("ann", search), second = await ask("bob", search);
+  expect(first.status).toBe(200); expect(second.body).toEqual(first.body); expect(asked).toHaveLength(1);
+  expect(asked[0].headers["x-api-key"]).toBe("recipe-secret"); expect(asked[0].url).not.toContain("secret"); expect(JSON.stringify(first.body)).not.toContain("secret");
+  expect(first.body.data.results[0]).not.toHaveProperty("summary"); expect(first.body.data.results[0].nutrition.nutrients).toHaveLength(1);
+});
+it("refuses people who are signed out, suspended or not on the plan, before asking the service", async () => {
+  await plans({ recipes: { mode: "premium", requiredPlan: "plus" }, mealPlanner: { mode: "premium", requiredPlan: "plus" } });
+  const { ask, asked } = setup(), search = { action: "recipes.search", query: "x" };
+  expect((await ask("", search)).status).toBe(401); expect((await ask("ann", search)).status).toBe(403); expect(asked).toHaveLength(0);
+  await db.pool.query("insert into fitx.docs (path, parent, id, data) values ('memberAccess/ann','memberAccess','ann', jsonb_build_object('plan','free','features','[]'::jsonb,'expiresAt',null,'trialStartedAt',fitx.ts(now())))");
+  expect((await ask("ann", search)).status).toBe(200); expect((await ask("boss", { ...search, query: "y" })).status).toBe(200);
+  expect((await ask("bob", { action: "exercises.name", value: "squat" })).status).toBe(200);
+});
+it("stops one person, and the whole app, at the daily limit but still answers from saved copies", async () => {
+  await db.pool.query("update fitx.config set value = '2' where key = 'catalog_member_limit'"); await db.pool.query("update fitx.config set value = '3' where key = 'catalog_recipes_limit'");
+  const { ask } = setup(), get = (id: number) => ({ action: "recipes.get", id });
+  expect((await ask("ann", get(1))).status).toBe(200); expect((await ask("ann", get(2))).status).toBe(200); expect((await ask("ann", get(3))).status).toBe(429); expect((await ask("ann", get(1))).status).toBe(200);
+  expect((await ask("bob", get(4))).status).toBe(200); expect((await ask("bob", get(5))).status).toBe(429);
+  expect(await db.call("boss", "fitx_catalog_usage", {})).toEqual({ recipes: { used: 3, limit: 3 }, exercises: { used: 0, limit: 400 } });
+  await expect(db.call("ann", "fitx_catalog_usage", {})).rejects.toBeTruthy();
+});
+it("only makes the requests it knows, and says so when a key is missing or the service is down", async () => {
+  for (const body of [{}, { action: "recipes.get", id: "1/../../x" }, { action: "https://evil.test" }, { action: "exercises.name", value: "" }]) expect(upstream(body)).toBeNull();
+  expect(upstream({ action: "exercises.name", value: "../../admin?x=1" })!.url).toBe("https://exercisedb.p.rapidapi.com/exercises/name/..%2F..%2Fadmin%3Fx%3D1?limit=20");
+  expect(upstream({ action: "recipes.search", query: "a&apiKey=1", number: 9999 })!.url).toMatch(/query=a%26apiKey%3D1/);
+  const missing = setup(); missing.env.recipesKey = undefined; expect((await missing.ask("ann", { action: "recipes.get", id: 9 })).body).toEqual({ error: "not-configured" });
+  expect((await setup(() => new Response("", { status: 402 })).ask("ann", { action: "recipes.get", id: 10 })).status).toBe(429);
+  expect((await setup(() => new Response("", { status: 500 })).ask("ann", { action: "recipes.get", id: 11 })).status).toBe(502);
+});
+it("keeps the shared copy and the usage table out of members' reach", async () => {
+  const { rows } = await db.pool.query("select has_function_privilege('authenticated','public.fitx_catalog_save(text,text,jsonb)','execute') save, has_function_privilege('anon','public.fitx_catalog_save(text,text,jsonb)','execute') save_anon, has_table_privilege('authenticated','fitx.catalog_cache','select') cache, has_table_privilege('anon','fitx.catalog_usage','select') usage");
+  expect(rows[0]).toEqual({ save: false, save_anon: false, cache: false, usage: false });
+});

@@ -13,6 +13,8 @@ import { doc, setDoc, getDoc, writeBatch } from "@/lib/data/firestore";
 import { cleanMemberName } from "@/lib/member-identity";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { ACTIVITY_LEVELS, activityFor, FITNESS_GOALS, goalId, savedGoal } from "@/lib/goals";
+import { kgToLbs, profileCm, profileKg, readBodyWeight, readHeight, showHeight, type UnitSystem } from "@/lib/units";
 import { db, storage } from "@/lib/firebase";
 import { toast } from "sonner";
 import {
@@ -22,8 +24,6 @@ import {
 } from "lucide-react";
 
 
-const GOALS = ["Lose Weight", "Build Muscle", "Improve Endurance", "Stay Active", "Athletic Performance", "General Health"];
-const ACTIVITY_LEVELS = ["Sedentary", "Lightly Active", "Moderately Active", "Very Active", "Elite Athlete"];
 const GENDERS = ["Male", "Female", "Non-binary", "Prefer not to say"];
 
 interface ProfileData {
@@ -38,6 +38,9 @@ interface ProfileData {
   activityLevel: string;
   daysPerWeek: number;
   units: "metric" | "imperial";
+  heightUnit?: "cm" | "ft";
+  weightUnit?: "kg" | "lbs";
+  goalType?: string;
   notifications: {
     workoutReminders: boolean;
     challengeAlerts: boolean;
@@ -67,6 +70,12 @@ const defaultProfile: ProfileData = {
   },
   theme: "dark",
 };
+
+/** Saved height and weight, written in the units the member reads. */
+function bodyIn(units: UnitSystem, saved: Parameters<typeof profileCm>[0]) {
+  const cm = profileCm(saved), kg = profileKg(saved);
+  return { height: cm === null ? "" : showHeight(cm, units), weight: kg === null ? "" : String(Math.round((units === "imperial" ? kgToLbs(kg) : kg) * 10) / 10) };
+}
 
 function SectionHeader({ label, desc }: { label: string; desc: string }) {
   return (
@@ -120,25 +129,6 @@ function SelectInput({ value, onChange, options }: {
   );
 }
 
-function Toggle({ checked, onChange, label, desc }: {
-  checked: boolean; onChange: (v: boolean) => void; label: string; desc: string;
-}) {
-  return (
-    <div className="flex items-center justify-between py-3.5 border-b border-border last:border-0">
-      <div>
-        <p className="text-sm font-medium">{label}</p>
-        <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
-      </div>
-      <button
-        onClick={() => onChange(!checked)}
-        className={`relative w-11 h-6 rounded-full transition-all duration-300 flex-shrink-0 ml-4 ${checked ? "bg-primary" : "bg-secondary border border-border"}`}
-      >
-        <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-md transition-transform duration-300 ${checked ? "translate-x-5" : "translate-x-0"}`} />
-      </button>
-    </div>
-  );
-}
-
 function SaveButton({ onClick, saving, saved }: { onClick: () => void; saving: boolean; saved: boolean }) {
   return (
     <button
@@ -164,7 +154,6 @@ export default function Settings() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [metricsSaving, setMetricsSaving] = useState(false);
   const [prefSaving, setPrefSaving] = useState(false);
-  const [notifSaving, setNotifSaving] = useState(false);
   const [appearanceSaving, setAppearanceSaving] = useState(false);
   const [savedSection, setSavedSection] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -179,9 +168,12 @@ export default function Settings() {
       if (cancelled) return;
       if (snap.exists()) {
         const data = snap.data();
+        const units: UnitSystem = data.units === "imperial" ? "imperial" : "metric";
         setProfile({
           ...defaultProfile,
           ...data,
+          units, ...bodyIn(units, data),
+          goal: savedGoal(data), activityLevel: data.activityLevel || activityFor(data.daysPerWeek),
           notifications: { ...defaultProfile.notifications, ...(data.notifications || {}) },
         });
         if (data.theme === "light" || data.theme === "dark") setTheme(data.theme);
@@ -198,11 +190,19 @@ export default function Settings() {
   const set = (key: keyof ProfileData) => (value: any) =>
     setProfile(prev => ({ ...prev, [key]: value }));
 
-  const setNotif = (key: keyof ProfileData["notifications"]) => (value: boolean) =>
-    setProfile(prev => ({
-      ...prev,
-      notifications: { ...prev.notifications, [key]: value },
-    }));
+  const [metricsErrors, setMetricsErrors] = useState<{ height?: string; weight?: string }>({});
+  /** Reads what is typed. Empty boxes are left as they were saved. */
+  const readBody = (units: UnitSystem) => {
+    const height = profile.height.trim() ? readHeight(profile.height, units) : null, weight = profile.weight.trim() ? readBodyWeight(profile.weight, units) : null;
+    setMetricsErrors({ height: height && "error" in height ? height.error : undefined, weight: weight && "error" in weight ? weight.error : undefined });
+    if ((height && "error" in height) || (weight && "error" in weight)) return null;
+    return { ...(height && "cm" in height ? { height: String(height.cm), heightUnit: "cm" as const } : {}), ...(weight && "kg" in weight ? { weight: String(weight.kg), weightUnit: "kg" as const } : {}) };
+  };
+  const changeUnits = (units: UnitSystem) => setProfile(prev => {
+    if (prev.units === units) return prev;
+    const height = readHeight(prev.height, prev.units), weight = readBodyWeight(prev.weight, prev.units);
+    return { ...prev, units, ...bodyIn(units, { height: "cm" in height ? height.cm : "", weight: "kg" in weight ? weight.kg : "" }) };
+  });
 
   const saveSection = async (section: string, setSaving: (v: boolean) => void, data: Partial<ProfileData>) => {
     if (!user) return;
@@ -403,16 +403,16 @@ export default function Settings() {
                     </Field>
                     <Field label={`Height (${profile.units === "metric" ? "cm" : "ft/in"})`}>
                       <TextInput value={profile.height} onChange={set("height")} placeholder={profile.units === "metric" ? "e.g. 178" : "e.g. 5'10\""} />
+                      {metricsErrors.height && <p role="alert" className="text-xs text-destructive">{metricsErrors.height}</p>}
                     </Field>
                     <Field label={`Weight (${profile.units === "metric" ? "kg" : "lbs"})`}>
                       <TextInput value={profile.weight} onChange={set("weight")} placeholder={profile.units === "metric" ? "e.g. 80" : "e.g. 176"} />
+                      {metricsErrors.weight && <p role="alert" className="text-xs text-destructive">{metricsErrors.weight}</p>}
                     </Field>
                   </div>
                   <div className="flex justify-end">
                     <SaveButton
-                      onClick={() => saveSection("metrics", setMetricsSaving, {
-                        dob: profile.dob, height: profile.height, weight: profile.weight,
-                      })}
+                      onClick={() => { const body = readBody(profile.units); if (body) void saveSection("metrics", setMetricsSaving, { dob: profile.dob, ...body }); }}
                       saving={metricsSaving}
                       saved={savedSection === "metrics"}
                     />
@@ -427,7 +427,7 @@ export default function Settings() {
                 <div className="glass-card p-6 space-y-5">
                   <div className="grid sm:grid-cols-2 gap-4">
                     <Field label="Primary Goal">
-                      <SelectInput value={profile.goal} onChange={set("goal")} options={GOALS} />
+                      <SelectInput value={profile.goal} onChange={set("goal")} options={FITNESS_GOALS.map(goal => goal.label)} />
                     </Field>
                     <Field label="Activity Level">
                       <SelectInput value={profile.activityLevel} onChange={set("activityLevel")} options={ACTIVITY_LEVELS} />
@@ -444,7 +444,7 @@ export default function Settings() {
                       {(["metric", "imperial"] as const).map(u => (
                         <button
                           key={u}
-                          onClick={() => set("units")(u)}
+                          onClick={() => changeUnits(u)}
                           className={`flex-1 py-3 rounded-xl text-sm font-semibold capitalize border transition-all ${
                             profile.units === u
                               ? "gradient-bg text-primary-foreground border-transparent shadow-lg shadow-primary/20"
@@ -460,7 +460,7 @@ export default function Settings() {
                   <div className="flex justify-end">
                     <SaveButton
                       onClick={() => saveSection("prefs", setPrefSaving, {
-                        goal: profile.goal, activityLevel: profile.activityLevel, units: profile.units, daysPerWeek: profile.daysPerWeek,
+                        goal: profile.goal, ...(goalId(profile.goal) ? { goalType: goalId(profile.goal) } : {}), activityLevel: profile.activityLevel, units: profile.units, daysPerWeek: profile.daysPerWeek,
                       })}
                       saving={prefSaving}
                       saved={savedSection === "prefs"}
@@ -474,23 +474,9 @@ export default function Settings() {
               <section>
                 <SectionHeader label="Notifications" desc={`Control when and how ${brand.name} notifies you`} />
                 <div className="glass-card px-5 py-1">
-                  <Toggle checked={profile.notifications.workoutReminders} onChange={setNotif("workoutReminders")}
-                    label="Workout Reminders" desc="Get notified when a scheduled workout is coming up" />
-                  <Toggle checked={profile.notifications.challengeAlerts} onChange={setNotif("challengeAlerts")}
-                    label="Challenge Alerts" desc="Notifications when you complete or earn a challenge reward" />
-                  <Toggle checked={profile.notifications.progressUpdates} onChange={setNotif("progressUpdates")}
-                    label="Progress Milestones" desc="Celebrate hitting new PRs and milestone moments" />
-                  <Toggle checked={profile.notifications.weeklyReport} onChange={setNotif("weeklyReport")}
-                    label="Weekly Summary" desc="A weekly digest of your workouts, nutrition and progress" />
                   <PushNotifications preferences={profile.notifications as unknown as Record<string, boolean>} />
                 </div>
-                <div className="flex justify-end mt-3">
-                  <SaveButton
-                    onClick={() => saveSection("notif", setNotifSaving, { notifications: profile.notifications })}
-                    saving={notifSaving}
-                    saved={savedSection === "notif"}
-                  />
-                </div>
+                <p className="mt-3 text-xs text-muted-foreground">Announcements from {brand.name} always appear under the bell. Turn this on to get them when the app is closed too.</p>
               </section>
             )}
 

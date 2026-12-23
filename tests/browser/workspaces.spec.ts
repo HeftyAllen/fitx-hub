@@ -319,7 +319,7 @@ test("member recovers a workout offline and syncs completion once on reconnect",
   await expect(page.getByText(/Workout saved offline/)).toBeVisible();
   await context.setOffline(false);
   await expect.poll(workoutLogCount, { timeout: 20000 }).toBe(1);
-  await expect(page.getByText("Workout queue clear", { exact: true })).toBeVisible();
+  await expect(page.getByText("All synced", { exact: true })).toBeVisible();
   await page.reload();
   await expect.poll(workoutLogCount, { timeout: 20000 }).toBe(1);
 });
@@ -383,7 +383,6 @@ test("focused workout controls preserve edits, rest, pause and responsive recove
   await page.getByRole("button", { name: "Save draft and leave workout" }).click();
   await page.getByRole("button", { name: "Switch to light mode" }).click();
   await page.getByRole("button", { name: "Resume workout", exact: true }).click();
-  await page.getByRole("button", { name: "Track weight" }).click();
   await expect(page.getByLabel("Reps for set 1", { exact: true })).toHaveValue("11");
   await expect(page.getByLabel("Weight for set 2", { exact: true })).toHaveValue("22.5");
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -473,13 +472,12 @@ test("member features keep working in desktop, mobile and light mode", async ({ 
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.route("**/exercisedb.p.rapidapi.com/**", route => route.fulfill({ json: [] }));
-  await page.route("**/api.spoonacular.com/**", route => route.fulfill({ json: { results: [], totalResults: 0 } }));
+  await page.route("**/functions/v1/catalog", route => route.fulfill({ json: { data: String(route.request().postDataJSON()?.action).startsWith("recipes") ? { results: [], totalResults: 0 } : [] } }));
   await login(page, "member");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Alex");
-  await expect(page.getByRole("heading", { name: "Smart suggestions", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A tip for today", exact: true })).toBeVisible();
   await expect(page.locator(".member-content-stagger > *").last()).toHaveCSS("opacity", "1");
-  await expect(page.locator(".member-data-tile").first()).not.toContainText("—");
+  await expect(page.getByRole("region", { name: "Your week", exact: true })).not.toContainText("—");
   await page.screenshot({ path: "test-results/member-today-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "test-results/member-today-mobile.png", fullPage: true });
@@ -524,7 +522,7 @@ test("profile, grocery and nutrition writes survive the UI upgrade", async ({ pa
     return water;
   }).toBe(1);
   await page.goto("/dashboard");
-  await expect(page.getByText("1 glasses of water logged", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 / 8 glasses", { exact: true })).toBeVisible();
 });
 
 test("publishing a brand syncs member, team, sign-in and offline app metadata", async ({ page, browser }) => {
@@ -641,7 +639,7 @@ test("member names survive sign-in, preferred greetings sync and weekly targets 
     await setDoc(doc(ctx.firestore(), "users", identities.member, "profile", "data"), { name: "Jamie Morgan" }, { merge: true });
   });
   await login(page, "member");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Jamie Morgan");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(", Jamie.");
   await page.goto("/settings");
   await expect(page.getByLabel("Display Name", { exact: true })).toHaveValue("Jamie Morgan");
   await page.getByLabel("Greeting name (optional)", { exact: true }).fill("Jamie");
@@ -662,7 +660,7 @@ test("member names survive sign-in, preferred greetings sync and weekly targets 
     return target;
   }).toBe(5);
   await page.goto("/dashboard");
-  await expect(page.getByText("/ 5", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your week", exact: true })).toContainText(/\d \/ 5/);
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(page).toHaveURL(/\/(?:auth)?$/);
   await login(page, "member");
@@ -677,7 +675,7 @@ test("team accounts can switch into their own member view and return without cha
   await login(page, "admin");
   await page.locator(".workspace-member-switch").click();
   await expect(page).toHaveURL(/\/dashboard\?view=member$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Admin Team");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(", Admin.");
   await expect(page.locator(".member-preview-banner")).toContainText("Administrator preview access");
   const nav = page.getByRole("navigation", { name: "Member navigation", exact: true });
   await nav.getByRole("link", { name: "Training", exact: true }).click();
@@ -921,10 +919,76 @@ test("phone Account settings and meal-only Calendar stay within the viewport", a
   }
 });
 
+test("a workout asks before finishing early, keeps its rest timer, and saves new records and badges", async ({ page }) => {
+  test.setTimeout(90000);
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "users", identities.member2, "workoutPlans", "bar-plan"), {
+    name: "Barbell morning", createdAt: Timestamp.now(), exercises: [
+      { name: "Barbell row", target: "back", equipment: "barbell", sets: 2, reps: 8, restSeconds: 90 }, { name: "Plank", target: "core", equipment: "body weight", sets: 1, reps: 1, restSeconds: 0 },
+    ],
+  }));
+  await login(page, "member2"); await page.goto("/workout-planner");
+  await page.locator("div.glass-card").filter({ has: page.getByText("Barbell morning", { exact: true }) }).last().getByRole("button", { name: /Start/ }).click();
+  await page.getByRole("button", { name: "Turn voice coach off" }).click();
+  await page.getByLabel("Weight for set 1", { exact: true }).fill("60"); await page.getByRole("button", { name: "Complete set 1", exact: true }).click();
+  await expect(page.getByLabel("Weight for set 2", { exact: true })).toHaveValue("60");
+  await page.waitForTimeout(1500); await page.reload();
+  await expect(page.getByLabel("Rest timer", { exact: true })).toBeVisible(); await expect(page.getByLabel("Weight for set 2", { exact: true })).toHaveValue("60");
+  await page.getByRole("button", { name: "Next exercise", exact: true }).click();
+  await page.getByRole("button", { name: "Finish workout", exact: true }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("2 sets are still open"); await page.getByRole("button", { name: "Keep going", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Plank", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Finish workout", exact: true }).click(); await page.getByRole("button", { name: "Finish anyway", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Another session in the books.", exact: true })).toBeVisible();
+  await expect(page.locator(".glass-card").filter({ hasText: /^1Exercises$/ })).toBeVisible();
+  await expect(page.getByText("New personal record: Barbell row, 60 kg", { exact: true })).toBeVisible();
+  await page.goto("/records"); await expect(page.getByText("Barbell row", { exact: true })).toBeVisible();
+  await page.goto("/rewards"); await expect(page.getByText("First Steps", { exact: true }).first()).toBeVisible(); await expect(page.getByText(/0 of \d+ unlocked/)).toHaveCount(0);
+  await page.goto("/workout-planner");
+  await page.getByRole("button", { name: "Delete", exact: true }).first().click(); await expect(page.getByRole("alertdialog")).toContainText("Delete Barbell morning?");
+  await page.getByRole("button", { name: "Keep it", exact: true }).click(); await expect(page.getByText("Barbell morning", { exact: true })).toBeVisible();
+});
+
+test("weights have limits, units convert everything, and Settings shows the sign-up goal", async ({ page }) => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const at = (...path: string[]) => doc(ctx.firestore(), "users", identities.member2, path[0], path[1]);
+    await setDoc(at("profile", "data"), { goalType: "muscle", daysPerWeek: 5, height: "180", heightUnit: "cm", weight: "80", weightUnit: "kg" }, { merge: true });
+    await setDoc(at("workoutLogs", "volume"), { date: Timestamp.now(), planName: "Heavy day", exercises: [], duration: 600, totalVolume: 600 });
+  });
+  await login(page, "member2");
+  await expect(page.getByRole("region", { name: "Your recorded progress", exact: true })).toContainText("80 kg");
+  await page.goto("/progress"); await page.getByRole("button", { name: "Log weight", exact: true }).click();
+  await page.getByLabel("Weight in kg", { exact: true }).fill("9999"); await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Enter a weight between 20 and 650 kg.");
+  await page.getByLabel("Weight in kg", { exact: true }).fill("81,5"); await page.getByLabel("Weight in kg", { exact: true }).press("Enter"); await expect(page.getByText("Weight logged!", { exact: true })).toBeVisible();
+  await page.goto("/settings?section=prefs"); if (!await page.getByText("Primary Goal", { exact: true }).isVisible()) await page.getByRole("button", { name: "Preferences", exact: true }).click();
+  await expect(page.locator("select").filter({ hasText: "Build Muscle" })).toHaveValue("Build Muscle"); await expect(page.locator("select").filter({ hasText: "Sedentary" })).toHaveValue("Very Active");
+  await page.getByRole("button", { name: "Imperial (lbs, ft)", exact: true }).click(); await page.getByRole("button", { name: "Save Changes", exact: true }).click(); await expect(page.getByText("Changes saved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Body metrics", exact: true }).click(); await expect(page.getByPlaceholder("e.g. 5'10\"")).toHaveValue("5'11\""); await expect(page.getByPlaceholder("e.g. 176")).toHaveValue("176.4");
+  await page.goto("/progress"); await expect(page.getByText("2,381 lbs lifted in total", { exact: true })).toBeVisible();
+});
+
+test("the meal plan follows the member's targets and fills the grocery list", async ({ page }) => {
+  const recipe = (id: number, title: string, calories: number, protein: number) => ({ id, title, servings: 2, readyInMinutes: 20, nutrition: { nutrients: [{ name: "Calories", amount: calories }, { name: "Protein", amount: protein }, { name: "Carbohydrates", amount: 50 }, { name: "Fat", amount: 14 }] }, extendedIngredients: [{ name: "brown rice", aisle: "Pasta and Rice", measures: { metric: { amount: 200, unitShort: "g" } } }] });
+  const asked: Record<string, unknown>[] = [];
+  await page.route("**/functions/v1/catalog", route => {
+    const body = route.request().postDataJSON(); asked.push(body);
+    return route.fulfill({ json: { data: { results: Array.from({ length: 16 }, (_, i) => body.type === "breakfast" ? recipe(i + 1, `Morning ${i}`, 400 + i * 10, 25) : recipe(i + 100, `Main ${i}`, 550 + i * 15, 42)) } } });
+  });
+  await login(page, "member2"); await page.goto("/nutrition"); await page.getByRole("button", { name: "Meal Plan", exact: true }).click();
+  expect(Number(await page.locator('input[type="number"]').first().inputValue())).toBeGreaterThan(2200);
+  await page.getByRole("button", { name: /Generate Plan|Regenerate/ }).click(); await expect(page.getByText(/Meal plan generated/)).toBeVisible();
+  expect(JSON.stringify(asked)).not.toMatch(/apiKey/i);
+  await page.goto("/grocery-list"); await page.getByRole("button", { name: "Add this week's meals", exact: true }).click();
+  await expect(page.getByText("Brown rice", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add this week's meals", exact: true }).click(); await expect(page.getByText("Brown rice", { exact: true })).toHaveCount(1);
+});
+
 test("one meal plan is shared by the planner and calendar, and finished workouts tick themselves", async ({ page }) => {
   const now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.firestore(), at = (...path: string[]) => doc(db, "users", identities.member2, path[0], path[1]);
+    const { collection, deleteDoc, getDocs } = await import("firebase/firestore");
+    for (const name of ["mealPlanEntries", "mealPlan"]) await Promise.all((await getDocs(collection(db, "users", identities.member2, name))).docs.map(item => deleteDoc(item.ref)));
     await setDoc(at("mealPlanEntries", "generated"), { date, meals: [{ id: 1, title: "Made burrito" }, { id: 2, title: "Made burger" }, { id: 3, title: "Made pasta" }], nutrients: { calories: 2000, protein: 1, carbohydrates: 1, fat: 1 } });
     await setDoc(at("calendarEntries", "today"), { date, planId: "push-day", planName: "Push day", completed: false });
     await setDoc(at("workoutLogs", "today"), { date: Timestamp.fromDate(now), planId: "push-day", planName: "Push day", exercises: [], duration: 60, totalVolume: 10 });
@@ -1047,7 +1111,7 @@ test("new members complete onboarding with comma decimals and recover answers af
     await finishOnboardingSteps(page);
     await page.getByRole("button", { name: "Enter Dashboard", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("New Friend");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(", New.");
     await expect(admin.getByText("Setup incomplete", { exact: true })).toHaveCount(0);
     let saved: Record<string, unknown> = {};
     await env.withSecurityRulesDisabled(async ctx => {
@@ -1068,7 +1132,7 @@ test("new members complete onboarding with comma decimals and recover answers af
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("New Friend");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(", New.");
   } finally { await admin.close(); }
 });
 
@@ -1091,7 +1155,7 @@ test("onboarding save denial is retryable and preserves existing progress and jo
   await page.getByRole("button", { name: /^Height unit: cm/ }).click();
   await expect(page.getByLabel("Height", { exact: true })).toHaveValue("5.56");
   await page.getByRole("button", { name: /^Height unit: ft/ }).click();
-  await expect(page.getByLabel("Height", { exact: true })).toHaveValue("169.47");
+  await expect(page.getByLabel("Height", { exact: true })).toHaveValue("169,5");
   await finishOnboardingSteps(page);
   await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "users", uid), { suspended: true }, { merge: true }); });
   await page.getByRole("button", { name: "Enter Dashboard", exact: true }).click();
@@ -1129,7 +1193,7 @@ test("Google members complete onboarding and get correct guidance for password s
   await finishOnboardingSteps(page);
   await page.getByRole("button", { name: "Enter Dashboard", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Google Friend");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(", Google.");
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(page).toHaveURL(/\/(?:auth)?$/);
   await page.goto("/auth");
@@ -1140,7 +1204,7 @@ test("Google members complete onboarding and get correct guidance for password s
   await expect(page.getByRole("alert")).not.toContainText("Firebase:");
   await restoreEmulatorGoogleSession(page, email);
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Google Friend");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(", Google.");
 });
 
 test("a denied profile read shows recovery instead of restarting onboarding", async ({ page }) => {
@@ -1162,7 +1226,7 @@ test("a denied profile read shows recovery instead of restarting onboarding", as
     restored = await initializeTestEnvironment({ projectId: "demo-fitx-workspaces", firestore: { host: "127.0.0.1", port: 8085, rules } });
     await page.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Alex Member");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(", Alex.");
   } finally {
     if (!restored) restored = await initializeTestEnvironment({ projectId: "demo-fitx-workspaces", firestore: { host: "127.0.0.1", port: 8085, rules } });
     await restored?.cleanup();

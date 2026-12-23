@@ -8,6 +8,7 @@ import {
 } from "@/lib/data/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { profileKg, readBodyWeight, showVolume } from "@/lib/units";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip,
@@ -104,6 +105,7 @@ export default function Progress() {
   const [weightRange, setWeightRange] = useState("3M");
   const [loggingWeight, setLoggingWeight] = useState(false);
   const [showWeightForm, setShowWeightForm] = useState(false);
+  const [weightError, setWeightError] = useState("");
 
   // Measurements state
   const [measurements, setMeasurements] = useState<any[]>([]);
@@ -147,8 +149,8 @@ export default function Progress() {
     if (loadingAll) return;              // wait until initial load finishes
     if (seedAttempted.current) return;   // one attempt per mount
     if (weightLogs.length > 0) { seedAttempted.current = true; return; }
-    const profWeight = parseFloat(String((userProfile as any).weight ?? ""));
-    if (!profWeight || isNaN(profWeight)) { seedAttempted.current = true; return; }
+    const profWeight = profileKg(userProfile as any);
+    if (!profWeight) { seedAttempted.current = true; return; }
     seedAttempted.current = true;
     (async () => {
       try {
@@ -156,7 +158,7 @@ export default function Progress() {
         const existing = await getDocs(collection(db, "users", user.uid, "weightLogs"));
         if (!existing.empty) { await loadWeightLogs(); return; }
         await addDoc(collection(db, "users", user.uid, "weightLogs"), {
-          weight: profWeight,
+          weight: Math.round(profWeight * 100) / 100,
           note: "Starting weight (from onboarding)",
           date: Timestamp.now(),
           seeded: true,
@@ -210,13 +212,13 @@ export default function Progress() {
   /* ──────────────── WEIGHT ──────────────── */
   async function logWeight() {
     if (!newWeight || !user) return;
+    const entered = readBodyWeight(newWeight, userProfile?.units);
+    if ("error" in entered) { setWeightError(entered.error); return; }
+    setWeightError("");
     setLoggingWeight(true);
     try {
-      const entered = parseFloat(newWeight);
-      const isImperialInput = userProfile?.units === "imperial";
-      const kg = isImperialInput ? +(entered / 2.20462).toFixed(2) : entered;
       await addDoc(collection(db, "users", user.uid, "weightLogs"), {
-        weight: kg,
+        weight: entered.kg,
         note: newWeightNote,
         date: Timestamp.now(),
       });
@@ -308,7 +310,8 @@ export default function Progress() {
     const days = cutoffs[weightRange] || 90;
     const cutoff = now - days * 24 * 60 * 60 * 1000;
     return weightLogs
-      .filter(w => (w.date?.toMillis?.() ?? 0) >= cutoff)
+      // A mistyped entry from before the limits would flatten the whole chart. It stays in the list so it can be deleted.
+      .filter(w => (w.date?.toMillis?.() ?? 0) >= cutoff && w.weight >= 20 && w.weight <= 650)
       .map(w => ({
         date: new Date(w.date?.toMillis?.() ?? Date.now()).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
         weight: toDisplay(w.weight),
@@ -349,16 +352,15 @@ export default function Progress() {
           <StatCard label="Current Weight" value={currentWeight ?? "—"} unit={units}
             sub={startWeight ? `Started at ${startWeight} ${units}` : "Log your first weight"}
             icon={Scale} color="#2563eb"
-            trend={weightChange === null ? "neutral" : weightChange < 0 ? "down" : "up"} />
+            trend="neutral" />
           <StatCard label="Weight Change"
             value={weightChange !== null ? (weightChange > 0 ? `+${weightChange}` : weightChange) : "—"}
             unit={weightChange !== null ? units : ""}
             sub={weightLogs.length > 1 ? `Over ${weightLogs.length} entries` : "Need 2+ entries"}
             icon={weightChange !== null && weightChange < 0 ? TrendingDown : TrendingUp}
-            color={weightChange !== null && weightChange < 0 ? "#10b981" : "#f59e0b"}
-            trend={weightChange !== null ? (weightChange < 0 ? "up" : "down") : "neutral"} />
+            color="#10b981" trend="neutral" />
           <StatCard label="Total Workouts" value={workoutStats.total}
-            sub={`${(workoutStats.volume / 1000).toFixed(1)}k ${units} lifted total`}
+            sub={`${showVolume(workoutStats.volume, userProfile?.units)} lifted in total`}
             icon={Dumbbell} color="#8b5cf6" trend="neutral" />
           <StatCard label="Personal Records" value={workoutStats.prs}
             sub="All time PRs"
@@ -391,8 +393,9 @@ export default function Progress() {
                   <div className="flex flex-col sm:flex-row gap-3 p-4 rounded-2xl bg-secondary/50 border border-border">
                     <div className="flex items-center gap-2 flex-1">
                       <Scale size={15} className="text-muted-foreground flex-shrink-0" />
-                      <input type="number" step="0.1" placeholder={`Weight (${units})`} value={newWeight}
-                        onChange={e => setNewWeight(e.target.value)}
+                      <input type="text" inputMode="decimal" placeholder={`Weight (${units})`} aria-label={`Weight in ${units}`} aria-invalid={!!weightError} aria-describedby={weightError ? "weight-error" : undefined} value={newWeight}
+                        onChange={e => { setNewWeight(e.target.value); setWeightError(""); }}
+                        onKeyDown={e => { if (e.key === "Enter") void logWeight(); if (e.key === "Escape") setShowWeightForm(false); }}
                         className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none" />
                     </div>
                     <input type="text" placeholder="Optional note..." value={newWeightNote}
@@ -404,11 +407,12 @@ export default function Progress() {
                         {loggingWeight ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
                         Save
                       </button>
-                      <button onClick={() => setShowWeightForm(false)} className="p-2 rounded-xl bg-secondary text-muted-foreground hover:text-foreground">
+                      <button onClick={() => setShowWeightForm(false)} aria-label="Close the weight form" className="p-2 rounded-xl bg-secondary text-muted-foreground hover:text-foreground">
                         <X size={14} />
                       </button>
                     </div>
                   </div>
+                  {weightError && <p id="weight-error" role="alert" className="mt-2 text-xs text-destructive">{weightError}</p>}
                 </motion.div>
               )}
             </AnimatePresence>

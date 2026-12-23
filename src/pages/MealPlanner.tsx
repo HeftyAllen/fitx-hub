@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { motion } from "framer-motion";
 import { Plus, Loader2 } from "lucide-react";
 import { format, startOfWeek, addDays } from "date-fns";
@@ -76,8 +77,8 @@ export default function MealPlanner() {
     } finally { setSaving(false); }
   };
 
+  const [clearing, setClearing] = useState(false);
   const clearWeek = async () => {
-    if (!confirm("Clear all meals this week?")) return;
     const empty = Object.keys(shown).reduce((cells, key) => changeCell(cells, key, null, true), {} as WeekCells);
     try { await persist(empty); setPlan(empty); toast.success("Week cleared"); }
     catch { toast.error("The week could not be cleared. Please try again."); }
@@ -86,7 +87,7 @@ export default function MealPlanner() {
   return (
     <AppLayout>
       <div className="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
-        <MemberPageHeader eyebrow="Plan once, eat well all week" title="Your meal planner" description={`Choose meals for the week of ${format(weekStart, "d MMM yyyy")}. Tap a slot to add or change a meal. Meals you generate in Nutrition appear here too.`} actions={<button onClick={clearWeek} className="member-action secondary">Clear week</button>} />
+        <MemberPageHeader eyebrow="Plan once, eat well all week" title="Your meal planner" description={`Choose meals for the week of ${format(weekStart, "d MMM yyyy")}. Tap a slot to add or change a meal. Meals you generate in Nutrition appear here too.`} actions={<button onClick={() => setClearing(true)} disabled={!Object.keys(shown).length} className="member-action secondary">Clear week</button>} />
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
@@ -130,6 +131,7 @@ export default function MealPlanner() {
         )}
       </div>
 
+      <ConfirmDialog open={clearing} onOpenChange={setClearing} danger title="Clear this week?" description="Every meal this week is removed from your planner and calendar." confirm="Clear week" cancel="Keep them" onConfirm={() => void clearWeek()} />
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

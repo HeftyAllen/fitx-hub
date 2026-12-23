@@ -80,8 +80,8 @@ export default function Records() {
   const prs = records.filter(r => r.category === "strength");
   const pbs = records.filter(r => r.category !== "strength");
 
-  const joinedChallenges = challenges.filter(c => c.joined);
-  const availableChallenges = challenges.filter(c => !c.joined);
+  const joinedChallenges = challenges.filter(c => c.joined || c.completed);
+  const availableChallenges = challenges.filter(c => !c.joined && !c.completed);
 
   const totalXp = challenges.filter(c => c.completed).reduce((s, c) => s + c.xpReward, 0);
   const level = Math.floor(totalXp / 500) + 1;
@@ -210,7 +210,7 @@ export default function Records() {
               {/* Active challenges */}
               {joinedChallenges.length > 0 && (
                 <div className="space-y-3">
-                  <h2 className="text-sm font-heading font-bold uppercase tracking-wider text-muted-foreground">Active Challenges</h2>
+                  <h2 className="text-sm font-heading font-bold uppercase tracking-wider text-muted-foreground">Your Challenges</h2>
                   <div className="grid gap-3 md:grid-cols-2">
                     {joinedChallenges.map((c, i) => (
                       <ChallengeCard key={c.id} challenge={c} index={i} onComplete={completeChallenge} />

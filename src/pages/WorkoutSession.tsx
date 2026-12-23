@@ -13,6 +13,8 @@ import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { loadWorkoutDraft, saveWorkoutDraft, clearWorkoutDraft } from "@/lib/offline/drafts";
 import { queueWorkout } from "@/lib/offline/queue";
 import SyncStatus from "@/components/SyncStatus";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { countOf } from "@/lib/units";
 import { toast } from "sonner";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -62,6 +64,9 @@ function speakText(text: string) {
   utterance.volume = 0.9;
   window.speechSynthesis.speak(utterance);
 }
+
+/** Barbells, dumbbells, cables and machines need a weight; bodyweight work does not. */
+const hasWeights = (exercises: { equipment?: string }[]) => exercises.some(ex => ex.equipment && !/body ?weight|none|band|roller|ball/i.test(ex.equipment));
 
 function useSessionMotion() {
   const settings = useSiteSettings();
@@ -183,6 +188,7 @@ export default function WorkoutSession() {
   const [showDetail, setShowDetail] = useState(false);
   const [particleTrigger, setParticleTrigger] = useState(0);
   const [showWeight, setShowWeight] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [setNotes, setSetNotes] = useState<Record<string, string>>({});
 
   const timerRef = useRef<number | null>(null);
@@ -197,9 +203,14 @@ export default function WorkoutSession() {
       setCurrentIdx(recovered.currentIdx);
       setElapsedSeconds(recovered.elapsedSeconds);
       setSetNotes(recovered.setNotes);
+      setShowWeight(recovered.showWeight ?? hasWeights(recovered.exercises as ExerciseLog[]));
+      // The rest timer keeps running while the page is closed.
+      const restLeft = Math.round(((recovered.restEndsAt ?? 0) - Date.now()) / 1000);
+      if (restLeft > 0) { setRestTime(restLeft); setRestTotal(Math.max(restLeft, recovered.restTotal ?? 0)); setIsResting(true); }
       toast.info("Your saved workout session was restored.");
       return;
     }
+    setShowWeight(hasWeights(plan.exercises));
     setExercises(
       plan.exercises.map((ex) => ({
         name: ex.name,
@@ -221,9 +232,9 @@ export default function WorkoutSession() {
 
   useEffect(() => {
     if (!user || !plan || !exercises.length || completed || savedRef.current) return;
-    try { saveWorkoutDraft(user.uid, { sessionId, plan, exercises, currentIdx, elapsedSeconds, setNotes, savedAt: Date.now() }); }
+    try { saveWorkoutDraft(user.uid, { sessionId, plan, exercises, currentIdx, elapsedSeconds, setNotes, savedAt: Date.now(), showWeight, ...(isResting && restTime > 0 ? { restEndsAt: Date.now() + restTime * 1000, restTotal } : {}) }); }
     catch { if (!draftWarning.current) { draftWarning.current = true; toast.error("Session recovery is unavailable because device storage is full or blocked."); } }
-  }, [user, plan, exercises, currentIdx, elapsedSeconds, setNotes, sessionId, completed]);
+  }, [user, plan, exercises, currentIdx, elapsedSeconds, setNotes, sessionId, completed, showWeight, isResting, restTime, restTotal]);
 
   // Elapsed timer
   useEffect(() => {
@@ -249,6 +260,7 @@ export default function WorkoutSession() {
   useEffect(() => () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }, []);
 
   const currentExercise = exercises[currentIdx];
+  const goToExercise = (index: number) => { setCurrentIdx(Math.min(exercises.length - 1, Math.max(0, index))); window.scrollTo({ top: 0, behavior: motionEnabled ? "smooth" : "auto" }); };
 
   const logSet = (setIdx: number) => {
     if (!currentExercise || currentExercise.sets[setIdx]?.completed) return;
@@ -256,7 +268,8 @@ export default function WorkoutSession() {
       const copy = [...prev];
       copy[currentIdx] = {
         ...copy[currentIdx],
-        sets: copy[currentIdx].sets.map((s, i) => i === setIdx ? { ...s, completed: true } : s),
+        // The next set starts from the weight just lifted, unless one was already typed.
+        sets: copy[currentIdx].sets.map((s, i, all) => i === setIdx ? { ...s, completed: true } : i === setIdx + 1 && !s.completed && !s.weight ? { ...s, weight: all[setIdx].weight } : s),
       };
       return copy;
     });
@@ -362,7 +375,7 @@ export default function WorkoutSession() {
     return (
       <CompletionScreen
         duration={elapsedSeconds} totalVolume={totalVolume} totalSets={totalSetsCompleted}
-        exerciseCount={exercises.length} planName={plan?.name} calories={calorieEstimate}
+        exerciseCount={exercises.filter(ex => ex.sets.some(set => set.completed)).length} planName={plan?.name} calories={calorieEstimate}
         formatTime={formatTime} onDone={() => navigate("/workout-planner")}
         notes={setNotes}
       />
@@ -520,7 +533,7 @@ export default function WorkoutSession() {
                   {exercises.map((ex, idx) => {
                     const done = ex.sets.filter(set => set.completed).length;
                     const allDone = done === ex.sets.length;
-                    return <button key={idx} type="button" aria-current={idx === currentIdx ? "step" : undefined} aria-label={`Go to exercise ${idx + 1}: ${ex.name}`} onClick={() => setCurrentIdx(idx)}
+                    return <button key={idx} type="button" aria-current={idx === currentIdx ? "step" : undefined} aria-label={`Go to exercise ${idx + 1}: ${ex.name}`} onClick={() => goToExercise(idx)}
                       className={`workout-lineup-item ${idx === currentIdx ? "is-current" : ""} ${allDone ? "is-complete" : ""}`}>
                       <span className="workout-lineup-index">{allDone ? <Check size={15} /> : String(idx + 1).padStart(2, "0")}</span>
                       <span className="min-w-0 flex-1"><strong className="capitalize">{ex.name}</strong><small>{done} / {ex.sets.length} sets logged</small></span>
@@ -536,11 +549,11 @@ export default function WorkoutSession() {
 
       <footer className="workout-footer">
         <div className="workout-container workout-footer-inner">
-          <Button variant="outline" aria-label="Previous exercise" disabled={currentIdx === 0} onClick={() => setCurrentIdx(i => Math.max(0, i - 1))}><ChevronLeft size={17} /><span>Previous</span></Button>
+          <Button variant="outline" aria-label="Previous exercise" disabled={currentIdx === 0} onClick={() => goToExercise(currentIdx - 1)}><ChevronLeft size={17} /><span>Previous</span></Button>
           <div className="workout-footer-progress"><strong>{totalSetsCompleted} of {totalSets} sets logged</strong><div><span style={{ width: `${progressPercent}%` }} /></div></div>
           {currentIdx === exercises.length - 1
-            ? <Button aria-label="Finish workout" onClick={finishWorkout} className="workout-primary-button"><Trophy size={17} />Finish workout</Button>
-            : <Button aria-label="Next exercise" onClick={() => setCurrentIdx(i => Math.min(exercises.length - 1, i + 1))} className="workout-primary-button">Next exercise<ChevronRight size={17} /></Button>}
+            ? <Button aria-label="Finish workout" onClick={() => totalSetsCompleted < totalSets ? setConfirmFinish(true) : void finishWorkout()} className="workout-primary-button"><Trophy size={17} />Finish workout</Button>
+            : <Button aria-label="Next exercise" onClick={() => goToExercise(currentIdx + 1)} className="workout-primary-button">Next exercise<ChevronRight size={17} /></Button>}
         </div>
       </footer>
 
@@ -551,6 +564,9 @@ export default function WorkoutSession() {
           <Button className="workout-primary-button mt-3" onClick={() => setIsPaused(false)}><Play size={16} />Resume workout</Button>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog open={confirmFinish} onOpenChange={setConfirmFinish} title="Finish this workout?"
+        description={totalSetsCompleted ? `${countOf(totalSets - totalSetsCompleted, "set is", "sets are")} still open. Only the ${countOf(totalSetsCompleted, "set")} you logged will be saved.` : "You haven't logged any sets yet, so this would save an empty workout."}
+        confirm="Finish anyway" cancel="Keep going" onConfirm={() => void finishWorkout()} />
       <ExerciseDetailModal exercise={detailExercise} open={showDetail} onClose={() => setShowDetail(false)} />
     </div>
   );

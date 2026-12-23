@@ -89,20 +89,21 @@ export function useNotifications(prefs?: {
       (snap) => {
         const fresh = snap.docs.filter(d => !seen.has(d.id) && (isAdmin || d.data().audience !== "admins"));
         if (!fresh.length) return;
-        setNotifications(prev => {
-          const additions = fresh.map(d => {
-            const x = d.data() as any;
-            return {
-              id: `ann_${d.id}`,
-              category: "system" as NotifCategory,
-              title: x.title ?? "Announcement",
-              body:  x.body  ?? "",
-              timestamp: x.createdAt?.toDate?.() ?? new Date(),
-              read: false,
-            };
-          });
-          return [...additions, ...prev];
+        const additions = fresh.map((d): AppNotification => {
+          const x = d.data() as any;
+          return {
+            id: `ann_${d.id}`,
+            category: "system",
+            title: x.title ?? "Announcement",
+            body:  x.body  ?? "",
+            timestamp: x.createdAt?.toDate?.() ?? new Date(),
+            read: false,
+          };
         });
+        const add = (list: AppNotification[]) => [...additions.filter(item => !list.some(other => other.id === item.id)), ...list];
+        // Saved before it counts as seen, or leaving the page at that moment would lose it for good.
+        saveFor(uid, add(loadFor(uid)));
+        setNotifications(add);
         fresh.forEach(d => seen.add(d.id));
         localStorage.setItem(seenKey, JSON.stringify([...seen]));
       },

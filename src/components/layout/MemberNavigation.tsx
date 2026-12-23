@@ -95,8 +95,8 @@ export default function MemberNavigation() {
   return <>
     <aside className="member-sidebar hidden lg:flex">
       {brandLink}
-      <div className="flex-1 overflow-y-auto py-8">{nav}</div>
-      <div className="member-sidebar-note"><span className="text-xs font-semibold">{settings.sidebarTitle}</span><p className="text-xs text-muted-foreground mt-1 leading-relaxed">{settings.sidebarDescription}</p></div>
+      <div className="flex-1 overflow-y-auto py-8">{nav}
+        <div className="member-sidebar-note mt-6"><span className="text-xs font-semibold">{settings.sidebarTitle}</span><p className="text-xs text-muted-foreground mt-1 leading-relaxed">{settings.sidebarDescription}</p></div></div>
       {account}
     </aside>
     <header className="member-topbar">

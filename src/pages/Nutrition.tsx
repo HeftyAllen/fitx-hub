@@ -8,8 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import {
   searchRecipes, getRecipeById,
-  generateMealPlan, canGenerateMealPlan,
-  getDailyUsage,
+  generateMealPlan, canGenerateMealPlan, countMealPlan,
   getRecentFoods, pushRecentFood,
   type RecentFood,
 } from "@/lib/spoonacular";
@@ -22,7 +21,7 @@ import {
   Search, Plus, X, Clock, ChevronDown, ChevronUp, Flame,
   Filter, Bookmark, BookmarkCheck, UtensilsCrossed, Loader2,
   Apple, Beef, Wheat, Droplets, CalendarDays, Target, Info,
-  ChefHat, Leaf, Zap, BarChart3, TrendingUp, ArrowRight,
+  ChefHat, Leaf, Zap, TrendingUp, ArrowRight,
   CheckCircle2, ScanBarcode, History, Copy, Sparkles, RefreshCw,
   Lock, AlertCircle, Camera, ShoppingCart, Tag,
 } from "lucide-react";
@@ -38,6 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { computeTargets, distributeMealTargets } from "@/lib/nutrition";
 import { toDayLog } from "@/lib/food-log";
+import { countOf, plural } from "@/lib/units";
 import { weekKey, type WeekCells } from "@/lib/meal-plan";
 import { Link } from "react-router-dom";
 
@@ -164,30 +164,6 @@ function CalorieRing({ consumed, goal }: { consumed: number; goal: number }) {
         <p className="text-[10px] text-muted-foreground font-medium mt-0.5">of {goal}</p>
         <p className="text-[10px] text-muted-foreground">cal</p>
       </div>
-    </div>
-  );
-}
-
-/* ────────────────── API USAGE WIDGET ────────────────── */
-function ApiUsageBadge() {
-  const [tick, setTick] = useState(0);
-  useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 30000); return () => clearInterval(t); }, []);
-  const { used, limit, resetIn } = getDailyUsage();
-  const pct = (used / limit) * 100;
-  const danger  = pct >= 85;
-  const warning = pct >= 60 && !danger;
-
-  return (
-    <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
-      danger
-        ? "bg-destructive/10 border-destructive/30 text-destructive"
-        : warning
-        ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
-        : "bg-secondary/60 border-border text-muted-foreground"
-    }`}>
-      <BarChart3 size={12} />
-      <span>API: {used}/{limit}</span>
-      <span className="text-[10px] opacity-70">resets in {resetIn}</span>
     </div>
   );
 }
@@ -1176,7 +1152,7 @@ function RecipesTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<b
           <Lock size={32} className="mx-auto text-destructive mb-3" />
           <h3 className="font-bold text-base mb-2">Daily recipe limit reached</h3>
           <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-            You've used all {getDailyUsage().limit} Spoonacular requests for today. Cached searches still work — try a previous query.
+            Recipe search has reached today's limit. Recipes you opened today still work, and search is back tomorrow.
           </p>
         </div>
       ) : isLoading ? (
@@ -1229,12 +1205,14 @@ function RecipesTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<b
 const PLAN_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 
 function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<boolean> }) {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const uid = user?.uid ?? null;
-  const [activeDay, setActiveDay] = useState(0);
+  const targets = useMemo(() => { const own = computeTargets((userProfile as any) || {}); return { ...own, calorieTarget: Number((userProfile as any)?.calorieTarget) || own.calorieTarget }; }, [userProfile]);
+  const [activeDay, setActiveDay] = useState(() => (new Date().getDay() + 6) % 7);
   const [diet, setDiet] = useState("");
   const [intolerances, setIntolerances] = useState("");
-  const [calories, setCalories] = useState(2000);
+  const [typedCalories, setCalories] = useState<number | null>(null);
+  const calories = typedCalories ?? targets.calorieTarget;
   const [generating, setGenerating] = useState(false);
   const [plan, setPlan] = useState<any | null>(null);
   const [throttle, setThrottle] = useState(canGenerateMealPlan());
@@ -1251,9 +1229,9 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
     if (!uid) return;
     setGenerating(true);
     try {
-      const result = await generateMealPlan(calories, { diet: diet || undefined, intolerances: intolerances || undefined, timeFrame: "week" });
-      setPlan(result);
-      setThrottle(canGenerateMealPlan());
+      // A typed calorie amount scales protein, carbs and fat with it, keeping the member's own balance.
+      const goal = Math.min(6000, Math.max(1000, calories)), scale = goal / targets.calorieTarget;
+      const result = await generateMealPlan({ calories: goal, protein: targets.protein * scale, carbs: targets.carbs * scale, fat: targets.fat * scale }, { diet: diet || undefined, intolerances: intolerances.trim() || undefined });
       // Save plan
       await setDoc(doc(db, "users", uid, "mealPlans", "current"), {
         plan: result, generatedAt: Timestamp.now(), calories, diet, intolerances,
@@ -1273,7 +1251,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
           await addDoc(collection(db, "users", uid, "mealPlanEntries"), {
             date: dateStr,
             dayName,
-            meals: day.meals.map((m: any) => ({ id: m.id, title: m.title, image: m.image, readyInMinutes: m.readyInMinutes })),
+            meals: day.meals.map((m: any) => ({ id: m.id, title: m.title, ...(m.image ? { image: m.image } : {}), ...(m.readyInMinutes ? { readyInMinutes: m.readyInMinutes } : {}), portions: m.portions ?? 1, ingredients: m.ingredients ?? [] })),
             nutrients: day.nutrients || null,
             createdAt: Timestamp.now(),
           });
@@ -1283,12 +1261,16 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
         const cells = (typed.data()?.cells || {}) as WeekCells;
         if (Object.values(cells).some(cell => cell?.removed)) await setDoc(typedRef, { cells: Object.fromEntries(Object.entries(cells).filter(([, cell]) => !cell?.removed)), updatedAt: Date.now() });
       }
+      setPlan(result);
+      countMealPlan();
       toast.success("Meal plan generated and synced to calendar 🎉");
     } catch (e: any) {
       if (e.message?.startsWith("MEAL_PLAN_THROTTLED:")) {
         toast.error(`Plan generator on cooldown — try again in ${e.message.split(":")[1]}`);
       } else if (e.message === "DAILY_LIMIT_REACHED") {
-        toast.error("Daily API limit hit — try tomorrow");
+        toast.error("Meal plans have reached today's limit. Please try again tomorrow.");
+      } else if (e.message === "NO_RECIPES") {
+        toast.error("Not enough recipes match that diet. Try fewer restrictions.");
       } else {
         toast.error("Failed to generate plan");
       }
@@ -1311,7 +1293,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
             <h3 className="font-bold text-base flex items-center gap-2">
               <Sparkles size={16} className="text-amber-400" /> Generate Weekly Meal Plan
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Throttled to 1 generation per day to save API credits</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Built from your calorie, protein and fat targets. You can make one new plan a day.</p>
           </div>
           <button onClick={generate} disabled={generating || !throttle.ok}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-bg text-primary-foreground text-sm font-bold shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -1323,7 +1305,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Daily calories</label>
-            <input type="number" value={calories} onChange={e => setCalories(parseInt(e.target.value) || 2000)}
+            <input type="number" value={calories} min={1000} max={6000} step={50} onChange={e => setCalories(parseInt(e.target.value) || null)}
               className="mt-1 w-full px-3 py-2 rounded-xl bg-secondary text-sm font-bold border border-border focus:outline-none focus:ring-1 focus:ring-primary/50" />
           </div>
           <div>
@@ -1394,7 +1376,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
                 <div className="p-3 space-y-2">
                   <p className="font-bold text-sm line-clamp-2 leading-snug min-h-[2.5rem]">{meal.title}</p>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Clock size={11} /> {meal.readyInMinutes}m · {meal.servings} servings
+                    <Clock size={11} /> {meal.readyInMinutes}m{meal.portions ? ` · eat ${countOf(meal.portions, "serving")}` : ""}{meal.calories ? ` · ${Math.round(meal.calories * (meal.portions ?? 1))} kcal` : ""}
                   </div>
                   <button onClick={() => onLog(meal, idx === 0 ? "breakfast" : idx === 1 ? "lunch" : "dinner")}
                     className="w-full mt-1 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors">
@@ -1724,7 +1706,10 @@ export default function Nutrition() {
   };
 
   const logRecipeToToday = async (recipe: any, mealId: string): Promise<boolean> => {
+    // Meals from the weekly plan already know their nutrition and how many servings to eat.
+    const portions = Number(recipe.portions) || 1;
     let nutrients = recipe.nutrition?.nutrients;
+    if (!nutrients?.length && recipe.calories > 0) nutrients = [["Calories", recipe.calories], ["Protein", recipe.protein], ["Carbohydrates", recipe.carbs], ["Fat", recipe.fat]].map(([name, amount]) => ({ name, amount }));
     if (!nutrients?.length) {
       // Meal-plan entries carry no nutrition; without this they would log as 0 kcal.
       try { nutrients = (await getRecipeById(recipe.id))?.nutrition?.nutrients; } catch { /* handled below */ }
@@ -1738,10 +1723,10 @@ export default function Nutrition() {
       name:     recipe.title,
       meal:     mealId,
       image:    recipe.image,
-      calories: getNutrient(nutrients, "Calories"),
-      protein:  getNutrient(nutrients, "Protein"),
-      carbs:    getNutrient(nutrients, "Carbohydrates"),
-      fat:      getNutrient(nutrients, "Fat"),
+      calories: Math.round(getNutrient(nutrients, "Calories") * portions),
+      protein:  Math.round(getNutrient(nutrients, "Protein") * portions),
+      carbs:    Math.round(getNutrient(nutrients, "Carbohydrates") * portions),
+      fat:      Math.round(getNutrient(nutrients, "Fat") * portions),
     });
     if (saved) toast.success(`"${recipe.title}" logged to ${MEALS.find(m => m.id === mealId)?.label || mealId}`);
     return saved;
@@ -1762,7 +1747,7 @@ export default function Nutrition() {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="member-card p-4"><p className="text-[10px] text-muted-foreground mb-2">Calories logged today</p><p className="text-2xl font-semibold tracking-tight">{Math.round(headerTotals.calories)}<span className="text-xs font-normal text-muted-foreground ml-2">/ {MACRO_GOALS.calories.toLocaleString()} kcal</span></p></div>
             <div className="member-card p-4"><p className="text-[10px] text-muted-foreground mb-2">Protein logged today</p><p className="text-2xl font-semibold tracking-tight">{Math.round(headerTotals.protein)}<span className="text-xs font-normal text-muted-foreground ml-2">/ {MACRO_GOALS.protein} g</span></p></div>
-            <div className="member-card p-4 col-span-2 sm:col-span-1"><p className="text-[10px] text-muted-foreground mb-2">Food diary streak</p><p className="text-2xl font-semibold tracking-tight">{streak}<span className="text-xs font-normal text-muted-foreground ml-2">days logged</span></p></div>
+            <div className="member-card p-4 col-span-2 sm:col-span-1"><p className="text-[10px] text-muted-foreground mb-2">Food diary streak</p><p className="text-2xl font-semibold tracking-tight">{streak}<span className="text-xs font-normal text-muted-foreground ml-2">{plural(streak, "day")} logged</span></p></div>
           </div>
         </MemberPageHeader>
 
@@ -1788,7 +1773,6 @@ export default function Nutrition() {
               })}
             </div>
           </div>
-          <div className="hidden md:block flex-shrink-0"><ApiUsageBadge /></div>
         </div>
 
         {/* ── TAB CONTENT ── */}

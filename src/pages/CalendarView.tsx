@@ -12,6 +12,7 @@ import { db } from "@/lib/firebase";
 import {
   collection, getDocs, addDoc, deleteDoc, doc, updateDoc, Timestamp, query as fbQuery, orderBy, limit
 } from "@/lib/data/firestore";
+import { trainingStreak } from "@/lib/member-metrics";
 import { cellKey, mealsForDay, PLAN_DAYS, PLAN_MEALS, weekKey, type WeekCells } from "@/lib/meal-plan";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -74,6 +75,8 @@ export default function CalendarView() {
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [entries, setEntries] = useState<CalendarEntry[]>([]);
   const [mealEntries, setMealEntries] = useState<MealPlanEntry[]>([]);
+  // The same streak as Today: days with a finished workout.
+  const [streak, setStreak] = useState(0);
   const [typedMeals, setTypedMeals] = useState<Record<string, WeekCells>>({});
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -99,6 +102,7 @@ export default function CalendarView() {
         const entry = { id: d.id, ...d.data() } as CalendarEntry, logged = done.has(`${entry.planId}|${entry.date}`);
         return { ...entry, logged, completed: entry.completed || logged };
       }));
+      setStreak(trainingStreak(logsSnap?.docs.map(d => ({ id: d.id, date: d.data().date })) ?? []));
       setTypedMeals(Object.fromEntries(typedSnap?.docs.map(d => [d.id, (d.data().cells || {}) as WeekCells]) || []));
       setMealEntries(mealSnap?.docs.map(d => ({ id: d.id, ...d.data() } as MealPlanEntry)) || []);
     }).catch(() => { if (!cancelled) toast.error("Calendar could not load. Reconnect and try again."); })
@@ -156,24 +160,11 @@ export default function CalendarView() {
   const selectedEntries = selectedDate ? getEntriesForDate(selectedDate) : [];
   const selectedMeals   = selectedDate ? getMealsForDate(selectedDate)   : [];
 
-  // Streak calc
-  const streak = useMemo(() => {
-    let count = 0;
-    const today = new Date();
-    for (let i = 0; i < 365; i++) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateStr = format(d, "yyyy-MM-dd");
-      if (entries.some(e => e.date === dateStr && e.completed)) count++;
-      else if (i > 0) break;
-    }
-    return count;
-  }, [entries]);
 
   return (
     <AppLayout>
       <div className="max-w-5xl mx-auto p-4 md:p-6 space-y-5">
-        <MemberPageHeader eyebrow="A routine worth keeping" title="Your fitness calendar" description="Make space for training and recovery. Schedule your next session and revisit your workout history." actions={<span className="member-action secondary"><span aria-hidden="true">🔥</span>{streak} day training streak</span>} />
+        <MemberPageHeader eyebrow="A routine worth keeping" title="Your fitness calendar" description="Make space for training and recovery. Schedule your next session and revisit your workout history." actions={<span className="member-action secondary"><span aria-hidden="true">🔥</span>{streak}-day training streak</span>} />
 
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_320px] gap-5">
           {/* Calendar */}

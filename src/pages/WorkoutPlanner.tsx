@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { plural } from "@/lib/units";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Dumbbell, Play, Trash2, Copy, Edit2, Search, X, ChevronDown, ChevronUp,
@@ -103,11 +105,14 @@ export default function WorkoutPlanner() {
     setLoading(false);
   };
 
+  const [deleting, setDeleting] = useState<WorkoutPlan | null>(null);
   const deletePlan = async (planId: string) => {
     if (!user) return;
-    await deleteDoc(doc(db, "users", user.uid, "workoutPlans", planId));
-    setPlans(p => p.filter(x => x.id !== planId));
-    toast.success("Plan deleted");
+    try {
+      await deleteDoc(doc(db, "users", user.uid, "workoutPlans", planId));
+      setPlans(p => p.filter(x => x.id !== planId));
+      toast.success("Plan deleted");
+    } catch { toast.error("The plan could not be deleted. Please try again."); }
   };
 
   const duplicatePlan = async (plan: WorkoutPlan) => {
@@ -122,11 +127,14 @@ export default function WorkoutPlanner() {
 
   return (
     <AppLayout>
+      <ConfirmDialog open={!!deleting} onOpenChange={open => !open && setDeleting(null)} danger title={`Delete ${deleting?.name ?? "this plan"}?`}
+        description="The plan is removed for good. Workouts you already finished stay in your history." confirm="Delete plan" cancel="Keep it"
+        onConfirm={() => { if (deleting) void deletePlan(deleting.id); }} />
       <div className="max-w-7xl mx-auto p-4 md:p-6 space-y-5">
         {/* Header */}
         {draft && <div className="workspace-card p-4 flex flex-wrap gap-4 items-center justify-between"><div><p className="font-semibold text-sm">Continue {draft.plan.name}</p><p className="text-xs text-muted-foreground mt-1">Your sets and notes were saved on this device.</p></div><div className="flex gap-2"><Button variant="outline" onClick={() => { if (user) clearWorkoutDraft(user.uid); setDraft(null); }}>Discard draft</Button><Button onClick={() => navigate("/workout-session")}>Resume workout</Button></div></div>}
         <MemberPageHeader eyebrow="Your training space" title="Make room for movement." description="Your own plans, coach-created routines and the exercises to make them yours." actions={<Button onClick={() => { setEditingPlan(null); setShowCreate(true); }} className="gradient-bg text-primary-foreground rounded-xl gap-2"><Plus size={16} /> New Plan</Button>}>
-          <div className="flex flex-wrap items-center gap-3 sm:gap-6 text-xs text-muted-foreground"><span><strong className="text-foreground">{plans.length}</strong> saved plans</span><span className="flex items-center gap-1.5"><Dumbbell size={13} />Sets and notes recover offline</span><Link to="/calendar" className="text-primary sm:ml-auto flex items-center gap-1.5"><CalIcon size={14} />View training calendar</Link></div>
+          <div className="flex flex-wrap items-center gap-3 sm:gap-6 text-xs text-muted-foreground"><span><strong className="text-foreground">{plans.length}</strong> saved {plural(plans.length, "plan")}</span><span className="flex items-center gap-1.5"><Dumbbell size={13} />Sets and notes recover offline</span><Link to="/calendar" className="text-primary sm:ml-auto flex items-center gap-1.5"><CalIcon size={14} />View training calendar</Link></div>
         </MemberPageHeader>
 
         {/* Active challenges mini-strip */}
@@ -183,7 +191,7 @@ export default function WorkoutPlanner() {
                 plans={plans}
                 loading={loading}
                 onEdit={(p) => { setEditingPlan(p); setShowCreate(true); }}
-                onDelete={deletePlan}
+                onDelete={id => setDeleting(plans.find(plan => plan.id === id) ?? null)}
                 onDuplicate={duplicatePlan}
                 onStart={(p) => navigate("/workout-session", { state: { plan: p } })}
                 onCreate={() => setShowCreate(true)}
