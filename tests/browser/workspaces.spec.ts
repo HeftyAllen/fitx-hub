@@ -921,6 +921,35 @@ test("phone Account settings and meal-only Calendar stay within the viewport", a
   }
 });
 
+test("one meal plan is shared by the planner and calendar, and finished workouts tick themselves", async ({ page }) => {
+  const now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore(), at = (...path: string[]) => doc(db, "users", identities.member2, path[0], path[1]);
+    await setDoc(at("mealPlanEntries", "generated"), { date, meals: [{ id: 1, title: "Made burrito" }, { id: 2, title: "Made burger" }, { id: 3, title: "Made pasta" }], nutrients: { calories: 2000, protein: 1, carbohydrates: 1, fat: 1 } });
+    await setDoc(at("calendarEntries", "today"), { date, planId: "push-day", planName: "Push day", completed: false });
+    await setDoc(at("workoutLogs", "today"), { date: Timestamp.fromDate(now), planId: "push-day", planName: "Push day", exercises: [], duration: 60, totalVolume: 10 });
+    await setDoc(doc(db, "announcements", "team-only"), { title: "Private team note", body: "Not for members", audience: "admins", severity: "info", createdAt: Timestamp.fromDate(now) });
+    await setDoc(doc(db, "announcements", "for-everyone"), { title: "Hello members", body: "For everyone", audience: "all", severity: "info", createdAt: Timestamp.fromDate(now) });
+  });
+  await login(page, "member2"); await page.goto("/meal-planner");
+  for (const title of ["Made burrito", "Made burger", "Made pasta"]) await expect(page.getByRole("button", { name: title, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Made burger", exact: true }).click();
+  await page.getByPlaceholder("e.g. Chicken & rice").fill("Pap and chicken"); await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Pap and chicken", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Made pasta", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Clear", exact: true }).click(); await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Pap and chicken", exact: true })).toBeVisible();
+  await expect(page.getByText("Made pasta", { exact: true })).toHaveCount(0); await expect(page.getByText("Made burger", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
+  await expect(page.getByText("Hello members", { exact: true })).toBeVisible(); await expect(page.getByText("Private team note", { exact: true })).toHaveCount(0);
+  await page.goto("/calendar"); await page.getByRole("button", { name: String(now.getDate()), exact: true }).click();
+  await expect(page.getByRole("button", { name: "Completed: Push day", exact: true })).toBeVisible();
+  for (const title of ["Made burrito", "Pap and chicken"]) await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await expect(page.getByText("Made pasta", { exact: true })).toHaveCount(0);
+});
+
 test("earlier conversation history stays live and offline drafts survive reconnect", async ({ page, context }) => {
   test.setTimeout(90000);
   const groupId = "history-community";
