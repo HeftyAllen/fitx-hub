@@ -1,0 +1,22 @@
+# Moving FitX data from Firestore to PostgreSQL
+
+Firebase keeps: sign-in, photo storage, push notifications. PostgreSQL (Supabase project `fitx-journey`) holds everything else.
+
+## How it works
+- Pages import database functions from `src/lib/data/firestore.ts`. `VITE_DATA_BACKEND=postgres` switches what is behind them; leave it out and FitX runs on Firestore as before.
+- The database can only be reached through `fitx_get`, `fitx_query` and `fitx_commit`, which apply every access rule (`supabase/migrations/*_fitx_access_rules.sql`, a translation of `firestore.rules`). Change both together until Firestore is retired.
+- Roles, invitations, plans and feature settings are also copied back to Firestore after each change, because Firebase photo rules, push and food search look there.
+
+## Checks
+- `npm run test:postgres` (needs a local PostgreSQL; set PGHOST, PGPORT, PGUSER) and `npm run test:postgres:e2e`.
+
+## Switch-over
+1. Supabase > Authentication > Third-party Auth: add Firebase, project ID `fit-x-journey`.
+2. Add the copying admin's Firebase ID: `insert into fitx.config values ('import_uid', '<id>');`
+3. On localhost, still on Firestore, open `/admin/move-data` and run the copy. It must report that all records match.
+4. Set `VITE_DATA_BACKEND=postgres` in `.env.local` and use the app. This changes PostgreSQL only, apart from the role and plan records above.
+5. For the real switch: turn on maintenance mode, empty `fitx.docs`, copy again, then deploy with `VITE_DATA_BACKEND=postgres`.
+6. Remove `import_uid`. Publish Firestore rules that refuse writes outside the mirrored records, so an old open tab can't save to the wrong place. Keep the old data for at least a month.
+
+## Going back
+Deploy without `VITE_DATA_BACKEND`. Anything saved in PostgreSQL after the switch would need copying back first.

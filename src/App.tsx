@@ -18,6 +18,7 @@ import ThemeSync from "@/components/ThemeSync";
 import PushListener from "@/components/PushListener";
 import AdminInviteBanner from "@/components/AdminInviteBanner";
 import AdminRoute from "@/components/admin/AdminRoute";
+import { usingPostgres } from "@/lib/data/firestore";
 import { useAdmin, AdminProvider } from "@/hooks/useAdmin";
 import AdminLayout from "@/components/admin/AdminLayout";
 const Landing = lazy(() => import("./pages/Landing"));
@@ -45,6 +46,7 @@ const AdminAnnouncements = lazy(
   () => import("./pages/admin/AdminAnnouncements"),
 );
 const AdminSupport = lazy(() => import("./pages/admin/AdminSupport"));
+const AdminMoveData = lazy(() => import("./pages/admin/AdminMoveData"));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
 const AdminReports = lazy(() => import("./pages/admin/AdminReports"));
 const Library = lazy(() => import("./pages/Library"));
@@ -323,6 +325,7 @@ function AppRoutes() {
               </AdminRoute>
             }
           />
+          {import.meta.env.VITE_FITX_DB_URL && !usingPostgres && <Route path="move-data" element={<AdminRoute section="settings"><AdminMoveData /></AdminRoute>} />}
           <Route
             path="settings"
             element={
