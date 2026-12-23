@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   collection, doc, onSnapshot, serverTimestamp, setDoc, deleteDoc, query, orderBy,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

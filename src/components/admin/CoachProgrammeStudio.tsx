@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { collection, doc, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { collection, doc, serverTimestamp, updateDoc, writeBatch } from "@/lib/data/firestore";
 import { Dumbbell, UtensilsCrossed, Video, Plus, X, Send, CalendarDays, CheckCircle2, MessageSquare, EyeOff } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";

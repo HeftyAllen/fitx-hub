@@ -1,4 +1,4 @@
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp } from "@/lib/data/firestore";
 import { auth, db } from "@/lib/firebase";
 
 export type ActivityAction =

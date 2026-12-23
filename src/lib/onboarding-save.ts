@@ -1,5 +1,5 @@
 import type { User } from "firebase/auth";
-import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { doc, runTransaction, serverTimestamp } from "@/lib/data/firestore";
 import { db } from "./firebase";
 import { computeTargets } from "./nutrition";
 import { firstIncompleteStep, parseMeasurement, type OnboardingProfile } from "./onboarding";

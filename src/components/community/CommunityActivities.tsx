@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { collection, doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { collection, doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "@/lib/data/firestore";
 import { ArrowUpRight, CalendarPlus, CheckCircle2, Plus, Play, Pencil, Trash2 } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";

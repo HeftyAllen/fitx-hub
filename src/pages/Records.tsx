@@ -13,7 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import {
   collection, addDoc, getDocs, deleteDoc, doc, Timestamp, orderBy, query,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { toast } from "sonner";
 import { useChallenges, CHALLENGE_TEMPLATES } from "@/hooks/useChallenges";
 import { format } from "date-fns";

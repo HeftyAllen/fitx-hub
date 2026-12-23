@@ -109,7 +109,7 @@ export default function Auth() {
         </Link>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <img src={brand.logo} alt={brand.name} className="h-14 w-auto max-w-full self-start object-contain" />
+          <p className="flex min-w-0 items-center gap-3 self-start"><img src={brand.logo} alt="" className="h-12 w-auto max-w-[60%] object-contain" /><span className="truncate text-lg font-extrabold tracking-[-.04em]">{brand.name}</span></p>
           <h1 className="mt-7 text-3xl font-bold">
             {resetting ? "Reset Password" : isSignUp ? "Create Account" : settings.loginTitle}
           </h1>

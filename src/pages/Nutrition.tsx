@@ -31,7 +31,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import {
   doc, setDoc, getDoc, collection, getDocs, addDoc, deleteDoc, Timestamp, onSnapshot,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { format, subDays, addDays, startOfWeek } from "date-fns";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,

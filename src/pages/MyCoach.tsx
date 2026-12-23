@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { collection, doc, onSnapshot, query, where, serverTimestamp, setDoc } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, where, serverTimestamp, setDoc } from "@/lib/data/firestore";
 import { Dumbbell, UtensilsCrossed, Video, ArrowUpRight, CheckCircle2, MessageSquare, Play, Users, CalendarDays, Plus } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";

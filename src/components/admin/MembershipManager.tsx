@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { collection, doc, onSnapshot, setDoc, serverTimestamp, Timestamp } from "firebase/firestore";
+import { collection, doc, onSnapshot, setDoc, serverTimestamp, Timestamp } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdmin } from "@/hooks/useAdmin";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 
 interface FlagState { enabled: boolean; rollout?: number; loading: boolean; }

@@ -11,7 +11,7 @@ import {
   serverTimestamp,
   updateDoc,
   type DocumentData,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdmin } from "@/hooks/useAdmin";

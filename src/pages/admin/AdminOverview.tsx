@@ -7,7 +7,7 @@ import {
   query,
   where,
   type DocumentData,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/contexts/AuthContext";

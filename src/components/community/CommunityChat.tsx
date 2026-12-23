@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { addDoc, collection, deleteField, doc, documentId, FieldPath, limit, onSnapshot, orderBy, query, serverTimestamp, startAfter, Timestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { addDoc, collection, deleteField, doc, documentId, FieldPath, limit, onSnapshot, orderBy, query, serverTimestamp, startAfter, Timestamp, updateDoc, writeBatch } from "@/lib/data/firestore";
 import { ArrowDown, Check, CheckCheck, Clock3, CornerUpLeft, Flag, Loader2, MoreHorizontal, Send, Smile, Trash2, Video, X } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";

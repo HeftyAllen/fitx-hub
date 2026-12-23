@@ -16,7 +16,7 @@ import {
   reauthenticateWithPopup,
   EmailAuthProvider,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, serverTimestamp, onSnapshot, runTransaction } from "firebase/firestore";
+import { doc, getDoc, setDoc, serverTimestamp, onSnapshot, runTransaction } from "@/lib/data/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { unregisterPushBeforeSignOut } from "@/lib/pushNotifications";
 import { appRouteUrl } from "@/lib/app-paths";

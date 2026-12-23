@@ -6,7 +6,7 @@ import { Sparkles, X, Plus, Loader2 } from "lucide-react";
 import { format, startOfWeek, addDays } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "@/lib/data/firestore";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 

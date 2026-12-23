@@ -1,4 +1,4 @@
-import { collection, doc, serverTimestamp, setDoc, writeBatch, type Firestore } from "firebase/firestore";
+import { collection, doc, serverTimestamp, setDoc, writeBatch, type Firestore } from "@/lib/data/firestore";
 import type { CoachAssignment } from "./coaching";
 import type { CommunityGroup, CommunityMember } from "./community";
 

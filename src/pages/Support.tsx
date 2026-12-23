@@ -3,7 +3,7 @@ import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
 import {
   addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";

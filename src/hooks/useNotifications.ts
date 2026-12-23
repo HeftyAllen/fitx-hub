@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
-import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, limit, onSnapshot, orderBy, query } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { useBrand } from "@/contexts/SiteSettingsContext";
 import { useAuth } from "@/contexts/AuthContext";

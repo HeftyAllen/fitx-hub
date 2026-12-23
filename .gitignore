@@ -26,3 +26,5 @@ dist-ssr
 # Local verification output
 test-results/
 playwright-report/
+
+tests/postgres/.e2e

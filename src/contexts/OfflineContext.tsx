@@ -13,7 +13,7 @@ import {
   Timestamp,
   disableNetwork,
   enableNetwork,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { db, auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnline } from "@/hooks/useOnline";

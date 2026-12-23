@@ -2,7 +2,7 @@ import { db } from "@/lib/firebase";
 import {
   collection, doc, addDoc, deleteDoc, getDocs, updateDoc,
   query, orderBy, Timestamp,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 
 export interface GroceryItem {
   id?: string;

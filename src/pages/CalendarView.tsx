@@ -11,7 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import {
   collection, getDocs, addDoc, deleteDoc, doc, updateDoc, Timestamp, query as fbQuery, where
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isSameDay, isToday } from "date-fns";

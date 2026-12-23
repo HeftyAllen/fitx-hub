@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "@/lib/data/firestore";
 import { MotionConfig } from "framer-motion";
 import { db } from "@/lib/firebase";
 import { appAsset } from "@/lib/app-paths";

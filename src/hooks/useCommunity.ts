@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, doc, documentId, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, documentId, limit, onSnapshot, orderBy, query, where } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { parseActivity, parseGroup, type ActivityResponse, type CommunityActivity, type CommunityGroup, type CommunityMember, type CommunityMessage, type CommunityReport } from "@/lib/community";
 import type { AdminRole } from "@/lib/permissions";

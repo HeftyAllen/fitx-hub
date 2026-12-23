@@ -8,7 +8,7 @@ import { db } from "@/lib/firebase";
 import {
   collection, doc, onSnapshot, query, orderBy, where,
   setDoc, serverTimestamp, writeBatch,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { motion } from "framer-motion";
 import { Dumbbell, UtensilsCrossed, Check, Library as LibraryIcon, Plus } from "lucide-react";
 import { toast } from "sonner";

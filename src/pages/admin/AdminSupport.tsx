@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useOnline } from "@/hooks/useOnline";

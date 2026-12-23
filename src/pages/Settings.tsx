@@ -9,7 +9,7 @@ import AccountSecurity from "@/components/settings/AccountSecurity";
 import PushNotifications from "@/components/settings/PushNotifications";
 import { syncPushPreferences } from "@/lib/pushNotifications";
 import { motion } from "framer-motion";
-import { doc, setDoc, getDoc, writeBatch } from "firebase/firestore";
+import { doc, setDoc, getDoc, writeBatch } from "@/lib/data/firestore";
 import { cleanMemberName } from "@/lib/member-identity";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "@/lib/firebase";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { parseProgramme, type CoachingProgramme, type ProgrammeResponse } from "@/lib/coaching";
 

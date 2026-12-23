@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, doc, onSnapshot, serverTimestamp, setDoc, deleteDoc } from "firebase/firestore";
+import { collection, doc, onSnapshot, serverTimestamp, setDoc, deleteDoc } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import BrandEditor from "@/components/admin/BrandEditor";
 import FeatureControls from "@/components/admin/FeatureControls";

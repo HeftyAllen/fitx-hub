@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, onSnapshot, serverTimestamp, writeBatch } from "firebase/firestore";
+import { doc, onSnapshot, serverTimestamp, writeBatch } from "@/lib/data/firestore";
 import { Flag, CheckCircle2 } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";

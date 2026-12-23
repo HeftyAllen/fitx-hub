@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Crown, ArrowUpRight, Sparkles, BellRing, Zap, Heart } from "lucide-react";
-import { deleteField, doc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { deleteField, doc, serverTimestamp, writeBatch } from "@/lib/data/firestore";
 import { toast } from "sonner";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";

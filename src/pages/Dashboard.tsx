@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, doc, onSnapshot } from "firebase/firestore";
+import { collection, doc, onSnapshot } from "@/lib/data/firestore";
 import { ArrowRight, ArrowUpRight, CalendarDays, Check, Clock, Droplets, Dumbbell, Flame, Leaf, Scale, Sparkles, Trophy, WifiOff } from "lucide-react";
 import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";

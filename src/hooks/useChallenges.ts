@@ -3,7 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import {
   collection, getDocs, setDoc, doc, Timestamp, getDoc,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 
 export interface ChallengeTemplate {
   id: string;

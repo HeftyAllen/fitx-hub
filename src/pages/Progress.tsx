@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { db, storage } from "@/lib/firebase";
 import {
   collection, addDoc, getDocs, deleteDoc, doc, orderBy, query, Timestamp,
-} from "firebase/firestore";
+} from "@/lib/data/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { motion, AnimatePresence } from "framer-motion";
 import {

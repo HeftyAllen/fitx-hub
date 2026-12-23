@@ -5,7 +5,10 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   connectFirestoreEmulator,
+  type Firestore,
 } from "firebase/firestore";
+import { usingPostgres } from "@/lib/data/firestore";
+import { createLiveClient } from "@/lib/data/live";
 import { getStorage } from "firebase/storage";
 
 // Firebase web config — public identifier (security enforced via Firestore/Storage rules).
@@ -29,13 +32,13 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 if (emulators) connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
 
-// Firestore with offline persistence (multi-tab safe)
-export const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({
-    tabManager: persistentMultipleTabManager(),
-  }),
-});
-if (emulators) connectFirestoreEmulator(db, "127.0.0.1", 8085);
+// The app's data: PostgreSQL when VITE_DATA_BACKEND is "postgres", otherwise Firestore with offline storage (multi-tab safe).
+function openFirestore() {
+  const firestore = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  if (emulators) connectFirestoreEmulator(firestore, "127.0.0.1", 8085);
+  return firestore;
+}
+export const db = usingPostgres ? createLiveClient(app, auth) as unknown as Firestore : openFirestore();
 
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
