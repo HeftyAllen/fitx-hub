@@ -12,6 +12,7 @@ import { db } from "@/lib/firebase";
 import {
   collection, getDocs, addDoc, deleteDoc, doc, updateDoc, Timestamp, query as fbQuery, orderBy, limit
 } from "@/lib/data/firestore";
+import { cellKey, mealsForDay, PLAN_DAYS, PLAN_MEALS, weekKey, type WeekCells } from "@/lib/meal-plan";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isSameDay, isToday } from "date-fns";
@@ -73,6 +74,7 @@ export default function CalendarView() {
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [entries, setEntries] = useState<CalendarEntry[]>([]);
   const [mealEntries, setMealEntries] = useState<MealPlanEntry[]>([]);
+  const [typedMeals, setTypedMeals] = useState<Record<string, WeekCells>>({});
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -88,7 +90,8 @@ export default function CalendarView() {
         mealsAllowed ? getDocs(collection(db, "users", uid, "mealPlanEntries")) : Promise.resolve(null),
         // The calendar still works without this, just without the automatic ticks.
         trainingAllowed ? getDocs(fbQuery(collection(db, "users", uid, "workoutLogs"), orderBy("date", "desc"), limit(200))).catch(() => null) : Promise.resolve(null),
-      ]).then(([plansSnap, entriesSnap, mealSnap, logsSnap]) => {
+        mealsAllowed ? getDocs(collection(db, "users", uid, "mealPlan")).catch(() => null) : Promise.resolve(null),
+      ]).then(([plansSnap, entriesSnap, mealSnap, logsSnap, typedSnap]) => {
       if (cancelled) return;
       setPlans(plansSnap?.docs.map(d => ({ id: d.id, ...d.data() } as WorkoutPlan)) || []);
       const done = new Set(logsSnap?.docs.map(d => d.data() as { planId?: string; date?: Timestamp }).filter(log => log.planId && log.date?.toDate).map(log => `${log.planId}|${format(log.date!.toDate(), "yyyy-MM-dd")}`));
@@ -96,6 +99,7 @@ export default function CalendarView() {
         const entry = { id: d.id, ...d.data() } as CalendarEntry, logged = done.has(`${entry.planId}|${entry.date}`);
         return { ...entry, logged, completed: entry.completed || logged };
       }));
+      setTypedMeals(Object.fromEntries(typedSnap?.docs.map(d => [d.id, (d.data().cells || {}) as WeekCells]) || []));
       setMealEntries(mealSnap?.docs.map(d => ({ id: d.id, ...d.data() } as MealPlanEntry)) || []);
     }).catch(() => { if (!cancelled) toast.error("Calendar could not load. Reconnect and try again."); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -141,7 +145,12 @@ export default function CalendarView() {
 
   const getMealsForDate = (date: Date) => {
     const dateStr = format(date, "yyyy-MM-dd");
-    return mealsAllowed ? mealEntries.filter(e => e.date === dateStr) : [];
+    if (!mealsAllowed) return [];
+    const cells = typedMeals[weekKey(date)], day = PLAN_DAYS[(getDay(date) + 6) % 7];
+    if (!cells || !PLAN_MEALS.some(meal => cells[cellKey(day, meal)])) return mealEntries.filter(e => e.date === dateStr);
+    // Changed in the Meal planner, so the generated day's nutrition totals no longer apply.
+    const meals = mealsForDay(date, cells, mealEntries).map(item => item.generated ?? { id: 0, title: item.cell.title });
+    return meals.length ? [{ id: `planned-${dateStr}`, date: dateStr, dayName: day, meals }] : [];
   };
 
   const selectedEntries = selectedDate ? getEntriesForDate(selectedDate) : [];
@@ -331,7 +340,7 @@ export default function CalendarView() {
                   <h3 className="font-heading font-bold text-sm flex items-center gap-2">
                     🍽️ Meal Plan
                   </h3>
-                  <Link to="/nutrition" className="text-xs text-primary hover:underline">Edit →</Link>
+                  <Link to="/meal-planner" className="text-xs text-primary hover:underline">Edit →</Link>
                 </div>
                 {selectedMeals.map(me => (
                   <div key={me.id} className="space-y-2">

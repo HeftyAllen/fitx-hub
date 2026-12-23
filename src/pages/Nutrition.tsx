@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dialog";
 import { computeTargets, distributeMealTargets } from "@/lib/nutrition";
 import { toDayLog } from "@/lib/food-log";
+import { weekKey, type WeekCells } from "@/lib/meal-plan";
 import { Link } from "react-router-dom";
 
 /* ────────────────── CONSTANTS ────────────────── */
@@ -1277,6 +1278,10 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
             createdAt: Timestamp.now(),
           });
         }));
+        // A new plan fills every free slot again. Meals the member typed in the Meal planner stay.
+        const typedRef = doc(db, "users", uid, "mealPlan", weekKey(monday)), typed = await getDoc(typedRef);
+        const cells = (typed.data()?.cells || {}) as WeekCells;
+        if (Object.values(cells).some(cell => cell?.removed)) await setDoc(typedRef, { cells: Object.fromEntries(Object.entries(cells).filter(([, cell]) => !cell?.removed)), updatedAt: Date.now() });
       }
       toast.success("Meal plan generated and synced to calendar 🎉");
     } catch (e: any) {

@@ -2,27 +2,20 @@ import { useEffect, useMemo, useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
 import { motion } from "framer-motion";
-import { Sparkles, X, Plus, Loader2 } from "lucide-react";
+import { Plus, Loader2 } from "lucide-react";
 import { format, startOfWeek, addDays } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot, setDoc } from "@/lib/data/firestore";
+import { collection, doc, onSnapshot, setDoc } from "@/lib/data/firestore";
+import { cellKey, changeCell, mealsForDay, PLAN_DAYS as DAYS, PLAN_MEALS as MEALS, weekKey, type GeneratedDay, type PlanMeal as Meal, type WeekCells } from "@/lib/meal-plan";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MEALS = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
-type Meal = typeof MEALS[number];
-
-interface PlanCell { title: string; calories?: number; }
-type WeekPlan = Record<string, PlanCell | undefined>; // key: `${day}-${meal}`
-
-function weekKey(d: Date) { return format(startOfWeek(d, { weekStartsOn: 1 }), "yyyy-'W'II"); }
 
 export default function MealPlanner() {
   const { user } = useAuth();
   const [weekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
-  const [plan, setPlan] = useState<WeekPlan>({});
+  const [plan, setPlan] = useState<WeekCells>({});
+  const [generated, setGenerated] = useState<GeneratedDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<{ day: string; meal: Meal } | null>(null);
   const [title, setTitle] = useState("");
@@ -35,19 +28,33 @@ export default function MealPlanner() {
     if (!user) { setLoading(false); return; }
     const ref = doc(db, "users", user.uid, "mealPlan", wk);
     const unsub = onSnapshot(ref, (snap) => {
-      setPlan(snap.exists() ? ((snap.data().cells || {}) as WeekPlan) : {});
+      setPlan(snap.exists() ? ((snap.data().cells || {}) as WeekCells) : {});
       setLoading(false);
     }, () => setLoading(false));
     return unsub;
   }, [user, wk]);
 
-  const persist = async (next: WeekPlan) => {
+  // Meals generated in Nutrition. The planner still works on its own if these can't load.
+  useEffect(() => {
     if (!user) return;
-    await setDoc(doc(db, "users", user.uid, "mealPlan", wk), { cells: next, updatedAt: Date.now() }, { merge: true });
+    return onSnapshot(collection(db, "users", user.uid, "mealPlanEntries"),
+      snap => setGenerated(snap.docs.map(d => d.data() as GeneratedDay)), () => setGenerated([]));
+  }, [user]);
+
+  const shown = useMemo(() => Object.fromEntries(DAYS.flatMap((day, i) => mealsForDay(addDays(weekStart, i), plan, generated)
+    .map(item => [cellKey(day, item.meal), item]))), [plan, generated, weekStart]);
+
+  const persist = async (next: WeekCells) => {
+    if (!user) return;
+    // Saved whole: merging would keep meals that were just removed.
+    const write = setDoc(doc(db, "users", user.uid, "mealPlan", wk), { cells: next, updatedAt: Date.now() });
+    // Offline changes are kept on the device and only settle after reconnecting, so don't wait for them.
+    if (navigator.onLine) await write;
+    else write.catch(() => toast.error("A meal plan change could not sync. Please check your week."));
   };
 
   const openEditor = (day: string, meal: Meal) => {
-    const cell = plan[`${day}-${meal}`];
+    const cell = shown[cellKey(day, meal)]?.cell;
     setTitle(cell?.title ?? "");
     setCal(cell?.calories ? String(cell.calories) : "");
     setEditing({ day, meal });
@@ -57,15 +64,11 @@ export default function MealPlanner() {
     if (!editing) return;
     setSaving(true);
     try {
-      const next = { ...plan };
-      const k = `${editing.day}-${editing.meal}`;
-      if (!title.trim()) {
-        delete next[k];
-      } else {
-        next[k] = { title: title.trim(), ...(cal ? { calories: Number(cal) } : {}) };
-      }
-      setPlan(next);
+      const k = cellKey(editing.day, editing.meal);
+      const fromNutrition = mealsForDay(addDays(weekStart, DAYS.indexOf(editing.day as typeof DAYS[number])), undefined, generated).some(item => item.meal === editing.meal);
+      const next = changeCell(plan, k, title.trim() ? { title: title.trim(), ...(cal ? { calories: Number(cal) } : {}) } : null, fromNutrition);
       await persist(next);
+      setPlan(next);
       toast.success("Meal plan updated");
       setEditing(null);
     } catch {
@@ -75,15 +78,15 @@ export default function MealPlanner() {
 
   const clearWeek = async () => {
     if (!confirm("Clear all meals this week?")) return;
-    setPlan({});
-    await persist({});
-    toast.success("Week cleared");
+    const empty = Object.keys(shown).reduce((cells, key) => changeCell(cells, key, null, true), {} as WeekCells);
+    try { await persist(empty); setPlan(empty); toast.success("Week cleared"); }
+    catch { toast.error("The week could not be cleared. Please try again."); }
   };
 
   return (
     <AppLayout>
       <div className="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
-        <MemberPageHeader eyebrow="Plan once, eat well all week" title="Your meal planner" description={`Choose meals for the week of ${format(weekStart, "d MMM yyyy")}. Tap a meal slot to add a saved recipe.`} actions={<button onClick={clearWeek} className="member-action secondary">Clear week</button>} />
+        <MemberPageHeader eyebrow="Plan once, eat well all week" title="Your meal planner" description={`Choose meals for the week of ${format(weekStart, "d MMM yyyy")}. Tap a slot to add or change a meal. Meals you generate in Nutrition appear here too.`} actions={<button onClick={clearWeek} className="member-action secondary">Clear week</button>} />
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
@@ -103,7 +106,7 @@ export default function MealPlanner() {
                 <div key={meal} className="contents">
                   <div className="flex items-center text-xs font-bold text-muted-foreground px-1">{meal}</div>
                   {DAYS.map((day) => {
-                    const cell = plan[`${day}-${meal}`];
+                    const cell = shown[cellKey(day, meal)]?.cell;
                     return (
                       <button key={`${meal}-${day}`} onClick={() => openEditor(day, meal)}
                         className={`glass-card p-2 min-h-[72px] flex flex-col items-start justify-center gap-1 text-xs hover:border-primary/40 transition-colors rounded-xl text-left ${
