@@ -3,6 +3,7 @@ import { collection, limit, onSnapshot, orderBy, query } from "@/lib/data/firest
 import { db } from "@/lib/firebase";
 import { useBrand } from "@/contexts/SiteSettingsContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAdmin } from "@/hooks/useAdmin";
 
 export type NotifCategory = "workout" | "nutrition" | "progress" | "challenge" | "system";
 
@@ -65,6 +66,7 @@ export function useNotifications(prefs?: {
 }) {
   const { user } = useAuth();
   const brand = useBrand();
+  const { isAdmin, loading: roleLoading } = useAdmin();
   const uid = user?.uid ?? null;
 
   const [notifications, setNotifications] = useState<AppNotification[]>(() => loadFor(uid));
@@ -79,13 +81,13 @@ export function useNotifications(prefs?: {
 
   // Bridge: subscribe to admin announcements and merge as system notifications
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || roleLoading) return;
     const seenKey = `fitx_seen_announcements_${uid}`;
     const seen = new Set<string>(JSON.parse(localStorage.getItem(seenKey) || "[]"));
     const unsub = onSnapshot(
       query(collection(db, "announcements"), orderBy("createdAt", "desc"), limit(20)),
       (snap) => {
-        const fresh = snap.docs.filter(d => !seen.has(d.id));
+        const fresh = snap.docs.filter(d => !seen.has(d.id) && (isAdmin || d.data().audience !== "admins"));
         if (!fresh.length) return;
         setNotifications(prev => {
           const additions = fresh.map(d => {
@@ -106,7 +108,7 @@ export function useNotifications(prefs?: {
       },
     );
     return unsub;
-  }, [uid]);
+  }, [uid, isAdmin, roleLoading]);
   const filteredByPrefs = useMemo(() => {
     const branded = notifications.map(notification => notification.id.startsWith("n_welcome_") ? { ...notification, title: `Welcome to ${brand.name} 🚀` } : notification);
     if (!prefs) return branded;

@@ -10,6 +10,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Clear of the bottom menu and the workout buttons, which messages used to cover.
+      offset={{ bottom: 96, right: 24 }}
+      mobileOffset={{ bottom: "calc(96px + env(safe-area-inset-bottom))", left: 16, right: 16 }}
       toastOptions={{
         classNames: {
           toast:

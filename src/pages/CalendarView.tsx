@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import {
-  collection, getDocs, addDoc, deleteDoc, doc, updateDoc, Timestamp, query as fbQuery, where
+  collection, getDocs, addDoc, deleteDoc, doc, updateDoc, Timestamp, query as fbQuery, orderBy, limit
 } from "@/lib/data/firestore";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -32,6 +32,8 @@ interface CalendarEntry {
   planId: string;
   planName: string;
   completed?: boolean;
+  /** Finished in a workout session that day, so it counts as done without ticking it. */
+  logged?: boolean;
   notes?: string;
   kind?: "class";
   startsAt?: string;
@@ -84,10 +86,16 @@ export default function CalendarView() {
         trainingAllowed ? getDocs(collection(db, "users", uid, "workoutPlans")) : Promise.resolve(null),
         getDocs(collection(db, "users", uid, "calendarEntries")),
         mealsAllowed ? getDocs(collection(db, "users", uid, "mealPlanEntries")) : Promise.resolve(null),
-      ]).then(([plansSnap, entriesSnap, mealSnap]) => {
+        // The calendar still works without this, just without the automatic ticks.
+        trainingAllowed ? getDocs(fbQuery(collection(db, "users", uid, "workoutLogs"), orderBy("date", "desc"), limit(200))).catch(() => null) : Promise.resolve(null),
+      ]).then(([plansSnap, entriesSnap, mealSnap, logsSnap]) => {
       if (cancelled) return;
       setPlans(plansSnap?.docs.map(d => ({ id: d.id, ...d.data() } as WorkoutPlan)) || []);
-      setEntries(entriesSnap.docs.map(d => ({ id: d.id, ...d.data() } as CalendarEntry)));
+      const done = new Set(logsSnap?.docs.map(d => d.data() as { planId?: string; date?: Timestamp }).filter(log => log.planId && log.date?.toDate).map(log => `${log.planId}|${format(log.date!.toDate(), "yyyy-MM-dd")}`));
+      setEntries(entriesSnap.docs.map(d => {
+        const entry = { id: d.id, ...d.data() } as CalendarEntry, logged = done.has(`${entry.planId}|${entry.date}`);
+        return { ...entry, logged, completed: entry.completed || logged };
+      }));
       setMealEntries(mealSnap?.docs.map(d => ({ id: d.id, ...d.data() } as MealPlanEntry)) || []);
     }).catch(() => { if (!cancelled) toast.error("Calendar could not load. Reconnect and try again."); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -114,6 +122,7 @@ export default function CalendarView() {
 
   const toggleComplete = async (entry: CalendarEntry) => {
     if (!user) return;
+    if (entry.logged) { toast("You finished this workout, so it stays ticked."); return; }
     await updateDoc(doc(db, "users", user.uid, "calendarEntries", entry.id), { completed: !entry.completed });
     setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, completed: !e.completed } : e));
   };
@@ -286,7 +295,7 @@ export default function CalendarView() {
                             </p>
                           </div>
                           <div className="flex items-center gap-1">
-                            <button onClick={() => toggleComplete(entry)}
+                            <button onClick={() => toggleComplete(entry)} aria-pressed={!!entry.completed} aria-label={`${entry.completed ? "Completed" : "Mark as done"}: ${entry.planName}`}
                               className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs transition-all ${
                                 entry.completed
                                   ? "bg-green-500/20 text-green-400"
