@@ -2,7 +2,7 @@
  * Recipes and exercises without giving anyone the keys. Only the requests listed here are possible, and only for a
  * signed-in member whose plan includes them. The database checks that, along with the daily limits.
  */
-export interface Env { databaseUrl: string; serviceKey: string; recipesKey?: string; exercisesKey?: string; fetch: typeof fetch }
+export interface Env { databaseUrl: string; serviceKey: string; fetch: typeof fetch }
 type Service = "recipes" | "exercises";
 interface Upstream { service: Service; key: string; url: string; headers?: Record<string, string> }
 
@@ -56,6 +56,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (!target) return reply(400, { error: "invalid" });
   const authorization = request.headers.get("authorization") ?? "", apikey = request.headers.get("apikey") ?? "";
   const call = (name: string, args: unknown, headers: Record<string, string>) => env.fetch(`${env.databaseUrl}/rest/v1/rpc/${name}`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(args) });
+  const server = { Authorization: `Bearer ${env.serviceKey}`, apikey: env.serviceKey };
   try {
     // The database reads the member's own sign-in, so nobody can ask in someone else's name.
     const opened = await call("fitx_catalog_open", { p_service: target.service, p_key: target.key }, { Authorization: authorization, apikey });
@@ -63,12 +64,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const answer = await opened.json();
     if (answer.status === "cached") return reply(200, { data: answer.data });
     if (answer.status !== "open") return reply(({ "signed-out": 401, denied: 403, limit: 429 } as Record<string, number>)[answer.status] ?? 400, { error: answer.status });
-    const secret = target.service === "recipes" ? env.recipesKey : env.exercisesKey;
-    if (!secret) return reply(503, { error: "not-configured" });
+    // Kept encrypted in the database, where only this function may read it.
+    const saved = await call("fitx_catalog_key", { p_service: target.service }, server), secret = saved.ok ? await saved.json() : null;
+    if (typeof secret !== "string" || !secret) return reply(503, { error: "not-configured" });
     const response = await env.fetch(target.url, { headers: target.service === "recipes" ? { "x-api-key": secret } : { "X-RapidAPI-Key": secret, "X-RapidAPI-Host": "exercisedb.p.rapidapi.com" } });
     if (!response.ok) { console.error(`${target.service} answered ${response.status}`); return reply(response.status === 402 || response.status === 429 ? 429 : 502, { error: response.status === 402 || response.status === 429 ? "limit" : "unavailable" }); }
     const data = trim(target.service, await response.json());
-    await call("fitx_catalog_save", { p_service: target.service, p_key: target.key, p_data: data }, { Authorization: `Bearer ${env.serviceKey}`, apikey: env.serviceKey }).catch(() => {});
+    await call("fitx_catalog_save", { p_service: target.service, p_key: target.key, p_data: data }, server).catch(() => {});
     return reply(200, { data });
   } catch (error) {
     console.error(error instanceof Error ? error.message : "catalog failed");
