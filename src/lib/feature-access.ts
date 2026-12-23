@@ -58,6 +58,24 @@ export function normalizeAccessConfig(raw: unknown): AccessConfig {
     membership: membershipSchema.parse(data.membership && typeof data.membership === "object" ? currentPlans(data.membership as Record<string, unknown>) : {}),
   };
 }
+/** What each plan includes once paid plans open. Each plan also includes everything in the plans before it. */
+export const PLAN_LAYOUT: Record<FeatureId, PlanId> = {
+  training: "free", nutrition: "free", progress: "free", calendar: "free", rewards: "free",
+  recipes: "plus", mealPlanner: "plus", grocery: "plus", barcode: "plus", records: "plus",
+  library: "pro", community: "pro",
+};
+/** Turned-off features stay off, and names and messages an admin has written are kept. */
+export function applyPlanLayout(config: AccessConfig): AccessConfig {
+  return { ...config, features: Object.fromEntries(FEATURES.map(({ id }) => {
+    const policy = config.features[id], plan = PLAN_LAYOUT[id];
+    if (policy.mode === "disabled") return [id, policy];
+    return [id, plan === "free" ? { ...policy, mode: "free" } : { ...policy, mode: "premium", requiredPlan: plan }];
+  })) as Record<FeatureId, FeaturePolicy> };
+}
+/** What to advertise: the published plans, or the planned ones while everything is still free. */
+export function advertisedAccess(config: AccessConfig) {
+  return allAvailableFeaturesFree(config) ? applyPlanLayout(config) : config;
+}
 export const DEFAULT_ACCESS = normalizeAccessConfig({});
 export function planFeatures(config: AccessConfig, plan: PlanId) {
   return FEATURES.filter(feature => resolveFeatureAccess(feature.id, config, { plan, features: [] }).state === "allowed");
@@ -69,10 +87,10 @@ export function membershipInterestPlan(raw: unknown): "plus" | "pro" | null {
   const plan = raw && typeof raw === "object" && "plan" in raw ? raw.plan : null;
   return plan === "plus" || plan === "pro" ? plan : null;
 }
-export interface MemberAccess { plan: PlanId; features: FeatureId[]; expiresAt?: unknown }
+export interface MemberAccess { plan: PlanId; features: FeatureId[]; expiresAt?: unknown; trialStartedAt?: unknown }
 export function normalizeMemberAccess(raw: unknown): MemberAccess {
   const data = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
-  return { plan: data.plan === "plus" || data.plan === "pro" ? data.plan : "free", features: Array.isArray(data.features) ? data.features.filter((f): f is FeatureId => FEATURES.some(def => def.id === f)) : [], expiresAt: data.expiresAt };
+  return { plan: data.plan === "plus" || data.plan === "pro" ? data.plan : "free", features: Array.isArray(data.features) ? data.features.filter((f): f is FeatureId => FEATURES.some(def => def.id === f)) : [], expiresAt: data.expiresAt, trialStartedAt: data.trialStartedAt };
 }
 export function expiryMillis(value: unknown): number | null {
   if (value == null) return null;
@@ -81,6 +99,23 @@ export function expiryMillis(value: unknown): number | null {
   if (typeof value === "object" && "seconds" in value && typeof value.seconds === "number") return value.seconds * 1000;
   // Invalid or user-edited expiry never grants access.
   return 0;
+}
+/** Every new account gets the top plan for this long. firestore.rules and the Edge Function check the same 14 days. */
+export const TRIAL_DAYS = 14;
+const DAY = 86_400_000;
+export function trialEndsAt(member: MemberAccess): number | null {
+  const started = expiryMillis(member.trialStartedAt);
+  return started ? started + TRIAL_DAYS * DAY : null;
+}
+export function trialDaysLeft(member: MemberAccess, now = Date.now()) {
+  const ends = trialEndsAt(member);
+  return ends === null ? 0 : Math.min(TRIAL_DAYS, Math.max(0, Math.ceil((ends - now) / DAY)));
+}
+/** The plan the member can use right now, counting the trial and any expiry date. */
+export function currentPlan(member: MemberAccess, now = Date.now()): PlanId {
+  if (trialDaysLeft(member, now) > 0) return "pro";
+  const expires = expiryMillis(member.expiresAt);
+  return expires === null || expires > now ? member.plan : "free";
 }
 export type AccessState = "allowed" | "premium" | "disabled";
 export function featureDefinition(id: FeatureId) { return FEATURES.find(feature => feature.id === id)!; }
@@ -100,7 +135,8 @@ export function resolveFeatureAccess(id: FeatureId, config: AccessConfig, member
   const policy = config.features[id];
   const expires = expiryMillis(member.expiresAt);
   const current = expires === null || expires > now;
-  const meetsPlan = policy.requiredPlan === "pro" ? member.plan === "pro" : member.plan === "plus" || member.plan === "pro";
-  const allowed = policy.mode === "free" || (current && (meetsPlan || member.features.includes(id)));
+  const plan = currentPlan(member, now);
+  const meetsPlan = policy.requiredPlan === "pro" ? plan === "pro" : plan !== "free";
+  const allowed = policy.mode === "free" || meetsPlan || (current && member.features.includes(id));
   return { state: allowed ? "allowed" : "premium", policy, feature: id };
 }

@@ -16,15 +16,20 @@ export function serverFeatureAllowed(id: "nutrition" | "barcode", rawConfig: Rec
   const member = rawMember || {};
   const expiry = member.expiresAt;
   const current = expiry == null || (typeof expiry === "string" && Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) > now);
+  // Same 14 days as firestore.rules and src/lib/feature-access.ts. The rules only accept the server's own start time.
+  const started = typeof member.trialStartedAt === "string" ? Date.parse(member.trialStartedAt) : NaN;
+  const onTrial = Number.isFinite(started) && now < started + 14 * 86_400_000;
   function single(feature: string) {
     const policy = policies[feature];
     if (policy === undefined) return true;
     if (!policy || typeof policy !== "object") return false;
     const mode = policy.mode === undefined ? "free" : policy.mode;
     if (mode === "free") return true;
-    if (mode !== "premium" || !current) return false;
+    if (mode !== "premium") return false;
     const minimum = policy.requiredPlan === undefined ? "plus" : policy.requiredPlan;
     if (minimum !== "plus" && minimum !== "pro") return false;
+    if (onTrial) return true;
+    if (!current) return false;
     return (minimum === "pro" ? member.plan === "pro" : member.plan === "plus" || member.plan === "pro")
       || (Array.isArray(member.features) && member.features.includes(feature));
   }

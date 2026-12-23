@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FEATURES, normalizeAccessConfig, normalizeMemberAccess, resolveFeatureAccess, featureForPath, allAvailableFeaturesFree, planFeatures, membershipInterestPlan } from "./feature-access";
+import { FEATURES, advertisedAccess, allAvailableFeaturesFree, applyPlanLayout, currentPlan, featureForPath, membershipInterestPlan, normalizeAccessConfig, normalizeMemberAccess, planFeatures, resolveFeatureAccess, trialDaysLeft, type FeatureId, type MemberAccess, type PlanId } from "./feature-access";
 import { decodeFirestoreFields, serverFeatureAllowed } from "../../supabase/functions/_shared/member-access";
 describe("feature access", () => {
   const free = normalizeMemberAccess({});
@@ -53,6 +53,46 @@ describe("feature access", () => {
     expect(planFeatures(paid, "pro").map(feature => feature.id)).toContain("mealPlanner");
     expect(membershipInterestPlan({ plan: "admin" })).toBe(null);
     expect(normalizeMemberAccess({ membershipInterest: { plan: "pro" } }).plan).toBe("free");
+  });
+});
+describe("plan split and trial", () => {
+  const day = 86_400_000, start = Date.UTC(2026, 11, 1);
+  const config = applyPlanLayout(normalizeAccessConfig({ features: { community: { mode: "free" }, recipes: { mode: "free", label: "Kitchen" }, rewards: { mode: "disabled" } } }));
+  const trial = normalizeMemberAccess({ plan: "free", trialStartedAt: new Date(start) });
+  const state = (id: FeatureId, member: MemberAccess, now: number) => resolveFeatureAccess(id, config, member, now).state;
+  it("splits features between the plans and respects what an admin turned off or renamed", () => {
+    const ids = (plan: PlanId) => planFeatures(config, plan).map(feature => feature.id);
+    expect(ids("free")).toEqual(["training", "nutrition", "progress", "calendar"]);
+    expect(ids("plus")).toEqual(expect.arrayContaining(["recipes", "mealPlanner", "barcode", "grocery", "records"]));
+    expect(ids("plus")).not.toContain("library");
+    expect(ids("pro")).toEqual(expect.arrayContaining(["library", "community"]));
+    expect(ids("pro")).not.toContain("rewards");
+    expect(config.features.recipes.label).toBe("Kitchen");
+  });
+  it("unlocks everything for 14 days, then goes back to Free", () => {
+    expect(state("library", trial, start + 1)).toBe("allowed");
+    expect(state("library", trial, start + 14 * day - 1)).toBe("allowed");
+    expect(state("library", trial, start + 14 * day)).toBe("premium");
+    expect(state("training", trial, start + 14 * day)).toBe("allowed");
+    expect(state("rewards", trial, start + 1)).toBe("disabled");
+    expect(currentPlan(trial, start + 14 * day)).toBe("free");
+    expect(trialDaysLeft(trial, start)).toBe(14);
+    expect(trialDaysLeft(trial, start + 13.5 * day)).toBe(1);
+  });
+  it("falls back to a paid plan after the trial and ignores an invalid start", () => {
+    expect(currentPlan({ ...trial, plan: "plus" }, start + 15 * day)).toBe("plus");
+    expect(currentPlan(normalizeMemberAccess({ trialStartedAt: "2999-01-01" }))).toBe("free");
+  });
+  it("advertises the planned split only while everything is free", () => {
+    expect(advertisedAccess(normalizeAccessConfig({})).features.library.mode).toBe("premium");
+    const published = normalizeAccessConfig({ features: { calendar: { mode: "premium" } } });
+    expect(advertisedAccess(published)).toBe(published);
+  });
+  it("gives the food search server the same trial", () => {
+    const gated = { features: { barcode: { mode: "premium", requiredPlan: "pro" } } };
+    const member = { plan: "free", expiresAt: null, trialStartedAt: new Date(start).toISOString() };
+    expect(serverFeatureAllowed("barcode", gated, member, start + 13 * day)).toBe(true);
+    expect(serverFeatureAllowed("barcode", gated, member, start + 14 * day)).toBe(false);
   });
 });
 describe("plan names and prices", () => {

@@ -1,4 +1,4 @@
-import { FEATURES, planFeatures, type AccessConfig, type PlanId } from "./feature-access";
+import { FEATURES, planFeatures, type AccessConfig, type FeatureId, type PlanId } from "./feature-access";
 
 export interface Price { symbol: string; amount: number; per: "month" | "year" }
 
@@ -21,13 +21,20 @@ export const formatPrice = ({ symbol, amount }: Price) => `${symbol}${amount.toL
 export const roadmapLines = (text: string) =>
   text.split("\n").map(line => line.trim()).filter(line => line && !/^everything\b/i.test(line));
 
-export interface CompareRow { label: string; detail?: string; free: boolean; plus: boolean; pro: boolean }
+/** Fuller wording for the plan cards, used unless an admin has renamed the feature. */
+const CARD_COPY: Record<FeatureId, string> = {
+  training: "Workout plans and set logging", nutrition: "Food diary, calories and macros", progress: "Weight, measurements and photos",
+  calendar: "Training calendar", rewards: "Badges and rewards", recipes: "Recipes with full macros", mealPlanner: "Weekly meal planner",
+  grocery: "Grocery list", barcode: "Barcode scanner", records: "Personal records and challenges",
+  library: "Coach library and private coaching", community: "Coach groups, live classes and chat",
+};
+export interface CompareRow { label: string; summary: string; detail?: string; free: boolean; plus: boolean; pro: boolean }
 
 /** Follows the published access settings, so gating a feature in the admin updates the public table too. */
 export function compareFeatures(config: AccessConfig): CompareRow[] {
   const has = (plan: PlanId) => new Set<string>(planFeatures(config, plan).map(feature => feature.id));
   const free = has("free"), plus = has("plus"), pro = has("pro");
   return FEATURES.filter(({ id }) => pro.has(id)).map(({ id, label, description }) => ({
-    label: config.features[id].label || label, detail: description, free: free.has(id), plus: plus.has(id), pro: pro.has(id),
+    label: config.features[id].label || label, summary: config.features[id].label || CARD_COPY[id], detail: description, free: free.has(id), plus: plus.has(id), pro: pro.has(id),
   }));
 }

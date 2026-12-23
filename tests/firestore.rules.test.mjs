@@ -416,6 +416,23 @@ test("paid tools require active, server-managed membership; expiry and child pla
   await setDoc(doc(admin, "memberAccess", "member"), { ...membership, plan: "pro", expiresAt: Timestamp.fromMillis(Date.now() + 60000) });
   await assertSucceeds(setDoc(meal, { cells: {} }));
 });
+test("each account can start one 14-day trial, on the server's clock, and cannot restart or extend it", async () => {
+  await setDoc(doc(dbFor("admin"), "siteSettings", "access"), { features: { mealPlanner: { mode: "premium", requiredPlan: "pro" } }, updatedBy: "admin", updatedAt: serverTimestamp() });
+  const member = dbFor("member"), own = doc(member, "memberAccess", "member"), meal = doc(member, "users", "member", "mealPlan", "week");
+  const trial = { plan: "free", features: [], expiresAt: null, trialStartedAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: "member" };
+  await assertFails(setDoc(meal, { cells: {} }));
+  await assertFails(setDoc(own, { ...trial, plan: "pro" }));
+  await assertFails(setDoc(own, { ...trial, features: ["mealPlanner"] }));
+  await assertFails(setDoc(own, { ...trial, trialStartedAt: Timestamp.fromMillis(Date.now() + 86400000) }));
+  await assertFails(setDoc(doc(member, "memberAccess", "other"), trial));
+  await assertSucceeds(setDoc(own, trial));
+  await assertSucceeds(setDoc(meal, { cells: {} }));
+  await assertFails(setDoc(own, trial));
+  await assertFails(deleteDoc(own));
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "memberAccess", "member"), { ...trial, trialStartedAt: Timestamp.fromMillis(Date.now() - 15 * 86400000) }));
+  await assertFails(setDoc(meal, { cells: { mon: [] } }));
+  await assertFails(setDoc(own, trial));
+});
 test("branding uploads are admin-only, size-limited raster assets", async () => {
   const path = "public/branding/test.png";
   for (const uid of ["member", "moderator", "staff", "coach", "readonly"]) await assertFails(uploadBytes(ref(env.authenticatedContext(uid).storage(), path), new Uint8Array([1]), { contentType: "image/png" }));

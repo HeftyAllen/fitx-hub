@@ -17,14 +17,28 @@ service cloud.firestore {
       // Community is opt-in; existing tools keep their previous Free default.
       return features.get(id, {'mode': id == 'community' ? 'disabled' : 'free', 'requiredPlan': 'plus'});
     }
+    // Every new account gets the top plan for 14 days from the server's own start time.
+    function trialActive(membership) {
+      let started = membership.get('trialStartedAt', null);
+      return started is timestamp && request.time < started + duration.value(14, 'd');
+    }
+    function startsOwnTrial(uid) {
+      return activeOwner(uid)
+        && request.resource.data.keys().hasOnly(['plan', 'features', 'expiresAt', 'trialStartedAt', 'updatedAt', 'updatedBy'])
+        && request.resource.data.plan == 'free' && request.resource.data.features == []
+        && request.resource.data.expiresAt == null
+        && request.resource.data.trialStartedAt == request.time
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == uid;
+    }
     function membershipGrants(id, requiredPlan) {
       let existsMember = exists(/databases/$(database)/documents/memberAccess/$(request.auth.uid));
       let membership = existsMember ? get(/databases/$(database)/documents/memberAccess/$(request.auth.uid)).data : {};
       let expiry = membership.get('expiresAt', null);
-      return existsMember && (expiry == null || (expiry is timestamp && expiry > request.time))
-        && ((requiredPlan == 'pro' && membership.get('plan', 'free') == 'pro')
-          || (requiredPlan == 'plus' && membership.get('plan', 'free') in ['plus', 'pro'])
-          || id in membership.get('features', []));
+      return existsMember && ((requiredPlan in ['plus', 'pro'] && trialActive(membership))
+        || ((expiry == null || (expiry is timestamp && expiry > request.time))
+          && ((requiredPlan == 'pro' && membership.get('plan', 'free') == 'pro')
+            || (requiredPlan == 'plus' && membership.get('plan', 'free') in ['plus', 'pro'])
+            || id in membership.get('features', []))));
     }
     function singleFeature(id) {
       let policy = featurePolicy(id);
@@ -226,8 +240,11 @@ service cloud.firestore {
     }
     match /memberAccess/{uid} {
       allow read: if owner(uid) || fullAdmin();
+      // Create only: a member can start their trial once and can never restart or extend it.
+      allow create: if startsOwnTrial(uid);
       allow create, update: if fullAdmin()
-        && request.resource.data.keys().hasOnly(['plan', 'features', 'expiresAt', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['plan', 'features', 'expiresAt', 'trialStartedAt', 'updatedAt', 'updatedBy'])
+        && (request.resource.data.get('trialStartedAt', null) == null || request.resource.data.trialStartedAt is timestamp)
         && request.resource.data.plan in ['free', 'plus', 'pro']
         && request.resource.data.features is list
         && request.resource.data.features.hasOnly(['training', 'nutrition', 'recipes', 'mealPlanner', 'barcode', 'grocery', 'progress', 'records', 'calendar', 'rewards', 'library', 'community'])

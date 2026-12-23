@@ -10,7 +10,7 @@ import BarbellStory from "@/components/landing/BarbellStory";
 import LandingHero from "@/components/landing/LandingHero";
 import PricingSection from "@/components/landing/PricingSection";
 import { useLandingMotion } from "@/components/landing/useLandingMotion";
-import { allAvailableFeaturesFree } from "@/lib/feature-access";
+import { allAvailableFeaturesFree, TRIAL_DAYS } from "@/lib/feature-access";
 import logoMark from "@/assets/logo-mark.png";
 import trackImg from "@/assets/landing-track.jpg";
 import "@/components/landing/landing.css";
@@ -91,7 +91,7 @@ function HowItWorks() {
   );
 }
 
-function Finale({ startTo, startLabel, plates }: { startTo: string; startLabel: string; plates: Plate[] }) {
+function Finale({ startTo, startLabel, plates, trialPlan }: { startTo: string; startLabel: string; plates: Plate[]; trialPlan: string }) {
   const moving = useLandingMotion();
   const [up, setUp] = useState(false);
   return (
@@ -100,7 +100,7 @@ function Finale({ startTo, startLabel, plates }: { startTo: string; startLabel: 
         <Barbell plates={plates} loaded={plates.length} moving={moving} bend={moving && up ? 2.2 : 0} />
       </motion.div>
       <h2 className="landing-heading mx-auto max-w-4xl">Your first set is free</h2>
-      <p className="mx-auto mt-5 max-w-md text-muted-foreground [text-wrap:balance]">Setting your goal takes about two minutes. No card needed.</p>
+      <p className="mx-auto mt-5 max-w-md text-muted-foreground [text-wrap:balance]">{trialPlan ? `Start with ${TRIAL_DAYS} days of ${trialPlan}, then stay on Free for as long as you like.` : "Setting your goal takes about two minutes."} No card needed.</p>
       <Link to={startTo} className="member-action large landing-press mt-8">{startLabel}</Link>
     </motion.section>
   );
@@ -114,6 +114,7 @@ export default function Landing() {
   const showNutrition = config.features.nutrition.mode !== "disabled";
   const { membership } = config;
   const allFree = allAvailableFeaturesFree(config);
+  const paidVisible = !allFree || membership.showFuturePlans;
   const [menuOpen, setMenuOpen] = useState(false);
   const [overHero, setOverHero] = useState(true);
   const [atTop, setAtTop] = useState(true);
@@ -121,8 +122,9 @@ export default function Landing() {
   const startLabel = settings.signupEnabled ? settings.heroCta : "Sign in";
 
   const questions = [
-    { q: `Is ${brand.name} free?`, a: allFree ? "Yes. Every tool in the app is free right now and you don't need a card to sign up." : "You can start on the Free plan without a card. The table above shows what each paid plan adds." },
-    ...(allFree && membership.showFuturePlans ? [{ q: `When do ${membership.plusName} and ${membership.proName} open?`, a: `There's no date yet. Create a free account and tap Notify me on the plan you want. You won't be charged for doing that.` }] : []),
+    { q: `Is ${brand.name} free?`, a: "Yes. The Free plan has no time limit and you don't need a card to sign up. The table above shows what the paid plans add." },
+    ...(paidVisible ? [{ q: `What happens after my ${TRIAL_DAYS} days of ${membership.proName}?`, a: `Your account goes back to the Free plan by itself. You aren't charged, and everything you saved stays on your account. Pick a paid plan if you want the extra tools back.` }] : []),
+    ...(allFree && paidVisible ? [{ q: `When do ${membership.plusName} and ${membership.proName} open?`, a: `There's no date yet, and nothing is locked until they do. Your ${TRIAL_DAYS} days of ${membership.proName} start when they open. Create a free account and tap Notify me on the plan you want. You won't be charged for doing that.` }] : []),
     { q: "Do I need signal in the gym?", a: "No. Once the app has loaded, your sets are kept on your phone and sync when you're back online." },
     { q: "Do I have to install anything?", a: "No. It runs in your browser on a phone, tablet or computer, and you can add it to your home screen to open it like an app." },
     { q: "Is it for beginners?", a: "Yes. Pick your goal and training days, and use the form guides in the exercise library while you learn the lifts." },
@@ -187,7 +189,7 @@ export default function Landing() {
             <div>{questions.map(({ q, a }) => <details key={q}><summary>{q}<Plus size={22} aria-hidden="true" /></summary><p>{a}</p></details>)}</div>
           </div>
         </section>
-        <Finale startTo={startTo} startLabel={startLabel} plates={showNutrition ? FULL_BAR : FULL_BAR.filter(plate => plate.label !== "EAT")} />
+        <Finale trialPlan={paidVisible ? membership.proName : ""} startTo={startTo} startLabel={startLabel} plates={showNutrition ? FULL_BAR : FULL_BAR.filter(plate => plate.label !== "EAT")} />
       </main>
 
       <footer className="border-t border-border py-8">

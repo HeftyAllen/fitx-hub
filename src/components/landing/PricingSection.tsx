@@ -1,8 +1,8 @@
 import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Check, Minus } from "lucide-react";
-import { allAvailableFeaturesFree, type AccessConfig, type PlanId } from "@/lib/feature-access";
+import { Check, Crown, Minus } from "lucide-react";
+import { advertisedAccess, allAvailableFeaturesFree, TRIAL_DAYS, type AccessConfig, type PlanId } from "@/lib/feature-access";
 import { compareFeatures, formatPrice, parseMonthlyPrice, roadmapLines, yearlyPrice } from "@/lib/plan-pricing";
 import { useLandingMotion } from "./useLandingMotion";
 
@@ -23,16 +23,16 @@ export default function PricingSection({ config, startTo, startLabel }: { config
   const paidVisible = !upcoming || membership.showFuturePlans;
   const plusPrice = parseMonthlyPrice(membership.plusPrice), proPrice = parseMonthlyPrice(membership.proPrice);
   const canBillYearly = paidVisible && !!plusPrice && !!proPrice;
-  const rows = compareFeatures(config);
+  const rows = compareFeatures(advertisedAccess(config));
   const plusExtras = roadmapLines(membership.plusRoadmap), proExtras = roadmapLines(membership.proRoadmap);
   const signup = `${startTo}${startTo.includes("?") ? "&" : "?"}next=${encodeURIComponent("/membership")}`;
 
-  const lockedTo = (plan: "plus" | "pro") => rows.filter(row => row[plan] && !(plan === "plus" ? row.free : row.plus)).map(row => row.label);
+  const lockedTo = (plan: "plus" | "pro") => rows.filter(row => row[plan] && !(plan === "plus" ? row.free : row.plus)).map(row => row.summary);
   const plans: { id: PlanId; name: string; price: string; monthly: typeof plusPrice; pitch: string; items: string[] }[] = [
-    { id: "free", name: "Free", price: "R0", monthly: null, pitch: upcoming ? "Every tool in the app today, with no card needed." : "Everyday tools, with no card needed.", items: rows.filter(row => row.free).map(row => row.label) },
+    { id: "free", name: "Free", price: "R0", monthly: null, pitch: "The daily basics, for as long as you like.", items: rows.filter(row => row.free).map(row => row.summary) },
     ...(paidVisible ? [
-      { id: "plus" as const, name: membership.plusName, price: membership.plusPrice, monthly: plusPrice, pitch: "For when you want the app to tell you what to change.", items: [`Everything in Free`, ...lockedTo("plus"), ...(upcoming ? plusExtras : [])] },
-      { id: "pro" as const, name: membership.proName, price: membership.proPrice, monthly: proPrice, pitch: "For coaching-level feedback on training and food.", items: [`Everything in ${membership.plusName}`, ...lockedTo("pro"), ...(upcoming ? proExtras : [])] },
+      { id: "plus" as const, name: membership.plusName, price: membership.plusPrice, monthly: plusPrice, pitch: "For planning every meal and chasing every record.", items: [`Everything in Free`, ...lockedTo("plus")] },
+      { id: "pro" as const, name: membership.proName, price: membership.proPrice, monthly: proPrice, pitch: "For training with a coach and a group behind you.", items: [`Everything in ${membership.plusName}`, ...lockedTo("pro")] },
     ] : []),
   ];
 
@@ -40,9 +40,9 @@ export default function PricingSection({ config, startTo, startLabel }: { config
     <section id="pricing" className="scroll-mt-[72px] py-20 md:py-28">
       <div className="mx-auto max-w-6xl px-5 md:px-8">
         <div className="flex flex-wrap items-end justify-between gap-8">
-          <div>
-            <h2 className="landing-heading">Start free.{paidVisible && <span className="block">Add weight later.</span>}</h2>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">{upcoming ? `Every tool in the app is free right now.${paidVisible ? ` ${membership.plusName} and ${membership.proName} add the extras below when they open.` : ""}` : "Start free and move up when you need more."}</p>
+          <div className="max-w-3xl">
+            <h2 className="landing-heading">{paidVisible ? <><span className="block">Everything,</span>free for {TRIAL_DAYS} days.</> : "Start free."}</h2>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">{paidVisible ? `Every new account starts with all of ${membership.proName}. After ${TRIAL_DAYS} days you move to Free, and you only pay if you pick a plan.` : "Every tool in the app is free right now."}</p>
           </div>
           {canBillYearly && (
             <div role="group" aria-label="Show prices" className="relative flex rounded-2xl border border-border bg-card p-1.5 text-sm font-semibold">
@@ -70,9 +70,15 @@ export default function PricingSection({ config, startTo, startLabel }: { config
                   <motion.span key={shown?.per ?? price} initial={moving && shown ? { y: "70%", opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 24 }} className="text-6xl font-extrabold tabular-nums tracking-[-.06em]">{shown ? formatPrice(shown) : price}</motion.span>
                   {shown && <span className="text-sm opacity-75">a {shown.per}</span>}
                 </p>
-                <p className="mt-2 min-h-5 text-sm opacity-75">{shown?.per === "year" ? "Pay for 10 months, get 12" : id === "free" ? "No card needed" : soon ? "Planned price, nothing to pay today" : ""}</p>
+                <p className="mt-2 min-h-5 text-sm opacity-75">{shown?.per === "year" ? "Pay for 10 months, get 12" : id === "free" ? "No card needed, no time limit" : soon ? "Planned price, nothing to pay today" : ""}</p>
                 <p className="mt-5 text-sm leading-relaxed">{pitch}</p>
-                <ul className={`mb-8 mt-6 grid gap-x-4 gap-y-3 text-sm font-medium ${id === "free" && plans.length > 1 ? "grid-cols-2" : ""}`}>{items.map(item => <li key={item} className="flex gap-2.5"><Check size={17} strokeWidth={2.8} className="landing-plan-check mt-0.5 shrink-0" />{item}</li>)}</ul>
+                {id === "free" && paidVisible && (
+                  <div className="landing-trial">
+                    <Crown size={22} aria-hidden="true" />
+                    <p><strong>First {TRIAL_DAYS} days: all of {membership.proName}</strong>Then your account goes back to the Free features below. Nothing is charged.</p>
+                  </div>
+                )}
+                <ul className="mb-8 mt-6 grid gap-y-3 text-sm font-medium">{items.map(item => <li key={item} className="flex gap-2.5"><Check size={17} strokeWidth={2.8} className="landing-plan-check mt-0.5 shrink-0" />{item}</li>)}</ul>
                 <Link to={id === "free" ? startTo : signup} className={`member-action large landing-press mt-auto w-full ${id === "plus" ? "" : "secondary"}`}>{id === "free" ? startLabel : soon ? `Tell me when ${name} opens` : `Choose ${name}`}</Link>
               </motion.li>
             );
@@ -82,16 +88,18 @@ export default function PricingSection({ config, startTo, startLabel }: { config
         {paidVisible && (
           <div className="mt-16 md:mt-24">
             <h3 className="text-2xl font-bold md:text-4xl">What you get on each plan</h3>
+            {upcoming && <p className="mt-3 max-w-2xl text-muted-foreground">{membership.plusName} and {membership.proName} haven't opened yet, so nothing is locked until they do.</p>}
             <table className="landing-compare">
               <caption className="sr-only">Features included in {plans.map(plan => plan.name).join(", ")}</caption>
               <thead><tr><th scope="col"><span className="sr-only">Feature</span></th>{plans.map(plan => <th key={plan.id} scope="col">{plan.name}<small>{plan.id === "free" ? "R0" : plan.monthly ? `${formatPrice(plan.monthly)}/mo` : ""}</small></th>)}</tr></thead>
               <tbody>
+                <tr className="landing-compare-trial"><th scope="row">Your first {TRIAL_DAYS} days<span>For every new account</span></th><td colSpan={3}>Everything in {membership.proName}, unlocked</td></tr>
                 {rows.map(({ label, detail, free, plus, pro }) => (
                   <tr key={label}><th scope="row">{label}{detail && <span>{detail}</span>}</th><Cell on={free} plan="Free" /><Cell on={plus} plan={membership.plusName} /><Cell on={pro} plan={membership.proName} /></tr>
                 ))}
-                {upcoming && plusExtras.length + proExtras.length > 0 && (
+                {plusExtras.length + proExtras.length > 0 && (
                   <Fragment>
-                    <tr className="landing-compare-group"><th scope="rowgroup" colSpan={4}>Being built for the paid plans</th></tr>
+                    <tr className="landing-compare-group"><th scope="rowgroup" colSpan={4}>Still being built for the paid plans</th></tr>
                     {plusExtras.map(item => <tr key={item}><th scope="row">{item}</th><Cell on={false} plan="Free" /><Cell on plan={membership.plusName} /><Cell on plan={membership.proName} /></tr>)}
                     {proExtras.map(item => <tr key={item}><th scope="row">{item}</th><Cell on={false} plan="Free" /><Cell on={false} plan={membership.plusName} /><Cell on plan={membership.proName} /></tr>)}
                   </Fragment>
