@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, HashRouter, Route, Routes, Navigate } from "react-router-dom";
 import { HASH_ROUTES } from "@/lib/app-paths";
@@ -10,7 +10,8 @@ import { SiteSettingsProvider } from "@/contexts/SiteSettingsContext";
 import { FeatureAccessProvider } from "@/contexts/FeatureAccessContext";
 import FeatureGate from "@/components/member/FeatureGate";
 import { featureForPath } from "@/lib/feature-access";
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { safeReturnPath, signInPath } from "@/lib/return-path";
 import { AnimatePresence } from "framer-motion";
 import OfflineBanner from "@/components/OfflineBanner";
 import ThemeSync from "@/components/ThemeSync";
@@ -71,9 +72,12 @@ function ProtectedRoute({
   allowOnboarding?: boolean;
 }) {
   const { user, loading, needsOnboarding, profileError } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // Signing out from a page goes home; opening a page while signed out asks for sign-in, then returns to it.
+  const wasSignedIn = useRef(false);
+  if (user) wasSignedIn.current = true;
   if (loading) return <Spinner />;
-  if (!user) return <Navigate to="/" replace />;
+  if (!user) return <Navigate to={wasSignedIn.current ? "/" : signInPath(pathname + search)} replace />;
   if (profileError) return <ProfileRecovery />;
   if (needsOnboarding && !allowOnboarding)
     return <Navigate to="/onboarding" replace />;
@@ -100,11 +104,12 @@ function RootRedirect() {
 
 function AuthRedirect() {
   const { user, loading, needsOnboarding, profileError } = useAuth();
+  const [searchParams] = useSearchParams();
   if (loading) return <Spinner />;
   if (!user) return <Auth />;
   if (profileError) return <ProfileRecovery />;
   return (
-    <Navigate to={needsOnboarding ? "/onboarding" : "/dashboard"} replace />
+    <Navigate to={needsOnboarding ? "/onboarding" : safeReturnPath(searchParams.get("next")) ?? "/dashboard"} replace />
   );
 }
 

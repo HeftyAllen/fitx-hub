@@ -1,94 +1,106 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
-import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion } from "framer-motion";
+import { Check, Menu, Moon, Sun, X } from "lucide-react";
 import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
-import logo from "@/assets/logo.png";
+import { useTheme } from "@/contexts/ThemeContext";
+import SetLoggerDemo from "@/components/landing/SetLoggerDemo";
+import logoMark from "@/assets/logo-mark.png";
 import heroImg from "@/assets/landing-hero.jpg";
 import trackImg from "@/assets/landing-track.jpg";
 import nutritionImg from "@/assets/landing-nutrition.jpg";
-import { useTheme } from "@/contexts/ThemeContext";
-import {
-  Dumbbell, Trophy, Zap, Target, BarChart3, Calendar,
-  ArrowRight, ArrowUpRight, Menu, X, Sun, Moon,
-} from "lucide-react";
-
-const FEATURES = [
-  { icon: Dumbbell,  title: "Workout builder",     desc: "Build multi-day plans, then run them with live set logging and rest timers." },
-  { icon: Target,    title: "Nutrition that fits", desc: "Calories and macros from your own goal — log food by search or barcode." },
-  { icon: BarChart3, title: "Progress you can see",desc: "Weight, volume and personal records charted over time. No guesswork." },
-  { icon: Calendar,  title: "Plan your week",      desc: "Send any workout straight to your calendar and keep the streak alive." },
-  { icon: Trophy,    title: "Records & rewards",   desc: "Every PR is logged, every milestone earns XP and badges." },
-  { icon: Zap,       title: "Works offline",       desc: "Log in the gym with bad signal — everything syncs when you're back." },
-];
-
-const STEPS = [
-  { n: "01", title: "Set your goal",     desc: "Body metrics, training days, and whether you're cutting, maintaining or building." },
-  { n: "02", title: "Follow your plan",  desc: "Workouts and calorie targets are generated to match that goal — adjust anything, anytime." },
-  { n: "03", title: "Track and adapt",   desc: "Log sessions and meals; charts, streaks and targets update as you go." },
-];
-
-const NUTRITION_POINTS = [
-  "Barcode scanning and food search",
-  "Portion editor with live macros",
-  "Meal planner and grocery list",
-  "Hydration tracking",
-];
 
 const NAV = [["Features", "#features"], ["How it works", "#how"], ["Nutrition", "#nutrition"]] as const;
 
-const reveal = {
-  hidden: { opacity: 0, y: 18 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] as const } },
-};
-const group = { hidden: {}, visible: { transition: { staggerChildren: 0.07 } } };
+const WEEK = [
+  { day: "Mon", plan: "Push", done: true }, { day: "Tue" }, { day: "Wed", plan: "Pull", done: true },
+  { day: "Thu" }, { day: "Fri", plan: "Legs" }, { day: "Sat" }, { day: "Sun", plan: "Run" },
+];
+
+const MORE = [
+  { title: "Exercise library", desc: "Search by name, muscle or equipment, and open a form guide for any move." },
+  { title: "Records and badges", desc: "Save your personal bests, join challenges and earn XP as you go." },
+  { title: "Works offline", desc: "No signal in the gym? Your sets stay on your phone and sync later." },
+  { title: "No ads", desc: "Free to start, with nothing between you and your next set." },
+];
+
+const STEPS = [
+  { title: "Set your goal", desc: "Add your height, weight and training days, and say whether you want to lose, maintain or build." },
+  { title: "Build your week", desc: "Get calorie and macro targets worked out for you, then make workout plans and put them on your calendar." },
+  { title: "Log as you go", desc: "Tick off sets, meals and water. Your streak, charts and targets keep up." },
+];
+
+const MACROS = [
+  { label: "Protein", now: 118, goal: 160, tone: "bg-primary" },
+  { label: "Carbs", now: 196, goal: 260, tone: "bg-warning" },
+  { label: "Fat", now: 52, goal: 72, tone: "bg-accent" },
+];
+
+/**
+ * Scroll to a landing section. The hosted site keeps its page address after "#",
+ * so letting the browser follow "#features" opens the 404 page instead.
+ */
+function scrollToSection(event: MouseEvent, href: string) {
+  event.preventDefault();
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelector(href)?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+}
 
 function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
   return (
-    <button
-      onClick={toggleTheme}
-      aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-      className="relative h-9 w-9 rounded-full border border-border/70 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={theme}
-          initial={{ opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.7 }}
-          transition={{ duration: 0.18 }}
-          className="absolute inset-0 flex items-center justify-center"
-        >
-          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-        </motion.span>
-      </AnimatePresence>
+    <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="member-icon-button">
+      {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
     </button>
   );
 }
 
-/** Thin label used above every section — keeps the page reading like an editorial spread. */
-function SectionLabel({ index, children }: { index: string; children: string }) {
+function WeekCard() {
   return (
-    <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-      <span className="text-foreground/40">{index}</span>
-      <span className="h-px w-8 bg-border" />
-      {children}
-    </div>
+    <article className="member-card flex flex-col p-6 sm:p-8 lg:col-span-3">
+      <h3 className="text-xl font-semibold">Plan your week</h3>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">Build your own workout plans and send them to your calendar, so you know what today is before you reach the gym.</p>
+      <ol className="mt-8 grid flex-1 grid-cols-7 gap-1.5 sm:gap-2.5" aria-label="Example training week">
+        {WEEK.map(({ day, plan, done }) => (
+          <li key={day} className={`flex min-h-24 flex-col items-center justify-between rounded-xl border py-3 text-xs sm:min-h-28 ${plan ? "border-primary/30 bg-primary/10" : "border-border bg-secondary/40 text-muted-foreground"}`}>
+            <span className="text-muted-foreground">{day}</span>
+            <span className="font-semibold">{plan || "Rest"}</span>
+            <span className={`grid h-5 w-5 place-items-center rounded-full ${done ? "bg-success text-success-foreground" : plan ? "border border-primary/50" : ""}`}>{done && <Check size={12} strokeWidth={3} aria-label="Done" />}</span>
+          </li>
+        ))}
+      </ol>
+    </article>
+  );
+}
+
+function ProgressCard() {
+  return (
+    <article className="member-card flex flex-col p-6 sm:p-8 lg:col-span-2">
+      <h3 className="text-xl font-semibold">See it working</h3>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Weight, measurements and training volume, charted over time.</p>
+      <figure className="mt-auto pt-8">
+        <svg viewBox="0 0 320 120" className="w-full" role="img" aria-label="Example chart: weight falling from 84 kg to 80 kg over 12 weeks">
+          {[20, 60, 100].map(y => <line key={y} x1="0" x2="320" y1={y} y2={y} className="stroke-border" strokeWidth="1" />)}
+          <path d="M4 22 L62 34 L120 30 L178 58 L236 76 L312 98 L312 118 L4 118 Z" className="fill-primary/10" />
+          <path d="M4 22 L62 34 L120 30 L178 58 L236 76 L312 98" fill="none" className="stroke-primary" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="312" cy="98" r="5" className="fill-primary" />
+        </svg>
+        <figcaption className="mt-3 flex justify-between text-xs text-muted-foreground"><span>84 kg in week 1</span><span className="font-semibold text-foreground">80 kg in week 12</span></figcaption>
+      </figure>
+    </article>
   );
 }
 
 export default function Landing() {
-  const brand = useBrand(logo);
+  const brand = useBrand(logoMark);
   const settings = useSiteSettings();
   const { config } = useFeatureAccess();
   const nutritionVisible = config.features.nutrition.mode !== "disabled";
   const navItems = NAV.filter(([label]) => label !== "Nutrition" || nutritionVisible);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const reduce = useReducedMotion() || settings.motion !== "full";
-  const { scrollY } = useScroll();
-  const heroY = useTransform(scrollY, [0, 700], [0, reduce ? 0 : 70]);
+  const startTo = settings.signupEnabled ? "/auth?signup=true" : "/auth";
+  const startLabel = settings.signupEnabled ? settings.heroCta : "Sign in";
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -98,260 +110,136 @@ export default function Landing() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
-      {/* ===== NAV ===== */}
-      <header
-        className={`fixed top-0 inset-x-0 z-50 transition-colors duration-300 ${
-          scrolled ? "bg-background/85 backdrop-blur-xl border-b border-border" : "bg-transparent"
-        }`}
-      >
-        <div className="max-w-6xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
-            <img src={brand.logo} alt={brand.name} className="h-7 w-auto" />
-            <span className="hidden sm:block text-sm font-semibold tracking-tight">{brand.name}</span>
+    <div className="member-shell min-h-screen overflow-x-hidden">
+      <header className={`fixed inset-x-0 top-0 z-50 border-b transition-colors ${scrolled || menuOpen ? "border-border bg-background/90 backdrop-blur-xl" : "border-transparent"}`}>
+        <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-5 md:px-8">
+          <Link to="/" className="flex min-w-0 items-center gap-3">
+            <img src={brand.logo} alt="" className="h-9 w-auto shrink-0" />
+            <span className="truncate text-[17px] font-extrabold tracking-[-.04em]">{brand.name}</span>
           </Link>
-
-          <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
+          <nav aria-label="Page sections" className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
             {navItems.map(([label, href]) => (
-              <a key={href} href={href} className="relative py-1 hover:text-foreground transition-colors group">
-                {label}
-                <span className="absolute -bottom-0.5 left-0 h-px w-0 bg-foreground/60 transition-all duration-300 group-hover:w-full" />
-              </a>
+              <a key={href} href={href} onClick={event => scrollToSection(event, href)} className="py-2 transition-colors hover:text-foreground">{label}</a>
             ))}
           </nav>
-
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link to="/auth" className="hidden sm:inline-flex text-sm text-muted-foreground hover:text-foreground px-2 py-2 transition-colors">
-              Sign in
-            </Link>
-            <Link
-              to={settings.signupEnabled ? "/auth?signup=true" : "/auth"}
-              className="hidden sm:inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold bg-foreground text-background hover:opacity-90 transition-opacity"
-            >
-              {settings.signupEnabled ? settings.heroCta : "Sign in"}
-            </Link>
-            <button className="md:hidden p-2 -mr-2 text-foreground" onClick={() => setMenuOpen(v => !v)} aria-label="Menu">
-              {menuOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
+            <Link to="/auth" className="hidden px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:block">Sign in</Link>
+            {settings.signupEnabled && <Link to={startTo} className="member-action max-sm:!hidden">{startLabel}</Link>}
+            <button type="button" className="member-icon-button md:hidden" onClick={() => setMenuOpen(open => !open)} aria-expanded={menuOpen} aria-label="Menu">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
           </div>
         </div>
-
-        <AnimatePresence>
-          {menuOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.25 }}
-              className="md:hidden overflow-hidden bg-background border-b border-border"
-            >
-              <div className="px-5 py-4">
-                {navItems.map(([l, h]) => (
-                  <a key={h} href={h} onClick={() => setMenuOpen(false)} className="flex items-center justify-between py-3 text-sm border-b border-border/60 text-muted-foreground">
-                    {l} <ArrowUpRight size={14} />
-                  </a>
-                ))}
-                <div className="flex flex-col gap-2 pt-4">
-                  <Link to="/auth" onClick={() => setMenuOpen(false)} className="text-center py-3 rounded-full border border-border text-sm font-medium">Sign in</Link>
-                  <Link to={settings.signupEnabled ? "/auth?signup=true" : "/auth"} onClick={() => setMenuOpen(false)} className="text-center py-3 rounded-full text-sm font-semibold bg-foreground text-background">{settings.signupEnabled ? settings.heroCta : "Sign in"}</Link>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {menuOpen && (
+          <div className="border-t border-border px-5 pb-5 pt-2 md:hidden">
+            {navItems.map(([label, href]) => (
+              <a key={href} href={href} onClick={event => { setMenuOpen(false); scrollToSection(event, href); }} className="block border-b border-border py-3.5 text-sm font-medium">{label}</a>
+            ))}
+            <div className="mt-4 grid gap-2">
+              {settings.signupEnabled && <Link to={startTo} className="member-action large">{startLabel}</Link>}
+              <Link to="/auth" className="member-action secondary large">Sign in</Link>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* ===== HERO ===== */}
-      <section className="relative pt-28 pb-14 md:pt-36 md:pb-20">
-        <div className="max-w-6xl mx-auto px-5 md:px-8">
-          <motion.div variants={group} initial="hidden" animate="visible" className="max-w-3xl">
-            <motion.div variants={reveal}>
-              <SectionLabel index="—">Train · Eat · Track</SectionLabel>
-            </motion.div>
-
-            <motion.h1
-              variants={reveal}
-              className="mt-7 font-heading text-[13vw] leading-[0.9] sm:text-6xl md:text-7xl font-black tracking-[-0.03em]"
-            >
+      <main>
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-32 md:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-24 lg:pt-32">
+          <div>
+            <h1 className="text-[clamp(2.75rem,12vw,4.75rem)] font-extrabold leading-[.98]">
               {settings.heroTitle}
               <span className="block text-primary">{settings.heroHighlight}</span>
-            </motion.h1>
-
-            <motion.p variants={reveal} className="mt-7 text-base md:text-lg text-muted-foreground max-w-xl leading-relaxed">
-              {settings.heroDescription}
-            </motion.p>
-
-            <motion.div variants={reveal} className="mt-9 flex flex-wrap items-center gap-3">
-              <Link
-                to={settings.signupEnabled ? "/auth?signup=true" : "/auth"}
-                className="group inline-flex items-center gap-2 px-6 py-3.5 rounded-full text-sm font-semibold bg-foreground text-background hover:opacity-90 transition-opacity"
-              >
-                {settings.signupEnabled ? settings.heroCta : "Sign in"}
-                <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
-              </Link>
-              <a href="#features" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full text-sm font-medium border border-border hover:border-foreground/30 transition-colors">
-                Explore the app
-              </a>
-            </motion.div>
-          </motion.div>
-
-          {/* Wide image band */}
-          <motion.div
-            initial={{ opacity: 0, y: 28 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-14 md:mt-20 relative overflow-hidden rounded-2xl border border-border aspect-[16/9] md:aspect-[21/9]"
-          >
-            <motion.img
-              src={settings.heroImageUrl || heroImg}
-              alt="Athlete training with a dumbbell in a gym"
-              width={1408}
-              height={1600}
-              style={{ y: heroY }}
-              className="absolute inset-0 h-[118%] w-full object-cover object-[60%_30%]"
-            />
-            <div className="absolute inset-0 bg-background/10 dark:bg-background/25" />
-            <div className="absolute inset-x-0 bottom-0 p-5 md:p-7 flex flex-wrap gap-x-8 gap-y-2 text-xs md:text-sm text-background dark:text-foreground/90 bg-gradient-to-t from-black/60 to-transparent">
-              {["Free to start", "No ads", "Works offline"].map(t => (
-                <span key={t} className="font-medium tracking-wide text-white/90">{t}</span>
-              ))}
+            </h1>
+            <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground md:text-lg">{settings.heroDescription}</p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link to={startTo} className="member-action large">{startLabel}</Link>
+              <a href="#features" onClick={event => scrollToSection(event, "#features")} className="member-action secondary large">Explore the app</a>
             </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ===== FEATURES ===== */}
-      <section id="features" className="py-20 md:py-28 border-t border-border">
-        <div className="max-w-6xl mx-auto px-5 md:px-8">
-          <motion.div variants={group} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.2 }}>
-            <motion.div variants={reveal}><SectionLabel index="01">What's inside</SectionLabel></motion.div>
-            <motion.h2 variants={reveal} className="mt-6 font-heading text-3xl md:text-5xl font-black tracking-[-0.02em] max-w-2xl">
-              Everything you need, nothing you don't.
-            </motion.h2>
-
-            <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 border-t border-border">
-              {FEATURES.filter(feature => feature.title !== "Nutrition that fits" || nutritionVisible).map(({ icon: Icon, title, desc }) => (
-                <motion.div
-                  key={title}
-                  variants={reveal}
-                  className="group relative p-6 md:p-8 border-b border-border sm:border-r last:border-r-0 hover:bg-secondary/40 transition-colors"
-                >
-                  <Icon size={18} className="text-muted-foreground group-hover:text-primary transition-colors" />
-                  <h3 className="mt-6 text-base font-semibold tracking-tight">{title}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{desc}</p>
-                  <span className="absolute bottom-0 left-0 h-px w-0 bg-primary transition-all duration-500 group-hover:w-full" />
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ===== HOW IT WORKS ===== */}
-      <section id="how" className="py-20 md:py-28 border-t border-border">
-        <div className="max-w-6xl mx-auto px-5 md:px-8 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-          <motion.div variants={group} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.25 }}>
-            <motion.div variants={reveal}><SectionLabel index="02">How it works</SectionLabel></motion.div>
-            <motion.h2 variants={reveal} className="mt-6 font-heading text-3xl md:text-5xl font-black tracking-[-0.02em]">
-              Three steps to a plan that fits.
-            </motion.h2>
-
-            <div className="mt-10 divide-y divide-border border-y border-border">
-              {STEPS.map(s => (
-                <motion.div key={s.n} variants={reveal} className="flex gap-6 py-6">
-                  <span className="shrink-0 text-xs font-semibold tracking-[0.2em] text-muted-foreground pt-1">{s.n}</span>
-                  <div>
-                    <h3 className="font-semibold tracking-tight">{s.title}</h3>
-                    <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed max-w-md">{s.desc}</p>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="relative"
-          >
-            <div className="overflow-hidden rounded-2xl border border-border">
-              <img src={trackImg} alt="Athlete logging a workout on her phone" loading="lazy" width={1200} height={1200} className="w-full h-full object-cover" />
-            </div>
-            <div className="absolute -bottom-4 left-5 px-4 py-3 rounded-xl border border-border bg-background/95 backdrop-blur">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Session logged</p>
-              <p className="mt-0.5 text-base font-semibold tracking-tight">42 min · 8 sets</p>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ===== NUTRITION ===== */}
-      {nutritionVisible && <section id="nutrition" className="py-20 md:py-28 border-t border-border">
-        <div className="max-w-6xl mx-auto px-5 md:px-8 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="order-2 lg:order-1 overflow-hidden rounded-2xl border border-border"
-          >
-            <img src={nutritionImg} alt="Prepared healthy meals with a kitchen scale" loading="lazy" width={1200} height={1200} className="w-full h-full object-cover" />
-          </motion.div>
-
-          <motion.div variants={group} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.25 }} className="order-1 lg:order-2">
-            <motion.div variants={reveal}><SectionLabel index="03">Nutrition</SectionLabel></motion.div>
-            <motion.h2 variants={reveal} className="mt-6 font-heading text-3xl md:text-5xl font-black tracking-[-0.02em]">
-              Calories that match your goal.
-            </motion.h2>
-            <motion.p variants={reveal} className="mt-5 text-muted-foreground leading-relaxed max-w-md">
-              Daily targets are calculated from your metrics and activity level, then split into protein, carbs
-              and fat. Log food by search or barcode, adjust portions, and the numbers update instantly.
-            </motion.p>
-            <motion.ul variants={reveal} className="mt-8 divide-y divide-border border-y border-border">
-              {NUTRITION_POINTS.map((t, i) => (
-                <li key={t} className="flex items-baseline gap-4 py-3.5 text-sm">
-                  <span className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  {t}
-                </li>
-              ))}
-            </motion.ul>
-          </motion.div>
-        </div>
-      </section>}
-
-      {/* ===== CTA ===== */}
-      <section className="border-t border-border">
-        <motion.div
-          initial={{ opacity: 0 }} whileInView={{ opacity: 1 }}
-          viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.6 }}
-          className="max-w-6xl mx-auto px-5 md:px-8 py-24 md:py-32 text-center"
-        >
-          <h2 className="font-heading text-4xl md:text-6xl font-black tracking-[-0.03em]">
-            Start your journey today.
-          </h2>
-          <p className="mt-5 text-muted-foreground max-w-md mx-auto">
-            Set up your goal in under two minutes and train with a plan that actually fits you.
-          </p>
-          <Link
-            to={settings.signupEnabled ? "/auth?signup=true" : "/auth"}
-            className="group mt-9 inline-flex items-center gap-2 px-7 py-4 rounded-full text-sm font-semibold bg-foreground text-background hover:opacity-90 transition-opacity"
-          >
-            {settings.signupEnabled ? settings.heroCta : "Sign in"}
-            <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
-          </Link>
-        </motion.div>
-      </section>
-
-      {/* ===== FOOTER ===== */}
-      <footer className="border-t border-border py-9">
-        <div className="max-w-6xl mx-auto px-5 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <img src={brand.logo} alt={brand.name} className="h-6 w-auto" />
-            <span className="text-xs text-muted-foreground">© {new Date().getFullYear()} {brand.name}{settings.footerText ? ` · ${settings.footerText}` : ""}</span>
           </div>
-          <div className="flex items-center gap-6 text-sm text-muted-foreground">
-            <a href="#features" className="hover:text-foreground transition-colors">Features</a>
-            <Link to="/auth" className="hover:text-foreground transition-colors">Sign in</Link>
-            <ThemeToggle />
+          <div className="relative">
+            <div className="h-[300px] overflow-hidden rounded-[1.75rem] sm:h-[400px] lg:h-[600px]">
+              <img src={settings.heroImageUrl || heroImg} alt="Athlete curling a dumbbell in a dark gym" width={1408} height={1600} className="h-full w-full object-cover object-[50%_18%] lg:object-[62%_50%]" />
+            </div>
+            <div className="relative mx-3 -mt-28 sm:mx-8 sm:-mt-40 lg:absolute lg:-bottom-6 lg:-left-20 lg:m-0 lg:w-[350px]">
+              <SetLoggerDemo ctaTo={startTo} ctaLabel={startLabel} />
+            </div>
+          </div>
+        </section>
+
+        <section id="features" className="scroll-mt-[72px] pb-20 pt-16 md:pb-28 md:pt-20">
+          <div className="mx-auto max-w-6xl px-5 md:px-8">
+            <h2 className="max-w-2xl text-3xl font-bold leading-tight [text-wrap:balance] md:text-5xl">Everything you need, nothing you don't</h2>
+            <div className="mt-12 grid gap-5 lg:grid-cols-5"><WeekCard /><ProgressCard /></div>
+            <dl className="mt-14 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-8">
+              {MORE.map(({ title, desc }) => (
+                <div key={title}><dt className="font-semibold tracking-tight">{title}</dt><dd className="mt-2 text-sm leading-relaxed text-muted-foreground">{desc}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section id="how" className="scroll-mt-[72px] bg-card py-20 md:py-28">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <h2 className="text-3xl font-bold leading-tight [text-wrap:balance] md:text-5xl">Three steps to a plan that fits</h2>
+              <ol className="mt-10">
+                {STEPS.map(({ title, desc }, index) => (
+                  <li key={title} className="relative flex gap-5 pb-9 last:pb-0">
+                    {index < STEPS.length - 1 && <span aria-hidden="true" className="absolute left-5 top-12 h-[calc(100%-3.25rem)] w-px bg-border" />}
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span>
+                    <div className="pt-2"><h3 className="font-semibold">{title}</h3><p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">{desc}</p></div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <img src={trackImg} alt="Woman logging a workout on her phone between sets" loading="lazy" width={1200} height={1200} className="aspect-square w-full rounded-[1.75rem] object-cover" />
+          </div>
+        </section>
+
+        {nutritionVisible && (
+          <section id="nutrition" className="scroll-mt-[72px] py-20 md:py-28">
+            <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
+              <div className="relative order-2 pb-24 lg:order-1">
+                <img src={nutritionImg} alt="Prepared meals next to a kitchen scale" loading="lazy" width={1200} height={1200} className="aspect-[4/3] w-full rounded-[1.75rem] object-cover" />
+                <div className="member-card absolute inset-x-4 bottom-0 p-5 sm:left-auto sm:right-6 sm:w-80">
+                  <p className="text-sm text-muted-foreground"><strong className="mr-1.5 text-2xl font-semibold tabular-nums text-foreground">{(1724).toLocaleString()}</strong>of {(2330).toLocaleString()} kcal today</p>
+                  <ul className="mt-4 space-y-3">
+                    {MACROS.map(({ label, now, goal, tone }) => (
+                      <li key={label} className="text-xs">
+                        <div className="flex justify-between"><span className="font-medium">{label}</span><span className="tabular-nums text-muted-foreground">{now} / {goal} g</span></div>
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary"><div className={`h-full rounded-full ${tone}`} style={{ width: `${(now / goal) * 100}%` }} /></div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <div className="order-1 lg:order-2">
+                <h2 className="text-3xl font-bold leading-tight [text-wrap:balance] md:text-5xl">Calories that match your goal</h2>
+                <p className="mt-5 max-w-md leading-relaxed text-muted-foreground">Your daily target comes from your height, weight and activity, then splits into protein, carbs and fat. Change it whenever you like.</p>
+                <ul className="mt-8 space-y-3.5 text-sm font-medium">
+                  {["Food search and barcode lookup", "Recipes with full macros", "Weekly meal plans and a grocery list", "Water tracking"].map(item => (
+                    <li key={item} className="flex items-center gap-3"><Check size={17} className="shrink-0 text-primary" />{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className="px-5 pb-20 md:px-8 md:pb-28">
+          <div className="member-today-hero mx-auto max-w-[68rem] !p-8 md:!p-14">
+            <h2 className="max-w-lg text-3xl font-bold leading-tight [text-wrap:balance] md:text-5xl">Start your journey today</h2>
+            <p className="member-hero-caption mt-4 max-w-md">Setting your goal takes about two minutes, and it's free to start.</p>
+            <Link to={startTo} className="member-action large mt-8">{startLabel}</Link>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-border py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-sm text-muted-foreground sm:flex-row md:px-8">
+          <p className="flex items-center gap-3"><img src={brand.logo} alt="" className="h-6 w-auto" />© {new Date().getFullYear()} {brand.name}{settings.footerText ? `, ${settings.footerText}` : ""}</p>
+          <div className="flex items-center gap-6">
+            <a href="#features" onClick={event => scrollToSection(event, "#features")} className="transition-colors hover:text-foreground">Features</a>
+            <Link to="/auth" className="transition-colors hover:text-foreground">Sign in</Link>
           </div>
         </div>
       </footer>

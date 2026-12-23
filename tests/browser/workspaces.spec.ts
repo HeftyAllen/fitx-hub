@@ -178,9 +178,9 @@ async function login(page: Page, role: string) {
   await page.route("**/fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
   await page.goto("/auth");
   await page
-    .getByPlaceholder("Email", { exact: true })
+    .getByLabel("Email", { exact: true })
     .fill(`${role}@fitx.test`);
-  await page.getByPlaceholder("Password", { exact: true }).fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
   await expect(page).toHaveURL(role.startsWith("member") ? /\/dashboard$/ : /\/admin$/);
 }

@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { motion } from "framer-motion";
 import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
-import logo from "@/assets/logo.png";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import logoMark from "@/assets/logo-mark.png";
+import trackImg from "@/assets/landing-track.jpg";
+import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
 import { logActivity } from "@/lib/activity";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { safeReturnPath } from "@/lib/return-path";
+
+const MIN_PASSWORD = 6; // Firebase Auth's minimum
+const FIELD = "h-12 w-full rounded-xl border border-input bg-secondary px-4 text-base text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary";
 
 export default function Auth() {
-  const brand = useBrand(logo);
+  const brand = useBrand(logoMark);
   const settings = useSiteSettings();
   const [searchParams] = useSearchParams();
   const [isSignUp, setIsSignUp] = useState(searchParams.get("signup") === "true");
@@ -20,6 +24,7 @@ export default function Auth() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [mode, setMode] = useState<"credentials" | "reset">("credentials");
+  const returning = safeReturnPath(searchParams.get("next"));
   const { signIn, signUp, signInWithGoogle, sendReset } = useAuth();
   // AuthRedirect and DashboardGate route once the profile and role are ready.
   // A late submit callback must not navigate away from the user's next screen.
@@ -92,123 +97,82 @@ export default function Auth() {
     }
   };
 
+  const resetting = mode === "reset";
+  const signupPaused = isSignUp && !settings.signupEnabled && !resetting;
+  const longEnough = password.length >= MIN_PASSWORD;
+
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative">
-      <Link to="/" className="absolute top-5 left-5 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-        <ArrowLeft size={16} /> Back to Home
-      </Link>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md"
-      >
-        <div className="glass-card p-8 space-y-6">
-          <div className="flex flex-col items-center gap-4">
-            <img src={brand.logo} alt={brand.name} className="h-16 max-w-full object-contain" />
-            <p className="text-sm font-semibold">{brand.name}</p>
-            <h1 className="text-2xl font-heading font-bold">
-              {mode === "reset" ? "Reset Password" : isSignUp ? "Create Account" : settings.loginTitle}
-            </h1>
-            <p className="text-muted-foreground text-sm text-center">
-              {mode === "reset"
-                ? "We'll email you a secure link to set a new password"
-                : isSignUp ? brand.tagline : settings.loginDescription}
-            </p>
+    <div className="member-shell grid min-h-screen lg:grid-cols-[1fr_minmax(0,46%)]">
+      <main className="flex flex-col px-5 py-6 sm:px-10">
+        <Link to="/" className="inline-flex items-center gap-2 self-start py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <ArrowLeft size={16} /> Back to Home
+        </Link>
 
-          </div>
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+          <img src={brand.logo} alt={brand.name} className="h-14 w-auto max-w-full self-start object-contain" />
+          <h1 className="mt-7 text-3xl font-bold">
+            {resetting ? "Reset Password" : isSignUp ? "Create Account" : settings.loginTitle}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {resetting
+              ? "We'll email you a secure link to set a new password"
+              : returning ? "Sign in to continue. We'll take you straight to the page you opened."
+              : isSignUp ? brand.tagline : settings.loginDescription}
+          </p>
 
-          <form onSubmit={mode === "reset" ? handleReset : handleSubmit} className="space-y-4">
+          <form onSubmit={resetting ? handleReset : handleSubmit} className="mt-8 space-y-5">
             <div>
-              <input
-                type="email"
-                aria-label="Email"
-                autoComplete="email"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-secondary border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary transition-all"
-                required
-              />
+              <label htmlFor="auth-email" className="mb-2 block text-sm font-medium">Email</label>
+              <input id="auth-email" type="email" autoComplete="email" placeholder="you@example.com" value={email}
+                onChange={(e) => setEmail(e.target.value)} className={FIELD} required />
             </div>
-            {mode === "credentials" && (
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  aria-label="Password"
-                  autoComplete={isSignUp ? "new-password" : "current-password"}
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 pr-12 rounded-xl bg-secondary border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary transition-all"
-                  required
-                  minLength={6}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+            {!resetting && (
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label htmlFor="auth-password" className="block text-sm font-medium">Password</label>
+                  {!isSignUp && (
+                    <button type="button" onClick={() => { setMode("reset"); setError(""); setNotice(""); }} className="text-xs font-medium text-primary hover:underline">
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <input id="auth-password" type={showPassword ? "text" : "password"} autoComplete={isSignUp ? "new-password" : "current-password"}
+                    value={password} onChange={(e) => setPassword(e.target.value)} className={`${FIELD} pr-12`}
+                    aria-describedby={isSignUp ? "password-rule" : undefined} required minLength={MIN_PASSWORD} />
+                  <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-1.5 top-1.5 grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:text-foreground">
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                {isSignUp && (
+                  <p id="password-rule" className={`mt-2 flex items-center gap-1.5 text-xs ${longEnough ? "text-success" : "text-muted-foreground"}`}>
+                    <Check size={14} className={longEnough ? "" : "opacity-40"} />
+                    {longEnough ? "Long enough" : `Use at least ${MIN_PASSWORD} characters`}
+                  </p>
+                )}
               </div>
             )}
 
-            {mode === "credentials" && !isSignUp && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => { setMode("reset"); setError(""); setNotice(""); }}
-                  className="text-xs text-primary hover:underline font-medium"
-                >
-                  Forgot password?
-                </button>
-              </div>
-            )}
+            {signupPaused && <p role="status" className="text-sm text-muted-foreground">Registration is currently paused. Existing members can sign in.</p>}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
 
-            {isSignUp && !settings.signupEnabled && mode === "credentials" && <p role="status" className="text-sm text-muted-foreground text-center">Registration is currently paused. Existing members can sign in.</p>}
-            {error && (
-              <p role="alert" className="text-destructive text-sm text-center">{error}</p>
-            )}
-            {notice && (
-              <p className="text-sm text-center text-primary">{notice}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading || (isSignUp && !settings.signupEnabled && mode === "credentials")}
-              className="w-full py-3 rounded-xl gradient-bg text-primary-foreground font-semibold text-sm hover:scale-[0.98] active:scale-[0.96] transition-transform glow-pulse disabled:opacity-50"
-            >
-              {loading ? "Loading..." : mode === "reset" ? "Send reset link" : isSignUp ? "Sign Up" : "Sign In"}
+            <button type="submit" disabled={loading || signupPaused} className="member-action large w-full disabled:opacity-50">
+              {loading ? "Please wait…" : resetting ? "Send reset link" : isSignUp ? "Sign Up" : "Sign In"}
             </button>
 
-            {mode === "reset" && (
-              <button
-                type="button"
-                onClick={() => { setMode("credentials"); setError(""); setNotice(""); }}
-                className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
+            {resetting && (
+              <button type="button" onClick={() => { setMode("credentials"); setError(""); setNotice(""); }} className="w-full py-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
                 Back to sign in
               </button>
             )}
           </form>
 
-          {mode === "credentials" && (
+          {!resetting && (
             <>
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="bg-card px-2 text-muted-foreground">or</span>
-                </div>
-              </div>
-
-              <button
-                onClick={handleGoogle}
-                disabled={loading || (!settings.signupEnabled && isSignUp)}
-                className="w-full py-3 rounded-xl bg-secondary border border-border text-foreground font-medium text-sm hover:bg-secondary/80 transition-colors flex items-center justify-center gap-2"
-              >
+              <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
+              <button type="button" onClick={handleGoogle} disabled={loading || signupPaused} className="member-action secondary large w-full disabled:opacity-50">
                 <svg width="18" height="18" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
                   <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
@@ -217,23 +181,20 @@ export default function Auth() {
                 </svg>
                 Continue with Google
               </button>
-
-              {!isSignUp && <p className="text-center text-xs text-muted-foreground">Use the same sign-in method you used to create your account.</p>}
-              <p className="text-center text-sm text-muted-foreground">
+              {!isSignUp && <p className="mt-3 text-xs text-muted-foreground">Use the same sign-in method you used to create your account.</p>}
+              <p className="mt-7 text-sm text-muted-foreground">
                 {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-                <button
-                  disabled={!isSignUp && !settings.signupEnabled}
-                  onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); }}
-                  className="text-primary hover:underline font-medium"
-                >
+                <button type="button" disabled={!isSignUp && !settings.signupEnabled} onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); }} className="font-semibold text-primary hover:underline">
                   {isSignUp ? "Sign In" : "Sign Up"}
                 </button>
               </p>
             </>
           )}
-
         </div>
-      </motion.div>
+      </main>
+      <div className="hidden p-4 pl-0 lg:block">
+        <img src={trackImg} alt="" className="sticky top-4 h-[calc(100vh-2rem)] w-full rounded-[1.75rem] object-cover object-[55%_50%]" />
+      </div>
     </div>
   );
 }

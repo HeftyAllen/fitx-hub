@@ -54,6 +54,7 @@
 .member-page-title { font-size: clamp(28px, 3vw, 38px); font-weight: 650; line-height: 1.15; }
 .member-panel-title { font-size: 16px; font-weight: 600; letter-spacing: -.03em; }
 .member-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; padding: 11px 17px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-size: 12px; font-weight: 650; }
+.member-action.large { border-radius: 14px; padding: 14px 22px; font-size: 14px; }
 .member-action:hover { opacity: .88; }
 .member-action.secondary { background: hsl(var(--card)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border)); }
 .member-today-hero { background: linear-gradient(135deg, hsl(var(--brand-primary, 165 43% 17%)), hsl(var(--brand-accent, 160 35% 22%))); color: hsl(var(--brand-primary-foreground, 140 35% 97%)); position: relative; overflow: hidden; border-radius: calc(var(--radius, 1.25rem) + .25rem); padding: 28px; }

@@ -41,12 +41,19 @@ try {
   });
   await page.goto(`${origin}${base}`);
   await expect(page.locator("h1")).toBeVisible();
+  // Section links must scroll, not navigate: the hash router would read "#features" as a page and show the 404.
+  for (const [name, id] of [["Features", "features"], ["How it works", "how"], ["Nutrition", "nutrition"], ["Explore the app", "features"]]) {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.getByRole("link", { name, exact: true }).first().click();
+    await expect(page.locator(`#${id}`)).toBeInViewport();
+    await expect(page.getByText("Page not found")).toHaveCount(0);
+  }
   await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
-  await expect(page.getByPlaceholder("Email", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   assert.equal(new URL(page.url()).pathname, base);
   assert.equal(new URL(page.url()).hash, "#/auth");
   await page.reload();
-  await expect(page.getByPlaceholder("Email", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   const registration = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
@@ -55,17 +62,16 @@ try {
   assert.equal(new URL(manifest.scope, `${origin}${base}manifest.webmanifest`).pathname, base);
   for (const icon of manifest.icons) assert.equal((await page.request.get(new URL(icon.src, `${origin}${base}manifest.webmanifest`).href)).status(), 200);
   await page.goto(`${origin}${base}auth?return=nutrition`);
-  await expect(page.getByPlaceholder("Email", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   assert.equal(new URL(page.url()).pathname, base);
   assert.equal(new URL(page.url()).hash, "#/auth?return=nutrition");
   await page.goto(`${origin}${base}nutrition?date=2026-10-09`);
-  await expect(page.getByRole("link", { name: "Sign in", exact: true }).first()).toBeVisible();
-  assert.equal(new URL(page.url()).hash, "#/");
-  await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
-  await expect(page.getByPlaceholder("Email", { exact: true })).toBeVisible();
+  // A private page opened while signed out asks for sign-in and remembers where to return.
+  await expect(page.getByText("We'll take you straight to the page you opened")).toBeVisible();
+  assert.equal(new URL(page.url()).hash, "#/auth?next=%2Fnutrition%3Fdate%3D2026-10-09");
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByPlaceholder("Email", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   const cachedManifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
   assert.equal(new URL(cachedManifest.start_url, `${origin}${base}manifest.webmanifest`).pathname, base);
   assert.deepEqual(missingAssets, []);
