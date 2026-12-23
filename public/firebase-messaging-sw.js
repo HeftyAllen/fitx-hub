@@ -5,6 +5,9 @@ importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-com
 firebase.initializeApp(Object.fromEntries(new URL(self.location).searchParams));
 firebase.messaging();
 
+// Sent when a member turns notifications on, so they work straight away instead of after every tab is closed.
+self.addEventListener('message', (event) => { if (event.data?.type === 'FITX_ACTIVATE') self.skipWaiting(); });
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const path = event.notification?.data?.FCM_MSG?.data?.path || '/dashboard';

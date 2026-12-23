@@ -18,6 +18,19 @@ export default defineConfig(({ mode }) => {
   plugins: [
     react(),
     {
+      // The real list is written during a build. Without this the background script crashes on localhost,
+      // and push notifications cannot be tested there.
+      name: "fitx-offline-manifest-dev",
+      apply: "serve",
+      configureServer(server) {
+        server.middlewares.use(`${base}offline-assets.js`, (_request, response) => {
+          response.setHeader("Content-Type", "text/javascript");
+          response.setHeader("Cache-Control", "no-store");
+          response.end('self.FITX_BUILD="dev";self.FITX_ASSETS=[];');
+        });
+      },
+    },
+    {
       name: "fitx-offline-manifest",
       apply: "build",
       generateBundle(_, bundle) {

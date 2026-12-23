@@ -40,6 +40,22 @@ export function getPushStatus(): PushStatus {
   return localStorage.getItem(TOKEN_KEY) ? "enabled" : "ready";
 }
 
+/** The browser refuses a push subscription until the background script is running. */
+async function started(registration: ServiceWorkerRegistration) {
+  const worker = registration.installing ?? registration.waiting;
+  if (!worker) return;
+  worker.postMessage({ type: "FITX_ACTIVATE" });
+  await new Promise<void>((resolve, reject) => {
+    const check = () => {
+      if (worker.state === "activated") resolve();
+      else if (worker.state === "redundant") reject(new Error("The background script stopped while starting."));
+    };
+    worker.addEventListener("statechange", check);
+    setTimeout(() => reject(new Error("The background script took too long to start.")), 15_000);
+    check();
+  });
+}
+
 export async function enablePush(preferences: PushPreferences): Promise<PushStatus> {
   if (!configured()) return "not-configured";
   if (!("Notification" in window) || !(await isSupported())) return "unsupported";
@@ -47,9 +63,16 @@ export async function enablePush(preferences: PushPreferences): Promise<PushStat
   const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
   if (permission !== "granted") return "denied";
 
-  const query = new URLSearchParams(firebaseConfig).toString();
-  const registration = await navigator.serviceWorker.register(`${appAsset("firebase-messaging-sw.js")}?${query}`, { scope: APP_BASE });
-  const token = await getToken(getMessaging(), { vapidKey, serviceWorkerRegistration: registration });
+  let token: string;
+  try {
+    const query = new URLSearchParams(firebaseConfig).toString();
+    const registration = await navigator.serviceWorker.register(`${appAsset("firebase-messaging-sw.js")}?${query}`, { scope: APP_BASE });
+    await started(registration);
+    token = await getToken(getMessaging(), { vapidKey, serviceWorkerRegistration: registration });
+  } catch (error) {
+    console.error("[push] setup failed", error);
+    throw new Error("Notifications could not be turned on for this device. Refresh the page and try again.");
+  }
   if (!token) return "denied";
   await invoke("register", token, preferences);
   localStorage.setItem(TOKEN_KEY, token);
