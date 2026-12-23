@@ -10,6 +10,7 @@ const LOOK: Record<number, { fill: string; ink: string; width: number; height: n
   15: { fill: "#f0b400", ink: "#1b1400", width: 42, height: 284 },
   10: { fill: "#178a49", ink: "#fff", width: 36, height: 262 },
 };
+export const PLATE_FILL = Object.fromEntries(Object.entries(LOOK).map(([kg, look]) => [kg, look.fill])) as Record<number, string>;
 export const BAR_KG = 20;
 export const loadedWeight = (plates: Plate[], loaded: number) => plates.slice(0, loaded).reduce((total, plate) => total + plate.kg * 2, BAR_KG);
 
@@ -38,8 +39,8 @@ function Side({ plates, loaded, moving, bend, right }: { plates: Plate[]; loaded
           x += width + 4;
           const on = index < loaded;
           return (
-            <motion.g key={plate.kg} initial={false} animate={{ x: on ? 0 : 380, opacity: on ? 1 : 0 }}
-              transition={moving ? { x: { type: "spring", stiffness: 170, damping: 24 }, opacity: { duration: .18 } } : { duration: 0 }}>
+            <motion.g key={plate.kg} initial={false} animate={{ x: on ? 0 : 420, opacity: on ? 1 : 0 }}
+              transition={moving ? { x: { type: "spring", stiffness: 105, damping: 19.5 }, opacity: { duration: .2 } } : { duration: 0 }}>
               <rect x={left} y={MID - height / 2} width={width} height={height} rx="9" fill={fill} />
               <rect x={left} y={MID - height / 2} width={width} height={height} rx="9" fill="url(#plate-round)" />
               <rect x={left} y={MID - height / 2} width={width} height={height} rx="9" fill="url(#plate-edge)" />
@@ -55,7 +56,7 @@ function Side({ plates, loaded, moving, bend, right }: { plates: Plate[]; loaded
 export default function Barbell({ plates, loaded, moving, bend = 0, className }: { plates: Plate[]; loaded: number; moving: boolean; bend?: number; className?: string }) {
   const knock = useAnimationControls();
   useEffect(() => {
-    if (moving && loaded) void knock.start({ y: [0, 0, 6, -3, 0], transition: { duration: .55, times: [0, .4, .55, .75, 1] } });
+    if (moving && loaded) void knock.start({ y: [0, 0, 9, -5, 0], transition: { duration: .75, times: [0, .42, .56, .78, 1] } });
   }, [knock, loaded, moving]);
 
   return (

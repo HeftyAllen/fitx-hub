@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { motion, useMotionValueEvent, useScroll, useSpring, useTransform } from "framer-motion";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll, useSpring, useTransform } from "framer-motion";
 import { Award, Check, Flame } from "lucide-react";
-import Barbell, { BAR_KG, loadedWeight, type Plate } from "./Barbell";
+import Barbell, { BAR_KG, loadedWeight, PLATE_FILL, type Plate } from "./Barbell";
 import SetLoggerDemo from "./SetLoggerDemo";
 import { useLandingMotion } from "./useLandingMotion";
 import nutritionImg from "@/assets/landing-nutrition.jpg";
@@ -80,10 +80,73 @@ function ChallengeVisual({ moving }: { moving: boolean }) {
   );
 }
 
+const OUT = [.16, 1, .3, 1] as const;
+/** How much longer the full bar stays on screen, in steps, before the page moves on. */
+const LAST_HOLD = .7;
+const PLATE_GAP_MS = 650;
+
+/**
+ * Scrolling decides how many plates should be on the bar, and this loads them one at a time,
+ * so a fast flick still plays every plate instead of jumping to the end.
+ */
+function usePlateQueue(active: boolean, count: number) {
+  const track = useRef<HTMLElement>(null);
+  const [target, setTarget] = useState(0);
+  const [shown, setShown] = useState(0);
+  const lastMove = useRef(0);
+  const { scrollY } = useScroll();
+  const distance = () => (track.current ? track.current.offsetHeight - window.innerHeight : 0);
+  const top = () => (track.current ? track.current.getBoundingClientRect().top + window.scrollY : 0);
+  const measure = () => {
+    if (!active || distance() <= 0) return;
+    const step = (window.scrollY - top()) / distance() * (count + LAST_HOLD);
+    setTarget(Math.max(0, Math.min(count, Math.floor(step + .7))));
+  };
+  useMotionValueEvent(scrollY, "change", measure);
+  useEffect(measure, [active, count]);
+  useEffect(() => {
+    if (shown === target) return;
+    const wait = Math.max(0, lastMove.current + (target > shown ? PLATE_GAP_MS : 260) - performance.now());
+    const timer = window.setTimeout(() => { lastMove.current = performance.now(); setShown(value => value + Math.sign(target - value)); }, wait);
+    return () => window.clearTimeout(timer);
+  }, [shown, target]);
+  const goTo = (step: number) => window.scrollTo({ top: top() + distance() * step / (count + LAST_HOLD), behavior: "smooth" });
+  return { track, shown: Math.min(shown, count), goTo };
+}
+
+/** The pinned scene needs room for the bar and a card. */
+const ROOMY = "(min-height: 540px)";
+function useFits() {
+  const [fits, setFits] = useState(() => window.matchMedia(ROOMY).matches);
+  useEffect(() => {
+    const query = window.matchMedia(ROOMY);
+    const update = () => setFits(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return fits;
+}
+
+/** Shrinks a card that is taller than the space left under the bar, so it never covers the buttons below. */
+function FitHeight({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    if (!box.current || !content.current) return;
+    const outer = box.current, inner = content.current;
+    const observer = new ResizeObserver(() => { if (inner.offsetHeight) setScale(Math.min(1, outer.clientHeight / inner.offsetHeight)); });
+    observer.observe(outer); observer.observe(inner);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={box} className="landing-scene-visual"><div ref={content} style={{ transform: `scale(${scale})` }}>{children}</div></div>;
+}
+
 interface Stage { plate: Plate; title: string; desc: string; points: string[]; visual: (moving: boolean) => ReactNode }
 
 export default function BarbellStory({ showNutrition, startTo, startLabel }: { showNutrition: boolean; startTo: string; startLabel: string }) {
   const moving = useLandingMotion();
+  const fits = useFits();
   const stages: Stage[] = [
     {
       plate: { kg: 25, label: "TRAIN" }, title: "Walk in knowing exactly what to lift",
@@ -112,47 +175,70 @@ export default function BarbellStory({ showNutrition, startTo, startLabel }: { s
   ];
   const plates = stages.map(stage => stage.plate);
 
-  const list = useRef<HTMLOListElement>(null);
-  const [loaded, setLoaded] = useState(0);
-  const { scrollY } = useScroll();
-  const measure = () => {
-    const line = window.innerHeight * .8;
-    setLoaded([...(list.current?.children ?? [])].filter(item => item.getBoundingClientRect().top < line).length);
-  };
-  useMotionValueEvent(scrollY, "change", measure);
-  useEffect(measure, []);
-
+  const { track, shown, goTo } = usePlateQueue(moving && fits, stages.length);
   const weight = useSpring(BAR_KG, { stiffness: 90, damping: 20 });
   const weightText = useTransform(weight, value => Math.round(value));
   useEffect(() => {
-    const target = loadedWeight(plates, loaded);
+    const target = loadedWeight(plates, shown);
     if (moving) weight.set(target); else weight.jump(target);
     // plates only change when the nutrition feature is switched on or off
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, moving, showNutrition, weight]);
+  }, [shown, moving, showNutrition, weight]);
+  useEffect(() => { if (shown) new Image().src = nutritionImg; }, [shown]);
 
-  return (
-    <section id="features" className="scroll-mt-[72px] pt-20 md:pt-28">
+  const intro = <>
+    <h2 className="landing-heading">One app carries the whole load</h2>
+    <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">Training, food, progress and motivation usually take four apps.{moving && fits && " Keep scrolling to load the bar."}</p>
+  </>;
+  const copy = ({ title, desc, points }: Stage) => <>
+    <h3 className="landing-stage-title">{title}</h3>
+    <p className="landing-stage-desc">{desc}</p>
+    <ul className="landing-stage-points">{points.map(point => <li key={point} className="flex items-center gap-3"><Check size={18} strokeWidth={2.6} className="shrink-0 text-primary" />{point}</li>)}</ul>
+  </>;
+
+  // Reduced motion, or a screen too short to hold the scene: a plain list with the bar already loaded.
+  if (!moving || !fits) return (
+    <section id="features" className="scroll-mt-[72px] py-20 md:py-28">
       <div className="mx-auto max-w-6xl px-5 md:px-8">
-        <h2 className="landing-heading max-w-4xl">One app carries the whole load</h2>
-        <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">Training, food, progress and motivation usually take four apps. Scroll and load the bar.</p>
+        {intro}
+        <Barbell plates={plates} loaded={stages.length} moving={false} className="mt-12 w-full" />
+        <ol className="mt-14 space-y-20">{stages.map(stage => <li key={stage.plate.label} className="grid items-center gap-9 lg:grid-cols-2 lg:gap-20"><div>{copy(stage)}</div><div>{stage.visual(false)}</div></li>)}</ol>
       </div>
-      <div className="landing-rack">
-        <p aria-hidden="true" className="landing-rack-weight"><motion.span>{weightText}</motion.span><small>kg</small></p>
-        <div className="landing-rack-bar"><Barbell plates={plates} loaded={loaded} moving={moving} /></div>
+    </section>
+  );
+
+  const active = stages[shown - 1];
+  return (
+    <section ref={track} id="features" className="landing-track" style={{ "--steps": stages.length + LAST_HOLD } as CSSProperties}>
+      <div className="landing-scene">
+        <div className="landing-rack">
+          <p aria-hidden="true" className="landing-rack-weight"><motion.span>{weightText}</motion.span><small>kg</small></p>
+          <div className="landing-rack-bar"><Barbell plates={plates} loaded={shown} moving bend={shown * .3} /></div>
+        </div>
+
+        <div className="landing-scene-body">
+          {/* All the copy stays in the page for search engines and screen readers. Only its visibility changes. */}
+          <motion.div className="landing-scene-intro" initial={false} animate={{ opacity: shown ? 0 : 1, y: shown ? -40 : 0 }} transition={{ duration: .4, ease: OUT }}>{intro}</motion.div>
+          <ol className="landing-scene-copy">
+            {stages.map((stage, index) => (
+              <motion.li key={stage.plate.label} initial={false} animate={{ opacity: shown === index + 1 ? 1 : 0, y: shown === index + 1 ? 0 : shown > index + 1 ? -40 : 40 }} transition={{ duration: .5, ease: OUT, delay: shown === index + 1 ? .15 : 0 }}>{copy(stage)}</motion.li>
+            ))}
+          </ol>
+          <FitHeight>
+            <AnimatePresence mode="popLayout" initial={false}>
+              {active && <motion.div key={active.plate.label} initial={{ opacity: 0, x: 90, rotate: 3 }} animate={{ opacity: 1, x: 0, rotate: 0 }} exit={{ opacity: 0, x: -70, transition: { duration: .25 } }} transition={{ duration: .65, ease: OUT, delay: .15 }}>{active.visual(true)}</motion.div>}
+            </AnimatePresence>
+          </FitHeight>
+        </div>
+
+        <nav aria-label="Load the bar" className="landing-scene-rail">
+          {stages.map(({ plate }, index) => (
+            <button key={plate.label} type="button" onClick={() => goTo(index + 1)} aria-current={shown === index + 1 ? "step" : undefined} data-loaded={index < shown}>
+              <span style={{ background: PLATE_FILL[plate.kg] }} />{plate.label.charAt(0) + plate.label.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </nav>
       </div>
-      <ol ref={list} className="mx-auto max-w-6xl px-5 md:px-8">
-        {stages.map(({ plate, title, desc, points, visual }) => (
-          <li key={plate.label} className="landing-stage">
-            <motion.div initial={moving ? { opacity: 0, x: -50 } : false} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: .35 }} transition={{ duration: .7, ease: [.16, 1, .3, 1] }}>
-              <h3 className="text-3xl font-bold leading-[1.08] [text-wrap:balance] md:text-[2.75rem]">{title}</h3>
-              <p className="mt-5 max-w-md leading-relaxed text-muted-foreground">{desc}</p>
-              <ul className="mt-7 space-y-3 text-sm font-medium">{points.map(point => <li key={point} className="flex items-center gap-3"><Check size={18} strokeWidth={2.6} className="shrink-0 text-primary" />{point}</li>)}</ul>
-            </motion.div>
-            <motion.div initial={moving ? { opacity: 0, x: 60, rotate: 2.5 } : false} whileInView={{ opacity: 1, x: 0, rotate: 0 }} viewport={{ once: true, amount: .25 }} transition={{ duration: .8, ease: [.16, 1, .3, 1] }}>{visual(moving)}</motion.div>
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }
