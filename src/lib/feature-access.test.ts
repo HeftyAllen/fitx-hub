@@ -44,7 +44,7 @@ describe("feature access", () => {
   it("keeps future plans separate from actual access and respects parent restrictions in plan listings", () => {
     const preview = normalizeAccessConfig({ membership: { plusPrice: "", proPrice: "R199 / month", showFuturePlans: false }, features: { nutrition: { mode: "disabled" }, recipes: { mode: "premium" } } });
     expect(allAvailableFeaturesFree(preview)).toBe(true);
-    expect(preview.membership.plusPrice).toBe("R79 / month");
+    expect(preview.membership.plusPrice).toBe("R99 / month");
     expect(preview.membership.proPrice).toBe("R199 / month");
     expect(planFeatures(preview, "pro").map(feature => feature.id)).not.toContain("recipes");
     const paid = normalizeAccessConfig({ features: { nutrition: { mode: "premium", requiredPlan: "pro" } } });
@@ -53,6 +53,15 @@ describe("feature access", () => {
     expect(planFeatures(paid, "pro").map(feature => feature.id)).toContain("mealPlanner");
     expect(membershipInterestPlan({ plan: "admin" })).toBe(null);
     expect(normalizeMemberAccess({ membershipInterest: { plan: "pro" } }).plan).toBe("free");
+  });
+});
+describe("plan names and prices", () => {
+  const first = { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R149 / month", proRoadmap: "Everything planned for Plus\nReports", paywallTitle: "Mine" };
+  it("moves untouched first-release plans to the current names and prices", () => {
+    expect(normalizeAccessConfig({ membership: first }).membership).toMatchObject({ plusName: "Pro", plusPrice: "R99 / month", proName: "Premium", proPrice: "R199 / month", proRoadmap: "Everything planned for Pro\nReports", paywallTitle: "Mine" });
+  });
+  it("keeps plans an admin has changed", () => {
+    expect(normalizeAccessConfig({ membership: { ...first, plusPrice: "R89 / month" } }).membership).toMatchObject({ plusName: "Plus", plusPrice: "R89 / month", proName: "Pro", proPrice: "R149 / month" });
   });
 });
 describe("server food access", () => {

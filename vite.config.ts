@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
           `${base}manifest.webmanifest`,
           `${base}favicon.ico`,
           `${base}placeholder.svg`,
+          `${base}icon-192.png`,
+          `${base}icon-512.png`,
           ...Object.keys(bundle)
             .filter((name) => name.startsWith("assets/"))
             .map((name) => `${base}${name}`),

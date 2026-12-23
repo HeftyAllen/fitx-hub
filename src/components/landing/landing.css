@@ -1,0 +1,101 @@
+/* Public landing page. Colours, radius and fonts all come from the FitX member tokens in index.css. */
+.landing-heading { font-size: clamp(2.4rem, 6.2vw, 5rem); font-weight: 850; line-height: .98; letter-spacing: -.055em !important; text-wrap: balance; }
+.landing-press { transition: transform .18s cubic-bezier(.16, 1, .3, 1), opacity .15s; }
+.landing-press:hover { transform: translateY(-3px); opacity: 1; }
+.landing-press:active { transform: translateY(1px) scale(.97); }
+
+/* The hero is a dark gym in both themes, and so is the header while it sits on top of it. */
+.member-shell .landing-dark {
+  --background: 210 30% 3%; --foreground: 210 30% 97%; --card: 212 22% 10%; --card-foreground: 210 30% 97%;
+  --secondary: 212 18% 16%; --secondary-foreground: 210 30% 97%; --muted-foreground: 212 14% 72%; --border: 212 16% 26%;
+  color: hsl(var(--foreground));
+}
+
+.landing-hero { position: relative; height: 100svh; min-height: 620px; max-height: 1180px; overflow: hidden; background: #03070a; isolation: isolate; }
+.landing-hero-gym { position: absolute; inset: -2%; z-index: 0; }
+.landing-hero-gym img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; opacity: .9; }
+.landing-hero h1 { position: absolute; inset: 0; pointer-events: none; }
+.landing-hero-line { position: absolute; left: 0; right: 0; padding-inline: clamp(16px, 2.6vw, 44px); pointer-events: none; }
+.landing-hero-line > span { display: block; transform-origin: 50% 0; font-size: min(calc(178vw / var(--line)), 27svh); font-weight: 900; line-height: .8; letter-spacing: -.065em; text-transform: uppercase; }
+.landing-hero-line.is-back { z-index: 1; top: calc(72px + 3svh); color: hsl(var(--foreground)); }
+.landing-hero-line.is-front { z-index: 3; bottom: 15.5svh; text-align: right; color: hsl(var(--primary)); }
+@media (min-width: 768px) { .landing-hero-line { white-space: nowrap; } .landing-hero-line.is-front > span { font-size: min(calc(152vw / var(--line)), 24svh); } }
+.landing-hero-athlete { position: absolute; z-index: 2; left: 50%; top: 18svh; height: 88svh; margin-left: calc(88svh * -.33); transform-origin: 50% 30%; }
+.landing-hero-athlete img { height: 100%; width: auto; max-width: none; }
+.landing-hero-floor { position: absolute; inset: auto 0 0; z-index: 2; height: 46%; background: linear-gradient(to top, #03070a 22%, rgb(3 7 10 / .72) 52%, transparent); pointer-events: none; }
+.landing-hero-chalk { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+.landing-hero-foot { position: absolute; z-index: 5; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 48px; padding: 0 clamp(20px, 2.9vw, 48px) clamp(24px, 4.4svh, 44px); }
+.landing-hero-foot p { max-width: 27rem; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.55; color: hsl(var(--foreground) / .82); }
+.landing-hero.has-custom-image .landing-hero-gym::after { content: ""; position: absolute; inset: 0; background: rgb(3 7 10 / .5); }
+@media (max-width: 767px) {
+  .landing-hero-line > span { font-size: min(calc(128vw / var(--word)), 15svh); line-height: .86; }
+  .landing-hero-line.is-back { top: 88px; }
+  .landing-hero-line.is-front { bottom: 212px; }
+  .landing-hero-athlete { top: 172px; height: calc(100svh - 236px); margin-left: calc((100svh - 236px) * -.33); }
+  .landing-hero-floor { height: 52%; background: linear-gradient(to top, #03070a 34%, rgb(3 7 10 / .7) 62%, transparent); }
+  .landing-hero-foot { flex-direction: column; align-items: stretch; }
+  .landing-hero-foot > div > a { flex: 1; }
+}
+
+/* Lift names slide with the scroll, in opposite directions. */
+.landing-lifts { overflow: hidden; padding: 26px 0; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.landing-lifts p { width: max-content; white-space: nowrap; font-size: clamp(1.6rem, 4.2vw, 3.4rem); font-weight: 900; line-height: 1.12; letter-spacing: -.055em; text-transform: uppercase; }
+.landing-lifts p + p { opacity: .45; }
+.landing-lifts span { margin-right: .55em; }
+
+/* The rack stays in view while the page loads it. */
+.landing-rack { position: sticky; top: 72px; z-index: 10; margin-top: 20px; height: clamp(230px, 36svh, 350px); display: grid; align-items: end; justify-items: center; padding-bottom: 34px; background: linear-gradient(to bottom, hsl(var(--background)) 88%, hsl(var(--background) / 0)); overflow: hidden; }
+.landing-rack-bar { width: min(1180px, 94vw); }
+.landing-rack-bar svg { display: block; width: 100%; max-height: 24svh; overflow: visible; }
+.landing-rack-weight { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 6px; font-size: clamp(3rem, 8svh, 5.2rem); font-weight: 900; line-height: 1; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+.landing-rack-weight small { font-size: .36em; letter-spacing: -.03em; color: hsl(var(--muted-foreground)); }
+.landing-plate-text { font-size: 25px; font-weight: 900; letter-spacing: .02em; }
+.landing-stage { display: grid; align-items: center; gap: 36px; min-height: 74svh; padding-block: 48px; }
+@media (min-width: 1024px) { .landing-stage { grid-template-columns: 1fr 1fr; gap: 80px; } .landing-stage:nth-child(even) > :first-child { order: 2; } }
+@media (max-width: 767px) {
+  /* Phones zoom in on the right-hand sleeve, where the plates land. */
+  .landing-rack { height: 176px; padding-bottom: 24px; }
+  .landing-rack-bar { width: 100vw; }
+  .landing-rack-bar svg { width: 150vw; max-width: 780px; max-height: none; margin-left: auto; transform: translateX(-50vw); }
+  .landing-rack-weight { left: 20px; top: 6px; transform: none; font-size: 3rem; }
+  .landing-stage { min-height: 0; padding-block: 40px 56px; }
+}
+@media (max-height: 620px) { .landing-rack { position: relative; top: 0; } }
+
+.landing-steps-line { position: absolute; left: 21px; top: 22px; bottom: 60px; width: 4px; border-radius: 4px; background: hsl(var(--border)); overflow: hidden; }
+.landing-steps-line > span { display: block; height: 100%; background: hsl(var(--primary)); transform-origin: 50% 0; }
+
+.landing-plan { display: flex; flex-direction: column; padding: 30px; transform-perspective: 900px; }
+.landing-plan-check { color: hsl(var(--primary)); }
+.landing-plan-tag { border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 650; background: hsl(var(--foreground) / .09); }
+.landing-plan-tag.is-live { background: hsl(var(--success) / .14); color: hsl(var(--success)); }
+.landing-plan[data-plan="plus"] { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); box-shadow: 0 40px 80px -40px hsl(var(--primary) / .9); }
+.landing-plan[data-plan="plus"] .landing-plan-check { color: inherit; }
+.landing-plan[data-plan="plus"] .landing-plan-tag { background: hsl(var(--primary-foreground) / .2); }
+.landing-plan[data-plan="plus"] .opacity-75 { opacity: .88; }
+.landing-plan[data-plan="plus"] .member-action { background: hsl(var(--primary-foreground)); color: hsl(var(--primary)); }
+@media (min-width: 1024px) { .landing-plan[data-plan="plus"] { margin-block: -18px; padding-block: 48px; } }
+
+.landing-compare { width: 100%; margin-top: 28px; border-collapse: collapse; table-layout: fixed; }
+.landing-compare thead th { position: sticky; top: 72px; z-index: 5; width: 17%; padding: 16px 4px; background: hsl(var(--background)); font-size: 16px; font-weight: 700; text-align: center; }
+.landing-compare thead th:first-child { width: 49%; }
+.landing-compare thead small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.landing-compare tbody tr { border-top: 1px solid hsl(var(--border)); transition: background .15s; }
+.landing-compare tbody tr:not(.landing-compare-group):hover { background: hsl(var(--primary) / .06); }
+.landing-compare tbody th { padding: 17px 12px 17px 0; font-size: 15px; font-weight: 600; text-align: left; }
+.landing-compare tbody th > span { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: hsl(var(--muted-foreground)); }
+.landing-compare-group th { padding-top: 40px !important; color: hsl(var(--primary)); }
+.landing-compare-cell { padding: 17px 4px; text-align: center; }
+@media (max-width: 767px) { .landing-compare thead th { width: 19%; font-size: 13px; } .landing-compare thead th:first-child { width: 43%; } .landing-compare tbody th { font-size: 14px; } .landing-compare tbody th > span { display: none; } }
+
+.landing-faq details { border-top: 1px solid hsl(var(--border)); }
+.landing-faq details:last-child { border-bottom: 1px solid hsl(var(--border)); }
+.landing-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 0; font-size: 18px; font-weight: 650; letter-spacing: -.02em; cursor: pointer; list-style: none; }
+.landing-faq summary::-webkit-details-marker { display: none; }
+.landing-faq summary svg { flex-shrink: 0; color: hsl(var(--primary)); transition: transform .25s cubic-bezier(.16, 1, .3, 1); }
+.landing-faq details[open] summary svg { transform: rotate(45deg); }
+.landing-faq details p { max-width: 62ch; padding-bottom: 24px; line-height: 1.65; color: hsl(var(--muted-foreground)); }
+
+.landing-finale { position: relative; overflow: hidden; padding: 110px 20px 90px; text-align: center; background: #03070a; }
+.landing-finale-bar { width: min(1080px, 100%); margin: 0 auto 44px; }
+.landing-finale-bar svg { width: 100%; overflow: visible; }

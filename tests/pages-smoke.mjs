@@ -7,7 +7,7 @@ import { chromium, expect } from "@playwright/test";
 // Serve only actual files, with the same 404 behavior as Pages (no SPA fallback).
 const base = "/fitx-hub/";
 const root = resolve("dist");
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".ico": "image/x-icon" };
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
   const file = resolve(root, path.startsWith(base) ? path.slice(base.length) || "index.html" : "missing");
@@ -42,7 +42,7 @@ try {
   await page.goto(`${origin}${base}`);
   await expect(page.locator("h1")).toBeVisible();
   // Section links must scroll, not navigate: the hash router would read "#features" as a page and show the 404.
-  for (const [name, id] of [["Features", "features"], ["How it works", "how"], ["Nutrition", "nutrition"], ["Explore the app", "features"]]) {
+  for (const [name, id] of [["Features", "features"], ["How it works", "how"], ["Pricing", "pricing"], ["Questions", "questions"], ["Explore the app", "features"]]) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.getByRole("link", { name, exact: true }).first().click();
     await expect(page.locator(`#${id}`)).toBeInViewport();

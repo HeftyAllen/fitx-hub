@@ -1,0 +1,33 @@
+import { FEATURES, planFeatures, type AccessConfig, type PlanId } from "./feature-access";
+
+export interface Price { symbol: string; amount: number; per: "month" | "year" }
+
+/** Prices are free text in the admin, so anything that isn't a plain "R99 / month" is shown as written. */
+export function parseMonthlyPrice(text: string): Price | null {
+  const match = text.trim().match(/^([^\d\s]{1,4})\s?(\d[\d\s,]*)\s*(?:\/|per|a)\s*mo(?:nth)?$/i);
+  if (!match) return null;
+  const amount = Number(match[2].replace(/[\s,]/g, ""));
+  return Number.isFinite(amount) && amount > 0 ? { symbol: match[1], amount, per: "month" } : null;
+}
+
+/** A year costs ten months. */
+export function yearlyPrice(monthly: Price): Price {
+  return { ...monthly, amount: monthly.amount * 10, per: "year" };
+}
+
+export const formatPrice = ({ symbol, amount }: Price) => `${symbol}${amount.toLocaleString("en-US")}`;
+
+/** Lines such as "Everything planned for Pro" repeat the plan below, which the table already shows. */
+export const roadmapLines = (text: string) =>
+  text.split("\n").map(line => line.trim()).filter(line => line && !/^everything\b/i.test(line));
+
+export interface CompareRow { label: string; detail?: string; free: boolean; plus: boolean; pro: boolean }
+
+/** Follows the published access settings, so gating a feature in the admin updates the public table too. */
+export function compareFeatures(config: AccessConfig): CompareRow[] {
+  const has = (plan: PlanId) => new Set<string>(planFeatures(config, plan).map(feature => feature.id));
+  const free = has("free"), plus = has("plus"), pro = has("pro");
+  return FEATURES.filter(({ id }) => pro.has(id)).map(({ id, label, description }) => ({
+    label: config.features[id].label || label, detail: description, free: free.has(id), plus: plus.has(id), pro: pro.has(id),
+  }));
+}

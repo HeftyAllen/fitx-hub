@@ -1,27 +1,25 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
-import { Check, Menu, Moon, Sun, X } from "lucide-react";
+import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { Menu, Moon, Plus, Sun, X } from "lucide-react";
 import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { useTheme } from "@/contexts/ThemeContext";
-import SetLoggerDemo from "@/components/landing/SetLoggerDemo";
+import Barbell, { type Plate } from "@/components/landing/Barbell";
+import BarbellStory from "@/components/landing/BarbellStory";
+import LandingHero from "@/components/landing/LandingHero";
+import PricingSection from "@/components/landing/PricingSection";
+import { useLandingMotion } from "@/components/landing/useLandingMotion";
+import { allAvailableFeaturesFree } from "@/lib/feature-access";
 import logoMark from "@/assets/logo-mark.png";
-import heroImg from "@/assets/landing-hero.jpg";
 import trackImg from "@/assets/landing-track.jpg";
-import nutritionImg from "@/assets/landing-nutrition.jpg";
+import "@/components/landing/landing.css";
 
-const NAV = [["Features", "#features"], ["How it works", "#how"], ["Nutrition", "#nutrition"]] as const;
+const NAV = [["Features", "#features"], ["How it works", "#how"], ["Pricing", "#pricing"], ["Questions", "#questions"]] as const;
 
-const WEEK = [
-  { day: "Mon", plan: "Push", done: true }, { day: "Tue" }, { day: "Wed", plan: "Pull", done: true },
-  { day: "Thu" }, { day: "Fri", plan: "Legs" }, { day: "Sat" }, { day: "Sun", plan: "Run" },
-];
-
-const MORE = [
-  { title: "Exercise library", desc: "Search by name, muscle or equipment, and open a form guide for any move." },
-  { title: "Records and badges", desc: "Save your personal bests, join challenges and earn XP as you go." },
-  { title: "Works offline", desc: "No signal in the gym? Your sets stay on your phone and sync later." },
-  { title: "No ads", desc: "Free to start, with nothing between you and your next set." },
+const LIFTS = [
+  ["Bench press", "Back squat", "Deadlift", "Pull-up", "Overhead press", "Barbell row", "Hip thrust", "Lunge"],
+  ["Protein", "Carbs", "Fat", "Water", "Weigh-in", "Rest day", "Leg day", "New record", "Meal prep"],
 ];
 
 const STEPS = [
@@ -30,17 +28,10 @@ const STEPS = [
   { title: "Log as you go", desc: "Tick off sets, meals and water. Your streak, charts and targets keep up." },
 ];
 
-const MACROS = [
-  { label: "Protein", now: 118, goal: 160, tone: "bg-primary" },
-  { label: "Carbs", now: 196, goal: 260, tone: "bg-warning" },
-  { label: "Fat", now: 52, goal: 72, tone: "bg-accent" },
-];
+const FULL_BAR: Plate[] = [{ kg: 25, label: "TRAIN" }, { kg: 20, label: "EAT" }, { kg: 15, label: "TRACK" }, { kg: 10, label: "COMPETE" }];
 
-/**
- * Scroll to a landing section. The hosted site keeps its page address after "#",
- * so letting the browser follow "#features" opens the 404 page instead.
- */
-function scrollToSection(event: MouseEvent, href: string) {
+/** The live site uses hash routing, where a plain "#features" link would be read as a page address. */
+function scrollToSection(event: MouseEvent<HTMLAnchorElement>, href: string) {
   event.preventDefault();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.querySelector(href)?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
@@ -55,39 +46,63 @@ function ThemeToggle() {
   );
 }
 
-function WeekCard() {
+function Lifts() {
+  const moving = useLandingMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const left = useTransform(scrollYProgress, [0, 1], ["0%", "-32%"]);
+  const right = useTransform(scrollYProgress, [0, 1], ["-34%", "-4%"]);
   return (
-    <article className="member-card flex flex-col p-6 sm:p-8 lg:col-span-3">
-      <h3 className="text-xl font-semibold">Plan your week</h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">Build your own workout plans and send them to your calendar, so you know what today is before you reach the gym.</p>
-      <ol className="mt-8 grid flex-1 grid-cols-7 gap-1.5 sm:gap-2.5" aria-label="Example training week">
-        {WEEK.map(({ day, plan, done }) => (
-          <li key={day} className={`flex min-h-24 flex-col items-center justify-between rounded-xl border py-3 text-xs sm:min-h-28 ${plan ? "border-primary/30 bg-primary/10" : "border-border bg-secondary/40 text-muted-foreground"}`}>
-            <span className="text-muted-foreground">{day}</span>
-            <span className="font-semibold">{plan || "Rest"}</span>
-            <span className={`grid h-5 w-5 place-items-center rounded-full ${done ? "bg-success text-success-foreground" : plan ? "border border-primary/50" : ""}`}>{done && <Check size={12} strokeWidth={3} aria-label="Done" />}</span>
-          </li>
-        ))}
-      </ol>
-    </article>
+    <div ref={ref} aria-hidden="true" className="landing-lifts">
+      {LIFTS.map((row, index) => (
+        <motion.p key={index} style={moving ? { x: index ? right : left } : undefined}>{[...row, ...row].map((name, item) => <span key={item}>{name}</span>)}</motion.p>
+      ))}
+    </div>
   );
 }
 
-function ProgressCard() {
+function HowItWorks() {
+  const moving = useLandingMotion();
+  const ref = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 65%", "end 75%"] });
+  const line = useSpring(scrollYProgress, { stiffness: 120, damping: 26 });
+  const photo = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const zoom = useTransform(photo.scrollYProgress, [0, 1], [1.28, 1.02]);
   return (
-    <article className="member-card flex flex-col p-6 sm:p-8 lg:col-span-2">
-      <h3 className="text-xl font-semibold">See it working</h3>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Weight, measurements and training volume, charted over time.</p>
-      <figure className="mt-auto pt-8">
-        <svg viewBox="0 0 320 120" className="w-full" role="img" aria-label="Example chart: weight falling from 84 kg to 80 kg over 12 weeks">
-          {[20, 60, 100].map(y => <line key={y} x1="0" x2="320" y1={y} y2={y} className="stroke-border" strokeWidth="1" />)}
-          <path d="M4 22 L62 34 L120 30 L178 58 L236 76 L312 98 L312 118 L4 118 Z" className="fill-primary/10" />
-          <path d="M4 22 L62 34 L120 30 L178 58 L236 76 L312 98" fill="none" className="stroke-primary" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="312" cy="98" r="5" className="fill-primary" />
-        </svg>
-        <figcaption className="mt-3 flex justify-between text-xs text-muted-foreground"><span>84 kg in week 1</span><span className="font-semibold text-foreground">80 kg in week 12</span></figcaption>
-      </figure>
-    </article>
+    <section ref={ref} id="how" className="scroll-mt-[72px] bg-card py-20 md:py-28">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
+        <div>
+          <h2 className="landing-heading">Set up in minutes</h2>
+          <ol className="relative mt-12 space-y-10">
+            <li aria-hidden="true" className="landing-steps-line !mt-0"><motion.span style={moving ? { scaleY: line } : undefined} /></li>
+            {STEPS.map(({ title, desc }, index) => (
+              <motion.li key={title} className="relative flex gap-6" initial={moving ? { opacity: .25 } : false} whileInView={{ opacity: 1 }} viewport={{ margin: "0px 0px -35% 0px" }} transition={{ duration: .4 }}>
+                <span className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-primary text-lg font-extrabold text-primary-foreground ring-8 ring-card">{index + 1}</span>
+                <div className="pt-1.5"><h3 className="text-xl font-bold">{title}</h3><p className="mt-2 max-w-md leading-relaxed text-muted-foreground">{desc}</p></div>
+              </motion.li>
+            ))}
+          </ol>
+        </div>
+        <motion.div className="overflow-hidden rounded-[1.75rem]" initial={moving ? { clipPath: "inset(16% 22% 16% 22% round 28px)" } : false} whileInView={{ clipPath: "inset(0% 0% 0% 0% round 28px)" }} viewport={{ once: true, amount: .3 }} transition={{ duration: 1.1, ease: [.16, 1, .3, 1] }}>
+          <motion.img src={trackImg} alt="Woman logging a workout on her phone between sets" loading="lazy" width={1200} height={1200} className="aspect-square w-full object-cover" style={moving ? { scale: zoom } : undefined} />
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+function Finale({ startTo, startLabel, plates }: { startTo: string; startLabel: string; plates: Plate[] }) {
+  const moving = useLandingMotion();
+  const [up, setUp] = useState(false);
+  return (
+    <motion.section className="landing-dark landing-finale" onViewportEnter={() => setUp(true)} onViewportLeave={() => setUp(false)} viewport={{ amount: .45 }}>
+      <motion.div className="landing-finale-bar" initial={false} animate={{ y: !moving || up ? 0 : 130 }} transition={{ type: "spring", stiffness: 70, damping: 11 }}>
+        <Barbell plates={plates} loaded={plates.length} moving={moving} bend={moving && up ? 2.2 : 0} />
+      </motion.div>
+      <h2 className="landing-heading mx-auto max-w-4xl">Your first set is free</h2>
+      <p className="mx-auto mt-5 max-w-md text-muted-foreground [text-wrap:balance]">Setting your goal takes about two minutes. No card needed.</p>
+      <Link to={startTo} className="member-action large landing-press mt-8">{startLabel}</Link>
+    </motion.section>
   );
 }
 
@@ -95,43 +110,61 @@ export default function Landing() {
   const brand = useBrand(logoMark);
   const settings = useSiteSettings();
   const { config } = useFeatureAccess();
-  const nutritionVisible = config.features.nutrition.mode !== "disabled";
-  const navItems = NAV.filter(([label]) => label !== "Nutrition" || nutritionVisible);
+  const { theme } = useTheme();
+  const showNutrition = config.features.nutrition.mode !== "disabled";
+  const { membership } = config;
+  const allFree = allAvailableFeaturesFree(config);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const [overHero, setOverHero] = useState(true);
+  const [atTop, setAtTop] = useState(true);
   const startTo = settings.signupEnabled ? "/auth?signup=true" : "/auth";
   const startLabel = settings.signupEnabled ? settings.heroCta : "Sign in";
 
+  const questions = [
+    { q: `Is ${brand.name} free?`, a: allFree ? "Yes. Every tool in the app is free right now and you don't need a card to sign up." : "You can start on the Free plan without a card. The table above shows what each paid plan adds." },
+    ...(allFree && membership.showFuturePlans ? [{ q: `When do ${membership.plusName} and ${membership.proName} open?`, a: `There's no date yet. Create a free account and tap Notify me on the plan you want. You won't be charged for doing that.` }] : []),
+    { q: "Do I need signal in the gym?", a: "No. Once the app has loaded, your sets are kept on your phone and sync when you're back online." },
+    { q: "Do I have to install anything?", a: "No. It runs in your browser on a phone, tablet or computer, and you can add it to your home screen to open it like an app." },
+    { q: "Is it for beginners?", a: "Yes. Pick your goal and training days, and use the form guides in the exercise library while you learn the lifts." },
+  ];
+
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 16);
+    const onScroll = () => { setOverHero(window.scrollY < window.innerHeight - 90); setAtTop(window.scrollY < 24); };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
   }, []);
 
+  useEffect(() => {
+    // The site settings write the plain business name as the title, so this waits until they have.
+    const timer = window.setTimeout(() => { document.title = `${brand.name} | Workout planner, macro tracker and progress app`; });
+    return () => { window.clearTimeout(timer); document.title = brand.name; };
+  }, [brand.name, settings, theme]);
+
   return (
-    <div className="member-shell min-h-screen overflow-x-hidden">
-      <header className={`fixed inset-x-0 top-0 z-50 border-b transition-colors ${scrolled || menuOpen ? "border-border bg-background/90 backdrop-blur-xl" : "border-transparent"}`}>
-        <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-5 md:px-8">
+    <div className="member-shell min-h-screen [overflow-x:clip]">
+      <header className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${overHero ? "landing-dark" : ""} ${atTop && !menuOpen ? "border-transparent" : "border-border bg-background/90 backdrop-blur-xl"}`}>
+        <div className="mx-auto flex h-[72px] max-w-[1400px] items-center justify-between gap-4 px-5 md:px-8">
           <Link to="/" className="flex min-w-0 items-center gap-3">
             <img src={brand.logo} alt="" className="h-9 w-auto shrink-0" />
             <span className="truncate text-[17px] font-extrabold tracking-[-.04em]">{brand.name}</span>
           </Link>
-          <nav aria-label="Page sections" className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
-            {navItems.map(([label, href]) => (
+          <nav aria-label="Page sections" className="hidden items-center gap-8 text-sm font-medium text-muted-foreground lg:flex">
+            {NAV.map(([label, href]) => (
               <a key={href} href={href} onClick={event => scrollToSection(event, href)} className="py-2 transition-colors hover:text-foreground">{label}</a>
             ))}
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <Link to="/auth" className="hidden px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:block">Sign in</Link>
-            {settings.signupEnabled && <Link to={startTo} className="member-action max-sm:!hidden">{startLabel}</Link>}
-            <button type="button" className="member-icon-button md:hidden" onClick={() => setMenuOpen(open => !open)} aria-expanded={menuOpen} aria-label="Menu">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
+            {settings.signupEnabled && <Link to={startTo} className="member-action landing-press max-sm:!hidden">{startLabel}</Link>}
+            <button type="button" className="member-icon-button lg:hidden" onClick={() => setMenuOpen(open => !open)} aria-expanded={menuOpen} aria-label="Menu">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
           </div>
         </div>
         {menuOpen && (
-          <div className="border-t border-border px-5 pb-5 pt-2 md:hidden">
-            {navItems.map(([label, href]) => (
+          <div className="border-t border-border px-5 pb-5 pt-2 lg:hidden">
+            {NAV.map(([label, href]) => (
               <a key={href} href={href} onClick={event => { setMenuOpen(false); scrollToSection(event, href); }} className="block border-b border-border py-3.5 text-sm font-medium">{label}</a>
             ))}
             <div className="mt-4 grid gap-2">
@@ -143,104 +176,28 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-32 md:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-24 lg:pt-32">
-          <div>
-            <h1 className="text-[clamp(2.75rem,12vw,4.75rem)] font-extrabold leading-[.98]">
-              {settings.heroTitle}
-              <span className="block text-primary">{settings.heroHighlight}</span>
-            </h1>
-            <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground md:text-lg">{settings.heroDescription}</p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Link to={startTo} className="member-action large">{startLabel}</Link>
-              <a href="#features" onClick={event => scrollToSection(event, "#features")} className="member-action secondary large">Explore the app</a>
-            </div>
-          </div>
-          <div className="relative">
-            <div className="h-[300px] overflow-hidden rounded-[1.75rem] sm:h-[400px] lg:h-[600px]">
-              <img src={settings.heroImageUrl || heroImg} alt="Athlete curling a dumbbell in a dark gym" width={1408} height={1600} className="h-full w-full object-cover object-[50%_18%] lg:object-[62%_50%]" />
-            </div>
-            <div className="relative mx-3 -mt-28 sm:mx-8 sm:-mt-40 lg:absolute lg:-bottom-6 lg:-left-20 lg:m-0 lg:w-[350px]">
-              <SetLoggerDemo ctaTo={startTo} ctaLabel={startLabel} />
-            </div>
+        <LandingHero startTo={startTo} startLabel={startLabel} onExplore={event => scrollToSection(event, "#features")} />
+        <Lifts />
+        <BarbellStory showNutrition={showNutrition} startTo={startTo} startLabel={startLabel} />
+        <HowItWorks />
+        <PricingSection config={config} startTo={startTo} startLabel={startLabel} />
+        <section id="questions" className="landing-faq scroll-mt-[72px] pb-20 md:pb-28">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 md:px-8 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
+            <h2 className="text-3xl font-bold leading-tight md:text-5xl">Before you start</h2>
+            <div>{questions.map(({ q, a }) => <details key={q}><summary>{q}<Plus size={22} aria-hidden="true" /></summary><p>{a}</p></details>)}</div>
           </div>
         </section>
-
-        <section id="features" className="scroll-mt-[72px] pb-20 pt-16 md:pb-28 md:pt-20">
-          <div className="mx-auto max-w-6xl px-5 md:px-8">
-            <h2 className="max-w-2xl text-3xl font-bold leading-tight [text-wrap:balance] md:text-5xl">Everything you need, nothing you don't</h2>
-            <div className="mt-12 grid gap-5 lg:grid-cols-5"><WeekCard /><ProgressCard /></div>
-            <dl className="mt-14 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-8">
-              {MORE.map(({ title, desc }) => (
-                <div key={title}><dt className="font-semibold tracking-tight">{title}</dt><dd className="mt-2 text-sm leading-relaxed text-muted-foreground">{desc}</dd></div>
-              ))}
-            </dl>
-          </div>
-        </section>
-
-        <section id="how" className="scroll-mt-[72px] bg-card py-20 md:py-28">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
-            <div>
-              <h2 className="text-3xl font-bold leading-tight [text-wrap:balance] md:text-5xl">Three steps to a plan that fits</h2>
-              <ol className="mt-10">
-                {STEPS.map(({ title, desc }, index) => (
-                  <li key={title} className="relative flex gap-5 pb-9 last:pb-0">
-                    {index < STEPS.length - 1 && <span aria-hidden="true" className="absolute left-5 top-12 h-[calc(100%-3.25rem)] w-px bg-border" />}
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{index + 1}</span>
-                    <div className="pt-2"><h3 className="font-semibold">{title}</h3><p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">{desc}</p></div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <img src={trackImg} alt="Woman logging a workout on her phone between sets" loading="lazy" width={1200} height={1200} className="aspect-square w-full rounded-[1.75rem] object-cover" />
-          </div>
-        </section>
-
-        {nutritionVisible && (
-          <section id="nutrition" className="scroll-mt-[72px] py-20 md:py-28">
-            <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
-              <div className="relative order-2 pb-24 lg:order-1">
-                <img src={nutritionImg} alt="Prepared meals next to a kitchen scale" loading="lazy" width={1200} height={1200} className="aspect-[4/3] w-full rounded-[1.75rem] object-cover" />
-                <div className="member-card absolute inset-x-4 bottom-0 p-5 sm:left-auto sm:right-6 sm:w-80">
-                  <p className="text-sm text-muted-foreground"><strong className="mr-1.5 text-2xl font-semibold tabular-nums text-foreground">{(1724).toLocaleString()}</strong>of {(2330).toLocaleString()} kcal today</p>
-                  <ul className="mt-4 space-y-3">
-                    {MACROS.map(({ label, now, goal, tone }) => (
-                      <li key={label} className="text-xs">
-                        <div className="flex justify-between"><span className="font-medium">{label}</span><span className="tabular-nums text-muted-foreground">{now} / {goal} g</span></div>
-                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary"><div className={`h-full rounded-full ${tone}`} style={{ width: `${(now / goal) * 100}%` }} /></div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-              <div className="order-1 lg:order-2">
-                <h2 className="text-3xl font-bold leading-tight [text-wrap:balance] md:text-5xl">Calories that match your goal</h2>
-                <p className="mt-5 max-w-md leading-relaxed text-muted-foreground">Your daily target comes from your height, weight and activity, then splits into protein, carbs and fat. Change it whenever you like.</p>
-                <ul className="mt-8 space-y-3.5 text-sm font-medium">
-                  {["Food search and barcode lookup", "Recipes with full macros", "Weekly meal plans and a grocery list", "Water tracking"].map(item => (
-                    <li key={item} className="flex items-center gap-3"><Check size={17} className="shrink-0 text-primary" />{item}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <section className="px-5 pb-20 md:px-8 md:pb-28">
-          <div className="member-today-hero mx-auto max-w-[68rem] !p-8 md:!p-14">
-            <h2 className="max-w-lg text-3xl font-bold leading-tight [text-wrap:balance] md:text-5xl">Start your journey today</h2>
-            <p className="member-hero-caption mt-4 max-w-md">Setting your goal takes about two minutes, and it's free to start.</p>
-            <Link to={startTo} className="member-action large mt-8">{startLabel}</Link>
-          </div>
-        </section>
+        <Finale startTo={startTo} startLabel={startLabel} plates={showNutrition ? FULL_BAR : FULL_BAR.filter(plate => plate.label !== "EAT")} />
       </main>
 
       <footer className="border-t border-border py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-sm text-muted-foreground sm:flex-row md:px-8">
           <p className="flex items-center gap-3"><img src={brand.logo} alt="" className="h-6 w-auto" />© {new Date().getFullYear()} {brand.name}{settings.footerText ? `, ${settings.footerText}` : ""}</p>
-          <div className="flex items-center gap-6">
+          <nav aria-label="Footer" className="flex items-center gap-6">
             <a href="#features" onClick={event => scrollToSection(event, "#features")} className="transition-colors hover:text-foreground">Features</a>
+            <a href="#pricing" onClick={event => scrollToSection(event, "#pricing")} className="transition-colors hover:text-foreground">Pricing</a>
             <Link to="/auth" className="transition-colors hover:text-foreground">Sign in</Link>
-          </div>
+          </nav>
         </div>
       </footer>
     </div>

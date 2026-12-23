@@ -9,6 +9,7 @@ import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnline } from "@/hooks/useOnline";
 import { db } from "@/lib/firebase";
+import { formatPrice, parseMonthlyPrice, yearlyPrice } from "@/lib/plan-pricing";
 import { allAvailableFeaturesFree, expiryMillis, membershipInterestPlan, planFeatures, type PlanId } from "@/lib/feature-access";
 
 export default function Membership() {
@@ -47,11 +48,13 @@ export default function Membership() {
           const future = allFree && plan !== "free";
           const included = planFeatures(config, plan);
           const extras = plan === "plus" ? config.membership.plusRoadmap : config.membership.proRoadmap;
+          const monthly = plan === "free" ? null : parseMonthlyPrice(plan === "plus" ? config.membership.plusPrice : config.membership.proPrice);
           const Icon = plan === "free" ? Heart : plan === "plus" ? Zap : Crown;
           return <section key={plan} aria-label={`${nameOf(plan)} plan`} data-plan={plan} className={`member-plan-card member-card p-6 flex flex-col ${plan === activePlan ? "is-current" : ""}`}>
             <div className="flex items-center justify-between gap-2"><span className="member-tone-icon" data-tone={plan === "free" ? "mint" : plan === "plus" ? "violet" : "amber"}><Icon size={21} /></span><span className="member-plan-badge">{future ? "Coming soon" : plan === activePlan ? "Your current plan" : "Available plan"}</span></div>
             <h2 className="text-2xl font-semibold mt-5">{nameOf(plan)}</h2>
             <p className="text-2xl font-semibold mt-3">{plan === "free" ? "R0" : plan === "plus" ? config.membership.plusPrice : config.membership.proPrice}</p>
+            {monthly && <p className="text-sm text-muted-foreground mt-1">or {formatPrice(yearlyPrice(monthly))} a year</p>}
             <p className="text-xs text-muted-foreground mt-2 mb-6">{plan === "free" ? allFree ? "All current tools. Free for now." : "Your essential everyday tools." : future ? "Planned price · No charge today" : "Displayed price · Access confirmed by our team"}</p>
             <p className="text-xs font-semibold mb-3">{future ? "Planned extras" : "Included today"}</p>
             <ul className="space-y-3 mb-6 flex-1">{future ? extras.split("\n").map(line => line.trim()).filter(Boolean).map((line, index) => <li key={index} className="flex gap-2 text-xs leading-relaxed"><Sparkles size={15} className="member-plan-accent shrink-0" />{line}</li>) : <><li className="flex gap-2 text-xs"><Check size={15} className="member-plan-accent shrink-0" />Profile, Today & support</li>{included.map(feature => <li key={feature.id} className="flex gap-2 text-xs"><Check size={15} className="member-plan-accent shrink-0" />{config.features[feature.id].label || feature.label}</li>)}</>}</ul>

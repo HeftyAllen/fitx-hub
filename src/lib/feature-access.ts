@@ -25,18 +25,26 @@ const policySchema = z.object({
   label: z.string().max(60).default(""), message: z.string().max(300).default(""),
 });
 const membershipSchema = z.object({
-  plusName: z.string().trim().min(1).max(40).catch("Plus").default("Plus"),
-  proName: z.string().trim().min(1).max(40).catch("Pro").default("Pro"),
-  plusPrice: z.string().trim().min(1).max(50).catch("R79 / month").default("R79 / month"),
-  proPrice: z.string().trim().min(1).max(50).catch("R149 / month").default("R149 / month"),
+  plusName: z.string().trim().min(1).max(40).catch("Pro").default("Pro"),
+  proName: z.string().trim().min(1).max(40).catch("Premium").default("Premium"),
+  plusPrice: z.string().trim().min(1).max(50).catch("R99 / month").default("R99 / month"),
+  proPrice: z.string().trim().min(1).max(50).catch("R199 / month").default("R199 / month"),
   showFuturePlans: z.boolean().catch(true).default(true),
   plusRoadmap: z.string().max(800).catch("").default("Advanced weekly progress insights\nAdaptive training recommendations\nDownloadable progress summaries"),
-  proRoadmap: z.string().max(800).catch("").default("Everything planned for Plus\nEnhanced coaching insights and follow-ups\nDeeper performance and nutrition reports"),
+  proRoadmap: z.string().max(800).catch("").default("Everything planned for Pro\nEnhanced coaching insights and follow-ups\nDeeper performance and nutrition reports"),
   paywallTitle: z.string().max(120).catch("Your journey. More possibilities.").default("Your journey. More possibilities."),
   paywallDescription: z.string().max(400).catch("").default("Explore your current access and see what is planned next."),
   upgradeUrl: z.string().trim().refine(safeExternalUrl).catch("").default(""),
   upgradeLabel: z.string().max(50).catch("Explore membership").default("Explore membership"),
 });
+// The plans first shipped as Plus R79 and Pro R149. Settings that still hold exactly those values were never
+// customised, so they follow the current names and prices. Anything an admin has changed is left alone.
+const FIRST_PLANS = { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R149 / month" } as const;
+function currentPlans(saved: Record<string, unknown>) {
+  if (!Object.entries(FIRST_PLANS).every(([key, value]) => saved[key] === value)) return saved;
+  const { plusName, plusPrice, proName, proPrice, proRoadmap, ...rest } = saved;
+  return { ...rest, ...(typeof proRoadmap === "string" ? { proRoadmap: proRoadmap.replace("Everything planned for Plus", "Everything planned for Pro") } : {}) };
+}
 export interface AccessConfig { features: Record<FeatureId, FeaturePolicy>; membership: z.infer<typeof membershipSchema> }
 export const defaultPolicy = (): FeaturePolicy => ({ mode: "free", requiredPlan: "plus", label: "", message: "" });
 export function normalizeAccessConfig(raw: unknown): AccessConfig {
@@ -47,7 +55,7 @@ export function normalizeAccessConfig(raw: unknown): AccessConfig {
       const result = policySchema.safeParse(features[feature.id] ?? (feature.id === "community" ? { mode: "disabled" } : {}));
       return [feature.id, result.success ? result.data : { ...defaultPolicy(), mode: "disabled" }];
     })) as Record<FeatureId, FeaturePolicy>,
-    membership: membershipSchema.parse(data.membership && typeof data.membership === "object" ? data.membership : {}),
+    membership: membershipSchema.parse(data.membership && typeof data.membership === "object" ? currentPlans(data.membership as Record<string, unknown>) : {}),
   };
 }
 export const DEFAULT_ACCESS = normalizeAccessConfig({});

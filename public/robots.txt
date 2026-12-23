@@ -12,3 +12,5 @@ Allow: /
 
 User-agent: *
 Allow: /
+
+Sitemap: https://heftyallen.github.io/fitx-hub/sitemap.xml

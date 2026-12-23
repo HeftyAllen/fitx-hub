@@ -46,7 +46,7 @@ self.addEventListener('message', event => {
     theme_color: validColor(brand.theme_color) ? brand.theme_color : '#087f68',
     background_color: validColor(brand.background_color) ? brand.background_color : '#101714',
     display: 'standalone', start_url: FITX_BASE, scope: FITX_BASE,
-    icons: logo ? [{ src: logo, sizes: 'any', purpose: 'any' }] : [{ src: fitxAsset('placeholder.svg'), sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+    icons: logo ? [{ src: logo, sizes: 'any', purpose: 'any' }] : [{ src: fitxAsset('icon-512.png'), sizes: '512x512', type: 'image/png', purpose: 'any' }],
   };
   event.waitUntil((async () => {
     const cache = await caches.open(FITX_BRAND_CACHE);
