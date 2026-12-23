@@ -133,7 +133,7 @@ export default function AdminReports() {
                       labelFormatter={(l) => fmtDay(String(l))}
                       contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12 }}
                     />
-                    <Bar dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={26} />
+                    <Bar isAnimationActive={false} dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={26} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -164,7 +164,7 @@ export default function AdminReports() {
                   cursor={{ fill: "hsl(var(--muted) / 0.35)" }}
                   contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12 }}
                 />
-                <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={28}>
+                <Bar isAnimationActive={false} dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={28}>
                   {activity.map(b => (
                     <Cell
                       key={b.day}

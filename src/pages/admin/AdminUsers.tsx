@@ -401,8 +401,8 @@ export default function AdminUsers() {
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative w-full lg:max-w-sm">
+      <div className="space-y-3">
+        <div className="relative w-full md:max-w-sm">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
@@ -421,7 +421,7 @@ export default function AdminUsers() {
           )}
         </div>
 
-        <div className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card/50 p-1">
+        <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/50 p-1">
           {FILTERS.map(f => {
             const active = filter === f.key;
             return (

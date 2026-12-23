@@ -7,7 +7,7 @@ export interface LegalSection { title: string; body?: string; points?: string[] 
 
 export function privacyPolicy(name: string, app: string, contact: string): LegalSection[] {
   return [
-    { title: "Who is responsible", body: `${name} runs ${app} and decides how your information is used. ${contact}` },
+    { title: "Who is responsible", body: `${name === app ? `The owner of ${app} runs it` : `${name} runs ${app}`} and decides how your information is used. ${contact}` },
     { title: "What we keep", points: [
       "Your account: email address, name, profile photo and how you sign in. We never see your password.",
       "Your body and health details: date of birth, gender, height, weight, measurements, food preferences and progress photos.",
@@ -44,7 +44,7 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
 }
 export function termsOfUse(name: string, app: string, contact: string): LegalSection[] {
   return [
-    { title: "The agreement", body: `These terms are between you and ${name}, who runs ${app}. By creating an account you agree to them.` },
+    { title: "The agreement", body: `These terms are between you and ${name === app ? `the owner of ${app}` : `${name}, who runs ${app}`}. By creating an account you agree to them.` },
     { title: "Not medical advice", body: "The app gives general fitness and food information. Calorie targets, meal plans and workouts are estimates. Speak to a doctor before you start if you are pregnant, injured, have a medical condition, or have a history of difficulty with eating. Stop and get help if you feel pain, dizziness or shortness of breath." },
     { title: "Allergies", body: "Recipe and food details come from other companies and can be wrong. Always check the ingredients yourself." },
     { title: "Your account", points: ["You must be 16 or older.", "Keep your password private, and give correct details.", "One person per account."] },
