@@ -11,6 +11,7 @@ import { teamError } from "@/hooks/useRows";
 import { logActivity } from "@/lib/activity";
 import { localDay } from "@/lib/coach-day";
 import { expiryMillis, FEATURES, trialDaysLeft, type FeatureId, type PlanId } from "@/lib/feature-access";
+import { PaymentError, payments } from "@/lib/payments";
 import { planName, rand, shortDay } from "@/lib/money";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ const FILTERS: [Filter, string, (item: Payer) => boolean][] = [
   ["ending", "Ending soon", item => item.at.standing !== "free" && !!item.at.ends && item.at.ends < Date.now() + 7 * DAY], ["wants", "Asked to be told", item => !!item.wants && item.at.standing !== "paid"], ["free", "On Free", item => item.at.standing === "free"],
 ];
 
-function PlanSheet({ item, onClose, onPay }: { item: Payer; onClose: () => void; onPay: () => void }) {
+function PlanSheet({ item, onClose, onPay, refresh }: { item: Payer; onClose: () => void; onPay: () => void; refresh: () => void }) {
   const { user } = useAuth(), { canManageSystem } = useAdmin(), { config } = useFeatureAccess(), online = useOnline();
   const ends = expiryMillis(item.access.expiresAt), trial = trialDaysLeft(item.access);
   const [plan, setPlan] = useState<PlanId>(item.access.plan), [until, setUntil] = useState(ends ? localDay(new Date(ends)) : ""), [extras, setExtras] = useState<FeatureId[]>(item.access.features), [saving, setSaving] = useState(false), [ending, setEnding] = useState(false), [problem, setProblem] = useState("");
@@ -35,10 +36,13 @@ function PlanSheet({ item, onClose, onPay }: { item: Payer; onClose: () => void;
   async function write(value: { plan: PlanId; features: FeatureId[]; expiresAt: Date | null; keepTrial: boolean }, done: string) {
     setSaving(true); setProblem("");
     try {
+      if (item.sub && value.plan === "free") await stopCard();
       await setDoc(doc(db, "memberAccess", item.uid), { plan: value.plan, features: value.features, expiresAt: value.expiresAt ? Timestamp.fromDate(value.expiresAt) : null, trialStartedAt: value.keepTrial ? item.access.trialStartedAt ?? null : null, updatedAt: serverTimestamp(), updatedBy: user!.uid });
       void logActivity(value.plan === "free" && !value.features.length ? "admin.membership.revoke" : "admin.membership.update", { memberId: item.uid, plan: value.plan }); toast.success(done); onClose();
-    } catch (error) { setProblem(teamError(error, "The plan could not be saved, so nothing changed. Check your connection and try again.")); setSaving(false); }
+    } catch (error) { setProblem(error instanceof PaymentError ? `${error.message} Their plan hasn't changed either.` : teamError(error, "The plan could not be saved, so nothing changed. Check your connection and try again.")); setSaving(false); }
   }
+  const stopCard = async () => { await payments.cancel(item.uid); void logActivity("admin.payment.stop", { memberId: item.uid }); refresh(); };
+  async function stopOnly() { setSaving(true); setProblem(""); try { await stopCard(); toast.success(`${item.name}'s card won't be charged again`); } catch (error) { setProblem((error as Error).message); } setSaving(false); }
   function save() {
     const date = until ? new Date(`${until}T23:59:59`) : null;
     if (date && !(date.getTime() > Date.now())) { setProblem("Choose a date that hasn't passed, or clear it for no end date."); return; }
@@ -49,6 +53,7 @@ function PlanSheet({ item, onClose, onPay }: { item: Payer; onClose: () => void;
     <div className="mt-6 space-y-6">
       <div className="rounded-xl bg-secondary/60 p-4 text-sm"><p className="font-semibold">{item.at.standing === "free" ? "On the Free plan" : `${planName(config, item.at.plan)}${item.at.standing === "trial" ? ` trial, ${trial} ${trial === 1 ? "day" : "days"} left` : item.at.ends ? ` until ${shortDay(item.at.ends)}` : " with no end date"}`}</p>
         <p className="mt-1 text-muted-foreground">{item.cover ? `Paying ${rand(item.cover.monthly)} a month, covered until ${shortDay(item.cover.until)}.` : item.at.standing === "given" ? "No payment covers this plan, so it doesn't count as income." : item.wants ? `Asked to be told when ${planName(config, item.wants)} opens.` : "No payment covers today."}</p></div>
+      {item.sub && <div className="rounded-xl border border-border p-4 text-sm"><p className="font-semibold">{item.sub.status === "attention" ? "Their last card payment failed" : "Pays by card"}</p><p className="mt-1 text-muted-foreground">{rand(item.sub.cents)} every {item.sub.months === 12 ? "year" : "month"}{item.sub.card ? ` with ${item.sub.card}` : ""}.{item.sub.next ? ` Next payment ${shortDay(item.sub.next)}.` : ""}</p><Button size="sm" variant="outline" className="mt-3" disabled={readOnly} onClick={() => void stopOnly()}>Stop card payments</Button></div>}
       {usingPostgres && <Button className="w-full" onClick={onPay}>Record a payment</Button>}
       <div className="space-y-5 border-t border-border pt-5"><p className="text-sm text-muted-foreground">Or change the plan without a payment, for example for a friend or a prize.</p>
         <Choice<PlanId> label="Plan" value={plan} disabled={readOnly} options={[["free", "Free"], ["plus", config.membership.plusName], ["pro", config.membership.proName]]} onChange={setPlan} />
@@ -57,7 +62,7 @@ function PlanSheet({ item, onClose, onPay }: { item: Payer; onClose: () => void;
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
         <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={readOnly} onClick={save}>{saving ? "Saving…" : "Save plan"}</Button>{(item.at.standing !== "free" || item.access.features.length > 0) && <Button variant="ghost" className="text-destructive" disabled={readOnly} onClick={() => setEnding(true)}>End access now</Button>}</div></div>
     </div>
-    <AlertDialog open={ending} onOpenChange={setEnding}><AlertDialogContent className="workspace-shell"><AlertDialogHeader><AlertDialogTitle>Move {item.name} to Free today?</AlertDialogTitle><AlertDialogDescription>They lose their plan, any extra features and the rest of a trial straight away. What they've saved stays. This doesn't refund a payment.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep the plan</AlertDialogCancel><AlertDialogAction onClick={() => void write({ plan: "free", features: [], expiresAt: null, keepTrial: false }, `${item.name} is now on Free`)}>Move to Free</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={ending} onOpenChange={setEnding}><AlertDialogContent className="workspace-shell"><AlertDialogHeader><AlertDialogTitle>Move {item.name} to Free today?</AlertDialogTitle><AlertDialogDescription>They lose their plan, any extra features and the rest of a trial straight away. What they've saved stays.{item.sub ? " Their card won't be charged again." : ""} This doesn't refund a payment.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep the plan</AlertDialogCancel><AlertDialogAction onClick={() => void write({ plan: "free", features: [], expiresAt: null, keepTrial: false }, `${item.name} is now on Free`)}>Move to Free</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </SheetContent></Sheet>;
 }
 
@@ -76,6 +81,6 @@ export default function MemberPlans({ data, selected, onSelect, onPay }: { data:
       <span className="text-xs text-muted-foreground sm:text-sm">{item.at.standing === "free" ? item.wants ? `Wants ${planName(config, item.wants)}` : "" : `${planName(config, item.at.plan)}${item.at.ends ? ` until ${shortDay(item.at.ends)}` : ""}`}</span>
       <span className="justify-self-end text-sm font-semibold tabular-nums">{item.cover ? `${rand(item.cover.monthly)}/mo` : ""}</span></button></li>)}</ul>}
       {list.length > show && <button className="w-full border-t border-border p-3 text-sm font-semibold text-primary" onClick={() => setShow(show + 40)}>Show more</button>}</div>
-    {chosen && <PlanSheet key={chosen.uid} item={chosen} onClose={() => onSelect("")} onPay={() => onPay(chosen.uid)} />}
+    {chosen && <PlanSheet key={chosen.uid} item={chosen} onClose={() => onSelect("")} onPay={() => onPay(chosen.uid)} refresh={() => void data.refresh()} />}
   </div>;
 }

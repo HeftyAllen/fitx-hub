@@ -73,7 +73,7 @@
     --primary: var(--t-primary, 165 76% 29%);
     --primary-foreground: var(--t-primary-foreground, 0 0% 100%);
     /* The brand colour when it is used for words and icons. */
-    --primary-ink: var(--t-primary-ink, 165 80% 25%); --accent-ink: var(--t-accent-ink, 165 80% 24%);
+    --primary-ink: var(--t-primary-ink, 165 80% 25%); --accent-ink: var(--t-accent-ink, 165 80% 24%); --destructive-ink: 0 74% 42%;
 
     --secondary: var(--t-secondary, 155 16% 93%);
     --secondary-foreground: var(--t-secondary-foreground, 160 20% 13%);
@@ -128,7 +128,7 @@
 
     --primary: var(--t-primary, 158 63% 62%);
     --primary-foreground: var(--t-primary-foreground, 160 28% 10%);
-    --primary-ink: var(--t-primary-ink, 158 63% 62%); --accent-ink: var(--t-accent-ink, 158 63% 62%);
+    --primary-ink: var(--t-primary-ink, 158 63% 62%); --accent-ink: var(--t-accent-ink, 158 63% 62%); --destructive-ink: 0 92% 74%;
 
     --secondary: var(--t-secondary, 160 12% 15%);
     --secondary-foreground: var(--t-secondary-foreground, 140 12% 94%);

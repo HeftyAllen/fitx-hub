@@ -1,253 +1,70 @@
-import { useEffect, useMemo, useState } from "react";
-import { collection, limit, onSnapshot, orderBy, query } from "@/lib/data/firestore";
-import { db } from "@/lib/firebase";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { AlertCircle, Apple, CheckCircle2, CreditCard, Download, Dumbbell, KeyRound, Search, ShieldCheck, TrendingUp, X, type LucideIcon } from "lucide-react";
 import Papa from "papaparse";
+import { collection, limit, orderBy, query } from "@/lib/data/firestore";
+import { db } from "@/lib/firebase";
+import { useAdmin } from "@/hooks/useAdmin";
+import { useRows } from "@/hooks/useRows";
 import { activityLabel } from "@/lib/activity";
-import { ROLE_META, type AdminRole } from "@/lib/permissions";
-import {
-  Activity, Users, Dumbbell, UtensilsCrossed, ShieldCheck, LifeBuoy,
-  Download, RefreshCw, Search, Clock, AlertCircle, TrendingUp, Trophy, UserCog,
-} from "lucide-react";
+import { faults, KINDS, kindOf, peoplePerDay, sentence, visits, type Kind, type TrailEvent, type Visit } from "@/lib/activity-trail";
+import { timestampMillis } from "@/lib/community";
+import { ago } from "@/lib/social";
+import { countOf } from "@/lib/units";
+import AdminHeader from "@/components/admin/AdminHeader";
+import AdminTabs from "@/components/admin/AdminTabs";
+import Choice from "@/components/admin/Choice";
+import Person from "@/components/admin/Person";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
-interface LogRow {
-  id: string;
-  userId: string;
-  userEmail?: string;
-  action: string;
-  meta?: any;
-  createdAt?: any;
-}
+const LOOK: Record<Kind, [LucideIcon, string]> = { training: [Dumbbell, "blue"], food: [Apple, "mint"], progress: [TrendingUp, "violet"], account: [KeyRound, "cyan"], community: [CreditCard, "amber"], team: [ShieldCheck, "amber"], fault: [AlertCircle, "rose"] };
+const VIEWS = [["all", "What happened"], ["team", "Team changes"], ["faults", "Faults"]] as const;
+const DAY = 864e5, PAGE = 500;
+const time = (at: number) => new Date(at).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
+const since = (at: number) => { const text = ago(new Date(at).toISOString()); return / (min|h|d)$/.test(text) ? `${text} ago` : text; };
+const dayName = (at: number) => { const now = new Date(), day = new Date(at), gap = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime()) / DAY); return gap === 0 ? "Today" : gap === 1 ? "Yesterday" : day.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" }); };
 
-const GROUP_META: Record<string, { icon: any; tone: string; label: string }> = {
-  auth:     { icon: ShieldCheck,      tone: "text-primary",     label: "Sign-ins" },
-  workout:  { icon: Dumbbell,         tone: "text-primary",     label: "Workouts" },
-  plan:     { icon: Dumbbell,         tone: "text-primary",     label: "Plans" },
-  meal:     { icon: UtensilsCrossed,  tone: "text-tone-mint", label: "Nutrition" },
-  admin:    { icon: ShieldCheck,      tone: "text-tone-amber",   label: "Team" },
-  library:  { icon: Activity,         tone: "text-tone-violet",  label: "Library" },
-  progress: { icon: TrendingUp,       tone: "text-tone-mint",    label: "Progress" },
-  record:   { icon: Trophy,           tone: "text-tone-amber",  label: "Records" },
-  account:  { icon: UserCog,          tone: "text-primary",     label: "Accounts" },
-  app:      { icon: AlertCircle,      tone: "text-destructive", label: "Faults" },
-  support:  { icon: LifeBuoy,         tone: "text-tone-rose",    label: "Support" },
-};
+const groupDays = (list: Visit[]) => list.reduce<Record<string, Visit[]>>((days, visit) => { (days[dayName(visit.to)] ??= []).push(visit); return days; }, {});
 
-function groupOf(action: string) { return action.split(".")[0]; }
-function metaOf(action: string) {
-  return GROUP_META[groupOf(action)] ?? { icon: Activity, tone: "text-muted-foreground", label: groupOf(action) };
-}
-/** Only the details a person can use. Record numbers stay in the CSV. */
-function detailOf(row: LogRow) {
-  const meta = row.meta ?? {};
-  if (row.action === "app.error") return `${meta.message ?? "Unknown fault"}${meta.page ? ` on ${meta.page}` : ""}`;
-  return [meta.title, meta.role && `Role: ${ROLE_META[meta.role as AdminRole]?.label ?? meta.role}`, meta.plan && `Plan: ${meta.plan}`, meta.category].filter(Boolean).join(", ");
-}
-function relative(d?: Date) {
-  if (!d) return "—";
-  const s = Math.floor((Date.now() - d.getTime()) / 1000);
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
-function dayKey(d?: Date) {
-  if (!d) return "Unknown";
-  const t = new Date(); t.setHours(0, 0, 0, 0);
-  const y = new Date(t); y.setDate(y.getDate() - 1);
-  if (d >= t) return "Today";
-  if (d >= y) return "Yesterday";
-  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-}
-
+/** Who did what, told as short visits instead of a wall of events. Faults and team changes have their own lists. */
 export default function AdminActivity() {
-  const [rows, setRows] = useState<LogRow[]>([]);
-  const [search, setSearch] = useState("");
-  const [groupFilter, setGroupFilter] = useState("");
-  const [live, setLive] = useState(true);
-  const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const unsub = onSnapshot(
-      query(collection(db, "activityLogs"), orderBy("createdAt", "desc"), limit(500)),
-      (snap) => {
-        if (!live) return;
-        setRows(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) })));
-        setLoading(false); setFailed(false);
-      },
-      () => { setFailed(true); setLoading(false); },
-    );
-    return unsub;
-  }, [live]);
-
-  const enriched = useMemo(
-    () => rows.map(r => ({ ...r, date: r.createdAt?.toDate?.() as Date | undefined })),
-    [rows],
-  );
-
-  const filtered = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    return enriched.filter(r =>
-      (!groupFilter || groupOf(r.action) === groupFilter) &&
-      (!q || r.userEmail?.toLowerCase().includes(q) || r.userId.includes(q) || activityLabel(r.action).toLowerCase().includes(q) || (r.action === "app.error" && String(r.meta?.message ?? "").toLowerCase().includes(q)))
-    );
-  }, [enriched, search, groupFilter]);
-
-  const groups = useMemo(
-    () => Array.from(new Set(rows.map(r => groupOf(r.action)))).sort(),
-    [rows],
-  );
-
-  /* ── stats ── */
-  const now = Date.now();
-  const last24 = enriched.filter(r => r.date && now - r.date.getTime() < 864e5);
-  const activeUsers = new Set(last24.map(r => r.userId)).size;
-  const errors = enriched.filter(r => r.action === "app.error").length;
-  const perDay = useMemo(() => {
-    const buckets = Array.from({ length: 14 }, () => 0);
-    enriched.forEach(r => {
-      if (!r.date) return;
-      const idx = 13 - Math.floor((now - r.date.getTime()) / 864e5);
-      if (idx >= 0 && idx < 14) buckets[idx]++;
-    });
-    return buckets;
-  }, [enriched, now]);
-  const peak = Math.max(1, ...perDay);
-
-  function exportCsv() {
-    const csv = Papa.unparse(filtered.map(r => ({
-      time: r.date?.toISOString() ?? "",
-      user: r.userEmail ?? r.userId,
-      what: activityLabel(r.action),
-      action: r.action,
-      meta: JSON.stringify(r.meta ?? {}),
-    })));
-    const blob = new Blob([csv], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `activity-${Date.now()}.csv`;
-    a.click();
-  }
-
-  /* group rows by day for the timeline */
-  const byDay = useMemo(() => {
-    const map = new Map<string, typeof filtered>();
-    filtered.forEach(r => {
-      const k = dayKey(r.date);
-      if (!map.has(k)) map.set(k, [] as any);
-      (map.get(k) as any).push(r);
-    });
-    return Array.from(map.entries());
-  }, [filtered]);
-
-  const stats = [
-    { label: "Events (24h)", value: last24.length, icon: Activity, tone: "text-primary" },
-    { label: "Active users (24h)", value: activeUsers, icon: Users, tone: "text-primary" },
-    { label: "Events loaded", value: rows.length, icon: Clock, tone: "text-tone-violet" },
-    { label: "Faults", value: errors, icon: AlertCircle, tone: errors ? "text-destructive" : "text-muted-foreground" },
-  ];
-
-  return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight">Activity trail</h1>
-          <p className="text-sm text-muted-foreground">
-            What members and your team did, and anything that broke. Shows the newest 500 events.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant={live ? "default" : "outline"} size="sm" onClick={() => setLive(l => !l)}>
-            <RefreshCw size={14} className={`mr-1 `} /> {live ? "Live" : "Paused"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={exportCsv}><Download size={14} className="mr-1" /> CSV</Button>
-        </div>
-      </header>
-
-      {/* stat strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {stats.map(s => (
-          <Card key={s.label} className="p-4">
-            <s.icon size={16} className={s.tone} />
-            <div className="text-2xl font-black mt-2">{loading ? "…" : s.value}</div>
-            <div className="text-xs text-muted-foreground">{s.label}</div>
-          </Card>
-        ))}
-      </div>
-
-      {/* 14-day sparkline */}
-      <Card className="p-5">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-sm font-bold">Last 14 days</p>
-          <span className="text-xs text-muted-foreground">peak {peak}</span>
-        </div>
-        <div className="flex items-end gap-1.5 h-24">
-          {perDay.map((v, i) => (
-            <motion.div key={i} initial={{ height: 0 }} animate={{ height: `${(v / peak) * 100}%` }}
-              transition={{ delay: i * 0.02, type: "spring", damping: 18 }}
-              title={`${v} events`}
-              className="flex-1 rounded-t-md bg-gradient-to-t from-primary/30 to-primary min-h-[3px]" />
-          ))}
-        </div>
-      </Card>
-
-      {/* filters */}
-      <Card className="p-3 flex flex-wrap gap-2 items-center">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search a person or an action…" className="pl-9" />
-        </div>
-        <div className="flex gap-1 flex-wrap">
-          <Button size="sm" variant={!groupFilter ? "default" : "outline"} onClick={() => setGroupFilter("")}>All</Button>
-          {groups.map(g => {
-            const m = metaOf(g);
-            return (
-              <Button key={g} size="sm" variant={groupFilter === g ? "default" : "outline"}
-                className="gap-1" onClick={() => setGroupFilter(g)}>
-                <m.icon size={12} /> {m.label}
-              </Button>
-            );
-          })}
-        </div>
-      </Card>
-
-      {/* timeline */}
-      {byDay.length === 0 ? (
-        <Card className="p-10 text-center text-sm text-muted-foreground">
-          {loading ? "Loading events…" : failed ? "Activity could not load. Check your connection." : "No events match your filters yet."}
-        </Card>
-      ) : byDay.map(([day, items]) => (
-        <div key={day} className="space-y-2">
-          <div className="flex items-center gap-2 sticky top-[72px] z-10 py-1 bg-background/85 backdrop-blur">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{day}</span>
-            <Badge variant="outline" className="text-[10px]">{items.length}</Badge>
-          </div>
-          <Card className="divide-y divide-border overflow-hidden">
-            {items.slice(0, 200).map(r => {
-              const m = metaOf(r.action);
-              return (
-                <div key={r.id} className="flex items-start gap-3 px-4 py-3 hover:bg-secondary/40 transition-colors">
-                  <div className={`mt-0.5 h-8 w-8 rounded-xl bg-secondary flex items-center justify-center shrink-0 ${m.tone}`}>
-                    <m.icon size={14} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold">{activityLabel(r.action)}</span>
-                      <span className="text-xs text-muted-foreground truncate">{r.userEmail ?? "Deleted account"}</span>
-                    </div>
-                    {detailOf(r) && <p className="mt-0.5 truncate text-xs text-muted-foreground">{detailOf(r)}</p>}
-                  </div>
-                  <span className="text-[11px] text-muted-foreground whitespace-nowrap">{relative(r.date)}</span>
-                </div>
-              );
-            })}
-          </Card>
-        </div>
-      ))}
-    </div>
-  );
+  const { sections } = useAdmin(), [params, setParams] = useSearchParams(), [days, setDays] = useState<"1" | "7" | "30">("7"), [size, setSize] = useState(PAGE), [search, setSearch] = useState(""), [kind, setKind] = useState<Kind | "">(""), [only, setOnly] = useState(""), [show, setShow] = useState(40);
+  const view = VIEWS.find(([id]) => id === params.get("view"))?.[0] ?? "all", person = params.get("person") ?? "";
+  const go = (change: Record<string, string>) => { const next = { view, person, ...change }; setShow(40); setParams(Object.fromEntries(Object.entries(next).filter(([key, value]) => value && !(key === "view" && value === "all"))), { replace: true }); };
+  const start = useMemo(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (Number(days) - 1)).getTime(); }, [days]);
+  const log = useRows(`trail:${size}`, () => query(collection(db, "activityLogs"), orderBy("createdAt", "desc"), limit(size)));
+  const people = useRows("trail-people", () => collection(db, "users"));
+  const who = useMemo(() => new Map(people.rows.map(row => [row.id, { name: String(row.name || row.email || ""), photo: row.photoURL as string | undefined, here: timestampMillis(row.lastLoginAt) > Date.now() - 5 * 60_000 }])), [people.rows]);
+  const names = (uid: string) => who.get(uid)?.name || undefined, nameOf = (uid: string, email?: string | null) => names(uid) ?? email ?? "Deleted account";
+  const loaded = useMemo<TrailEvent[]>(() => log.rows.map(row => ({ id: row.id, userId: row.userId, userEmail: row.userEmail, action: row.action, meta: row.meta, at: timestampMillis(row.createdAt) || Date.now() })), [log.rows]);
+  const events = useMemo(() => loaded.filter(event => event.at >= start), [loaded, start]);
+  const wanted = search.trim().toLowerCase();
+  const matching = events.filter(event => (!person || event.userId === person || event.meta?.uid === person || event.meta?.memberId === person) && (!only || new Date(event.at).toDateString() === only) && (view === "all" ? !kind || kindOf(event.action) === kind : view === "team" ? kindOf(event.action) === "team" : event.action === "app.error")
+    && (!wanted || `${nameOf(event.userId, event.userEmail)} ${event.userEmail ?? ""} ${sentence(event, names)} ${activityLabel(event.action)} ${event.action === "app.error" ? `${event.meta?.message} ${event.meta?.page}` : ""}`.toLowerCase().includes(wanted)));
+  const chart = peoplePerDay(events, Number(days)), peak = Math.max(1, ...chart.map(item => item.people)), problems = faults(events), oldest = loaded.at(-1)?.at ?? 0, full = loaded.length === size && oldest > start;
+  const stories = visits(matching, names), shown = stories.slice(0, show), broken = faults(matching);
+  const openTo = (uid: string) => sections.includes("users") && who.has(uid) ? `/admin/users?member=${uid}` : "";
+  const download = () => {
+    const csv = Papa.unparse(matching.map(event => ({ Time: new Date(event.at).toISOString(), Person: nameOf(event.userId, event.userEmail), Email: event.userEmail ?? "", What: sentence(event, names), Details: event.action === "app.error" ? `${event.meta?.message ?? ""} ${event.meta?.page ?? ""}`.trim() : event.meta?.title ?? "", Event: event.action })), { escapeFormulae: true });
+    const link = document.createElement("a"), url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv" })); link.href = url; link.download = "activity.csv"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const nameButton = (uid: string, email?: string | null) => <button key={uid} className="min-h-7 max-w-full truncate text-left font-bold hover:underline" onClick={() => go({ person: uid })}>{nameOf(uid, email)}</button>;
+  return <div className="space-y-6">
+    <AdminHeader title="Activity trail" actions={<Button variant="outline" className="gap-2" disabled={!matching.length} onClick={download}><Download size={15} />Download</Button>}>What members and your team did, and anything that broke. New activity appears by itself.</AdminHeader>
+    <section aria-label="People each day" className="workspace-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm font-bold">{days === "1" ? `${countOf(chart[0].people, "person", "people")} in the app today` : "People in the app each day"}</h2><div className="w-60"><Choice hideLabel label="How far back" value={days} options={[["1", "Today"], ["7", "7 days"], ["30", "30 days"]] as const} onChange={value => { setDays(value); setSize(PAGE); setOnly(""); setShow(40); }} /></div></div>
+      {days !== "1" && <div className="mt-5 flex h-28 items-end gap-1 sm:gap-1.5">{chart.map(item => { const unknown = full && item.date.getTime() < oldest - DAY, label = item.date.toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }); return <button key={item.day} aria-pressed={only === item.day} aria-label={`${label}: ${unknown ? "not loaded" : countOf(item.people, "person", "people")}`} title={`${label}: ${unknown ? "load older activity to see this day" : countOf(item.people, "person", "people")}`} onClick={() => setOnly(only === item.day ? "" : item.day)} className="group flex h-full min-w-0 flex-1 flex-col justify-end gap-1.5"><span className={`block w-full rounded-t-md transition-colors ${only === item.day ? "bg-[hsl(var(--workspace))]" : item.people ? "bg-[hsl(var(--workspace)/.35)] group-hover:bg-[hsl(var(--workspace)/.6)]" : "bg-secondary"}`} style={{ height: `${Math.max(3, item.people / peak * 80)}%` }} />{days === "7" && <span className="truncate text-xs text-muted-foreground">{item.date.toLocaleDateString("en-ZA", { weekday: "short" })}</span>}</button>; })}</div>}</section>
+    <AdminTabs label="Activity" tabs={VIEWS.map(([id, label]) => [id, id === "faults" && problems.length ? `${label} (${problems.length})` : label] as const)} value={view} onChange={next => go({ view: next })} />
+    <div className="flex flex-wrap items-center gap-3"><div className="relative w-full sm:w-72"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input aria-label="Search activity" placeholder="Search a person or what they did" className="pl-9" value={search} onChange={event => { setSearch(event.target.value); setShow(40); }} /></div>
+      {view === "all" && <select aria-label="Kind of activity" className="admin-select !w-auto" value={kind} onChange={event => { setKind(event.target.value as Kind | ""); setShow(40); }}><option value="">Everything</option>{(Object.keys(KINDS) as Kind[]).map(id => <option key={id} value={id}>{KINDS[id]}</option>)}</select>}
+      {person && <span className="flex items-center gap-1 rounded-full bg-secondary py-1 pl-3 pr-1 text-sm">Only {nameOf(person)}{openTo(person) && <Link to={openTo(person)} className="ml-2 font-semibold workspace-accent">Open</Link>}<Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Show everyone" onClick={() => go({ person: "" })}><X size={14} /></Button></span>}
+      {only && <span className="flex items-center gap-1 rounded-full bg-secondary py-1 pl-3 pr-1 text-sm">{dayName(new Date(only).getTime())}<Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Show every day" onClick={() => setOnly("")}><X size={14} /></Button></span>}</div>
+    {log.error ? <p role="alert" className="workspace-card p-6 text-sm text-destructive">Activity could not load. Check your connection.</p> : log.loading ? <p role="status" className="workspace-card p-6 text-sm text-muted-foreground">Loading activity…</p>
+      : view === "faults" ? !broken.length ? <p className="workspace-card flex items-center gap-2 p-6 text-sm text-muted-foreground"><CheckCircle2 size={18} className="workspace-accent" />Nothing broke in this time.</p>
+        : <ul className="space-y-3">{broken.map(item => <li key={item.key} data-tone="rose" className="workspace-card flex gap-4 p-5"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[hsl(var(--tone)/.13)] text-[hsl(var(--tone))]"><AlertCircle size={18} /></span><div className="min-w-0 flex-1"><p className="break-words font-semibold">{item.message}</p><p className="mt-1 text-sm text-muted-foreground">{item.page ? `On ${item.page}. ` : ""}{countOf(item.people.length, "person", "people")}, {countOf(item.count, "time")}. Last seen {since(item.last)}{item.count > 1 ? `, first ${since(item.first)}` : ""}.</p><p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">{item.people.slice(0, 5).map(uid => nameButton(uid))}{item.people.length > 5 && <span className="text-muted-foreground">and {item.people.length - 5} more</span>}</p></div></li>)}</ul>
+      : !shown.length ? <p className="workspace-card p-10 text-center text-sm text-muted-foreground">{view === "team" ? "Your team hasn't changed anything in this time." : "Nothing matches. Try a longer time or a different search."}</p>
+      : <div className="space-y-6">{Object.entries(groupDays(shown)).map(([day, list]) => <section key={day} aria-label={day}><h2 className="mb-2 text-sm font-bold text-muted-foreground">{day}</h2><div className="workspace-card divide-y divide-border">{list.map(visit => { const them = who.get(visit.userId); return <article key={visit.id} className="flex gap-4 px-4 py-3.5 sm:px-5"><Person name={nameOf(visit.userId, visit.userEmail)} photo={them?.photo} here={them?.here} /><div className="min-w-0 flex-1"><div className="flex items-baseline justify-between gap-3"><p className="min-w-0 truncate text-sm">{nameButton(visit.userId, visit.userEmail)}</p><time className="shrink-0 text-xs text-muted-foreground" dateTime={new Date(visit.to).toISOString()}>{time(visit.from) === time(visit.to) ? time(visit.to) : `${time(visit.from)} to ${time(visit.to)}`}</time></div>
+        <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1">{visit.lines.map(line => { const [Icon, tone] = LOOK[line.kind], fault = line.event.action === "app.error"; return <li key={line.event.id} data-tone={tone} className={`flex items-start gap-2 text-sm ${fault || view === "team" ? "w-full" : ""}`}><Icon size={15} className="mt-0.5 shrink-0 text-[hsl(var(--tone))]" /><span className="min-w-0 break-words"><span>{line.text[0].toUpperCase()}{line.text.slice(1)}</span>{line.count > 1 && <span className="font-semibold"> {line.count} times</span>}{fault && <span className="block text-xs text-muted-foreground">{line.event.meta?.message ?? "Unknown fault"}{line.event.meta?.page ? ` on ${line.event.meta.page}` : ""}</span>}{view === "team" && visit.lines.length > 1 && <span className="text-xs text-muted-foreground"> at {time(line.at)}</span>}</span></li>; })}</ul></div></article>; })}</div></section>)}</div>}
+    {view !== "faults" && stories.length > show ? <Button variant="outline" className="w-full" onClick={() => setShow(show + 40)}>Show more</Button> : full && !log.loading && <Button variant="outline" className="w-full" onClick={() => setSize(size + PAGE)}>Load older activity</Button>}
+  </div>;
 }

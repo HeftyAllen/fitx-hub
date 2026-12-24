@@ -25,8 +25,12 @@ export async function eraseMember(uid: string) {
   const photos = () => eraseFiles(ref(storage, `users/${uid}`));
   if (!usingPostgres) { await photos(); await eraseFirestore(db, uid); return; }
   const erase = databaseCall(auth);
+  // A subscription must stop before the account goes, or the card would keep being charged.
+  const { payments } = await import("@/lib/payments");
+  const paying = uid === auth.currentUser?.uid ? !!(await payments.mine())?.sub : (await payments.admin()).subs.some(item => item.uid === uid);
   // Refusals, such as the only administrator leaving, must come before anything is deleted.
   await erase("fitx_erase_member", { p_uid: uid, p_check: true });
+  if (paying) await payments.cancel(uid);
   await photos();
   // The copy left behind in Firestore by the move. The app no longer reads it, so a refusal must not stop the deletion.
   try { await eraseFirestore((await import("firebase/firestore")).getFirestore(auth.app), uid); } catch (error) { console.warn("[erase] old Firestore copy", error); }

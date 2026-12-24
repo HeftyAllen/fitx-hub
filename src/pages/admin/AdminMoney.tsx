@@ -23,7 +23,7 @@ export default function AdminMoney() {
     {tab === "members" && <MemberPlans data={data} selected={params.get("member") ?? ""} onSelect={uid => go("members", uid)} onPay={member => setRecording({ member })} />}
     {tab === "book" && <MoneyBook data={data} onRecord={() => setRecording({})} />}
     {tab === "prices" && <PriceEditor data={data} />}
-    {tab === "connect" && <PaymentSetup onRecord={() => setRecording({})} />}
+    {tab === "connect" && <PaymentSetup data={data} onRecord={() => setRecording({})} />}
     {recording && <RecordEntry data={data} member={recording.member} onClose={() => setRecording(null)} />}
   </div>;
 }

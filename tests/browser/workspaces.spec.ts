@@ -272,6 +272,45 @@ test("money: record a payment, open the plan, spend, cancel and change prices", 
     await page.getByRole("button", { name: "Publish prices" }).click(); await member.goto("/membership"); await expect(member.getByRole("region", { name: "Pro plan" })).toContainText("R120 / month"); await expect(member.getByRole("region", { name: "Pro plan" })).toContainText("R1,080 a year");
   } finally { await other.close(); }
 });
+test("members pay by card, come back to an open plan, and can stop it", async ({ page }) => {
+  const ref = "fitx-0a1b2c3d-1111-4222-8333-444455556666", asked: Record<string, unknown>[] = []; let mine: Record<string, unknown> = { open: true, test: true, sub: null };
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { recipes: { mode: "premium", requiredPlan: "plus" } } }));
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "memberAccess", identities.member), { plan: "free", features: [], expiresAt: null, trialStartedAt: null, updatedAt: Timestamp.now(), updatedBy: identities.admin }));
+  await page.route("**/rpc/fitx_pay_mine", route => route.fulfill({ json: mine }));
+  await page.route("**/functions/v1/paystack", route => { const body = route.request().postDataJSON(); asked.push(body); if (body.action === "checkout") return route.fulfill({ json: { url: `${new URL(page.url()).origin}/?trxref=${ref}&reference=${ref}` } }); if (body.action === "confirm") { mine = { ...mine, sub: { plan: "plus", months: 12, cents: 99000, status: "active", next: "2027-12-24T10:00:00Z", card: "visa ending 4081" } }; return route.fulfill({ json: { status: "paid" } }); } mine = { ...mine, sub: { ...(mine.sub as object), status: "non-renewing" } }; return route.fulfill({ json: { stopped: 1 } }); });
+  await login(page, "member"); await page.goto("/membership");
+  await page.getByRole("radio", { name: /^Yearly, 2 months free/ }).click(); const pro = page.getByRole("region", { name: "Pro plan" }); await expect(pro).toContainText("R990 / year"); await expect(pro).toContainText("R82.50 a month");
+  await pro.getByRole("button", { name: "Get Pro" }).click(); const dialog = page.getByRole("alertdialog"); await expect(dialog).toContainText("You pay R990 today, then the same every year until you stop."); await expect(dialog).toContainText("Test mode");
+  await dialog.getByRole("button", { name: "Continue to payment" }).click();
+  await expect(page.getByText("Payment received. Your plan is open.")).toBeVisible(); expect(asked[0]).toMatchObject({ action: "checkout", plan: "plus", months: 12, back: `${new URL(page.url()).origin}/` }); expect(asked[1]).toEqual({ action: "confirm", reference: ref });
+  const card = page.getByRole("region", { name: "Your card payment" }); await expect(card).toContainText("R990 every year"); await expect(card).toContainText("visa ending 4081"); await expect(pro.getByRole("button", { name: "Pay yearly instead" })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.screenshot({ path: "test-results/membership-card-phone.png", fullPage: true });
+  await card.getByRole("button", { name: "Stop renewing" }).click(); await page.getByRole("alertdialog").getByRole("button", { name: "Stop renewing" }).click(); await expect(card).toContainText("Pro won't renew");
+  mine = { open: false, test: true, sub: null }; await page.goto("/membership"); await expect(page.getByRole("region", { name: "Pro plan" }).getByRole("link", { name: "Ask about Pro" })).toBeVisible();
+});
+test("the team page adds, changes and removes people, and opens one member", async ({ page, browser }) => {
+  test.setTimeout(90000); await login(page, "admin"); await page.goto("/admin/users"); const other = await browser.newContext(), member = await other.newPage();
+  try {
+    await page.getByRole("button", { name: /member@fitx.test/ }).click(); const sheet = page.getByRole("dialog"); await expect(sheet.getByRole("region", { name: "Plan" })).toContainText("Free"); await expect(sheet.getByRole("region", { name: "About them" })).not.toContainText("Loading"); await expect(sheet.getByText(/could not load/)).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Suspend" }).click(); await page.getByRole("alertdialog").getByRole("button", { name: "Suspend" }).click(); await expect(sheet.getByText("Suspended", { exact: true })).toBeVisible(); await sheet.getByRole("button", { name: "Let them back in" }).click(); await expect(sheet.getByRole("button", { name: "Suspend" })).toBeVisible();
+    await expect(sheet.getByRole("region", { name: "Lately" })).toBeVisible(); await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: /^Team/ }).click(); await expect(page.getByRole("region", { name: "Coach" })).toContainText("coach@fitx.test"); await page.screenshot({ path: "test-results/team.png", fullPage: true });
+    await page.getByRole("button", { name: "Add someone" }).click(); const add = page.getByRole("dialog"); await add.getByLabel("Who").fill("member2"); await add.getByRole("button", { name: /member2@fitx.test/ }).click(); await add.getByRole("radio", { name: /^Analyst/ }).click(); await add.getByRole("button", { name: "Send invitation" }).click(); await expect(add).toHaveCount(0);
+    await login(member, "member2"); await expect(member.getByText("Join the team", { exact: true })).toBeVisible(); await member.getByRole("button", { name: "Accept", exact: true }).click();
+    const analysts = page.getByRole("region", { name: "Analyst" }); await expect(analysts).toContainText("member2@fitx.test"); await analysts.getByRole("button", { name: /member2@fitx.test/ }).click();
+    await sheet.getByRole("button", { name: "Change role" }).click(); await sheet.getByRole("radio", { name: /^Coach/ }).click(); await sheet.getByRole("button", { name: "Save role" }).click(); await expect(page.getByRole("region", { name: "Coach", exact: true, includeHidden: true }).first()).toContainText("member2@fitx.test");
+    await sheet.getByRole("button", { name: "Take off the team" }).click(); await page.getByRole("alertdialog").getByRole("button", { name: "Take off the team" }).click(); await page.goto("/admin/users"); await expect(page.getByRole("button", { name: /member2@fitx.test/ })).toBeVisible();
+    await page.goto("/admin/users?show=staff"); await page.getByRole("button", { name: /admin@fitx.test/ }).click(); await expect(sheet.getByRole("button", { name: /Delete|Suspend|Change role/ })).toHaveCount(0);
+  } finally { await other.close(); }
+});
+test("the activity trail groups a visit, counts repeats and gathers the same fault", async ({ page }) => {
+  await env.withSecurityRulesDisabled(async ctx => { const add = (id: string, userId: string, action: string, minutes: number, meta: object = {}) => setDoc(doc(ctx.firestore(), "activityLogs", id), { userId, userEmail: "x@fitx.test", action, meta, createdAt: Timestamp.fromMillis(Date.now() - minutes * 6e4) });
+    for (const i of [1, 2, 3]) await add(`m${i}`, identities.member, "meal.log", i / 10); await add("f1", identities.member, "app.error", 1, { message: "Chart exploded", page: "/progress" }); await add("f2", identities.member2, "app.error", 1, { message: "Chart exploded", page: "/progress" }); await add("t1", identities.admin, "admin.role.change", 1, { uid: identities.member, role: "coach" }); });
+  await login(page, "admin"); await page.goto("/admin/activity");
+  await expect(page.getByText("Logged food 3 times")).toBeVisible(); await page.screenshot({ path: "test-results/activity.png", fullPage: true });
+  await page.getByRole("tab", { name: /^Faults/ }).click(); const fault = page.getByRole("listitem").filter({ hasText: "Chart exploded" }).first(); await expect(fault).toContainText("2 people, 2 times"); await fault.getByRole("button", { name: "Alex Member" }).click(); await expect(page.getByText("Only Alex Member")).toBeVisible();
+  await page.getByRole("tab", { name: "Team changes" }).click(); await expect(page.getByText("Made Alex Member a coach")).toBeVisible(); await page.getByRole("link", { name: "Open", exact: true }).click(); await expect(page.getByRole("dialog").getByRole("heading", { name: "Alex Member" })).toBeVisible();
+});
 test("feature access says who would lose a feature before anything is published", async ({ page }) => {
   await login(page, "admin"); await page.goto("/admin/features");
   await page.getByRole("radiogroup", { name: "Who gets Nutrition" }).getByRole("radio", { name: "Premium" }).click();

@@ -26,7 +26,7 @@ export async function createDatabase(name: string, fresh = true) {
     const db = await pool.connect();
     try {
       await db.query("begin"); await db.query("set local role anon");
-      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims ?? (uid ? { iss: issuer, sub: uid } : { role: "anon" }))]);
+      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims ?? (uid ? { iss: issuer, sub: uid, email: `${uid}@test.dev` } : { role: "anon" }))]);
       const keys = Object.keys(args), json = new Set(["filters", "ordering", "after_values", "writes", "rows"]);
       const result = await db.query(`select public.${name}(${keys.map((key, i) => `${key} => $${i + 1}${json.has(key) ? "::jsonb" : ""}`).join(", ")}) as value`,
         keys.map(key => json.has(key) && args[key] !== null && typeof args[key] !== "string" ? JSON.stringify(args[key]) : args[key]));

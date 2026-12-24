@@ -52,6 +52,6 @@ export default function PriceEditor({ data }: { data: Money }) {
         <div className="flex items-center justify-between gap-4"><div><Label htmlFor="show-plans">Show the paid plans while everything is free</Label><p className="mt-1 text-xs text-muted-foreground">Members can ask to be told when a plan opens.</p></div><Switch id="show-plans" checked={m.showFuturePlans} disabled={readOnly} onCheckedChange={showFuturePlans => edit({ showFuturePlans })} /></div></div>
       <div className="space-y-4"><div className="space-y-2"><Label htmlFor="plans-heading">Heading on the plans page</Label><Input id="plans-heading" maxLength={120} value={m.paywallTitle} disabled={readOnly} onChange={event => edit({ paywallTitle: event.target.value })} /></div><div className="space-y-2"><Label htmlFor="plans-description">Line under it</Label><Textarea id="plans-description" rows={2} maxLength={400} value={m.paywallDescription} disabled={readOnly} onChange={event => edit({ paywallDescription: event.target.value })} /></div></div>
     </section>
-    <p className="text-sm text-muted-foreground">A new price applies to the next payment. Time that members have already paid for doesn't change.</p>
+    <p className="text-sm text-muted-foreground">A new price is for new payments. Members who already pay by card keep the price they signed up for, and paid time doesn't change.</p>
   </div>;
 }

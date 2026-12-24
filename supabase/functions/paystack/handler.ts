@@ -1,0 +1,139 @@
+/**
+ * Everything between FitX and Paystack. The secret key never leaves this function, prices come from our own settings,
+ * and a message from Paystack is only a hint: the payment is always looked up again before anything is recorded.
+ */
+export interface Env { databaseUrl: string; serviceKey: string; fetch: typeof fetch; wait?: (ms: number) => Promise<void> }
+type Json = Record<string, any>;
+const API = "https://api.paystack.co";
+/** Where Paystack may send people back to. Add the address here when the app gets its own domain. */
+const HOMES = /^(https:\/\/heftyallen\.github\.io\/fitx-hub\/|http:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/)$/;
+const HEADERS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+class Refused extends Error { constructor(public status: number, public code: string) { super(code); } }
+
+/** The price in cents, read the same way the app reads "R99 / month". Null when it isn't a price. */
+export function priceCents(membership: Json, plan: "plus" | "pro", months: 1 | 12): number | null {
+  const text = String(membership[plan === "plus" ? "plusPrice" : "proPrice"] ?? (plan === "plus" ? "R99 / month" : "R199 / month"));
+  const found = /^R\s?(\d[\d\s,]*(?:\.\d{1,2})?)\s*(?:\/|per|a)\s*mo(?:nth)?$/i.exec(text.trim());
+  const monthly = found ? Math.round(Number(found[1].replace(/[\s,]/g, "")) * 100) : 0, year = Number(membership.yearMonths ?? 10);
+  return monthly > 0 ? months === 1 ? monthly : monthly * (Number.isInteger(year) && year >= 1 && year <= 12 ? year : 10) : null;
+}
+export async function signature(secret: string, body: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)))].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+const same = (a: string, b: string) => { let different = a.length ^ b.length; for (let i = 0; i < a.length; i++) different |= a.charCodeAt(i) ^ (b.charCodeAt(i) || 0); return different === 0; };
+const cardName = (card: Json | null | undefined) => card?.last4 ? `${String(card.brand || card.card_type || "Card").trim().split(" ")[0]} ending ${card.last4}` : "";
+const planCode = (value: Json) => typeof value.plan === "string" ? value.plan : value.plan?.plan_code ?? value.plan_object?.plan_code ?? null;
+
+export async function handle(request: Request, env: Env): Promise<Response> {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: HEADERS });
+  if (request.method !== "POST") return reply(405, { error: "invalid" });
+  const raw = await request.text(), signed = request.headers.get("x-paystack-signature");
+  const rpc = async (name: string, args: unknown, headers: Record<string, string>) => {
+    const response = await env.fetch(`${env.databaseUrl}/rest/v1/rpc/${name}`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(args) });
+    if (!response.ok) { if (response.status === 401 || response.status === 403) throw new Refused(401, "signed-out"); throw new Error(`${name} answered ${response.status}`); }
+    const text = await response.text(); return text ? JSON.parse(text) : null;
+  };
+  const server = (name: string, args: unknown = {}) => rpc(name, args, { Authorization: `Bearer ${env.serviceKey}`, apikey: env.serviceKey });
+  const member = (name: string, args: unknown = {}) => rpc(name, args, { Authorization: request.headers.get("authorization") ?? "", apikey: request.headers.get("apikey") ?? "" });
+  let secret = "", live = false;
+  const unlock = async () => { secret = await server("fitx_pay_key") ?? ""; if (!secret) throw new Refused(503, "not-configured"); live = secret.startsWith("sk_live_"); };
+  const paystack = async (method: "GET" | "POST", path: string, body?: unknown): Promise<Json> => {
+    const response = await env.fetch(`${API}${path}`, { method, headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const answer = await response.json().catch(() => ({})) as Json;
+    if (response.status === 401) throw new Refused(503, "wrong-key");
+    if (!response.ok || answer.status !== true) { console.error(`Paystack ${method} ${path.split("?")[0].replace(/[A-Z]+_\w+/g, "…")} answered ${response.status}: ${String(answer.message ?? "").slice(0, 160)}`); throw Object.assign(new Refused(502, "unavailable"), { missing: response.status === 404 || response.status === 400 }); }
+    return answer.data ?? {};
+  };
+  const stop = async (list: { code: string; token: string }[]) => {
+    for (const { code, token } of list) {
+      // Already stopped on their side is fine. The lookup afterwards decides, not this answer.
+      await paystack("POST", "/subscription/disable", { code, token }).catch(error => { if (!(error as { missing?: boolean }).missing) throw error; });
+      const now = await paystack("GET", `/subscription/${encodeURIComponent(code)}`);
+      if (now.status === "active" || now.status === "attention") throw new Refused(502, "unavailable");
+      await keep(now);
+    }
+  };
+  /** Saves how a subscription stands now. Answers whose it is, or null when it isn't ours. */
+  const keep = async (sub: Json): Promise<string | null> => {
+    const args = { p_live: live, p_code: sub.subscription_code, p_token: sub.email_token ?? "", p_customer: sub.customer?.customer_code ?? "", p_plan_code: planCode(sub) ?? "", p_status: sub.status, p_next: sub.next_payment_date ?? null, p_card: cardName(sub.authorization), p_started: sub.createdAt ?? sub.created_at ?? null };
+    return await server("fitx_pay_sub", args);
+  };
+  /** Nobody pays for two plans: only the subscription they started last keeps going. */
+  const replaced = async (uid: string) => stop(await server("fitx_pay_subs", { p_uid: uid, p_live: live, p_replaced: true }));
+  const settle = async (reference: string) => {
+    const paid = await paystack("GET", `/transaction/verify/${encodeURIComponent(reference)}`);
+    if (paid.status !== "success") return { result: String(paid.status ?? "pending"), paid };
+    const done = await server("fitx_pay_settle", { p_ref: paid.reference, p_live: live, p_cents: Number(paid.amount), p_currency: paid.currency, p_customer: paid.customer?.customer_code ?? "", p_plan_code: planCode(paid), p_method: String(paid.channel ?? "card").slice(0, 20) }) as Json;
+    return { ...done, result: done.result as string, paid } as Json & { result: string; paid: Json };
+  };
+  const theirs = async (paid: Json): Promise<Json[]> => { const list = await paystack("GET", `/subscription?perPage=50&customer=${encodeURIComponent(String(paid.customer?.id ?? ""))}`); return Array.isArray(list) ? list : []; };
+  /** After a payment: picks up the subscription Paystack made for it, and ends the ones it replaced. */
+  const follow = async (done: Json & { paid: Json }) => {
+    if (!done.paid.customer?.id) return;
+    const subs = await theirs(done.paid);
+    if (done.result === "gone") { await stop(subs.filter(item => item.status === "active" || item.status === "attention").map(item => ({ code: item.subscription_code, token: item.email_token }))); return; }
+    for (const sub of subs) await keep(sub);
+    if (done.uid) await replaced(done.uid);
+    return subs.some(sub => sub.status === "active");
+  };
+
+  try {
+    if (signed !== null) {
+      await unlock();
+      if (!same(await signature(secret, raw), signed)) return reply(401, { error: "invalid" });
+      const event = JSON.parse(raw) as { event?: string; data?: Json }, data = event.data ?? {};
+      await server("fitx_pay_heard");
+      if (event.event === "charge.success" && data.reference) { const done = await settle(String(data.reference)); if (["paid", "again", "gone"].includes(done.result)) await follow(done); }
+      else if (/^subscription\.(create|disable|not_renew)$/.test(event.event ?? "") && data.subscription_code) { const uid = await keep(await paystack("GET", `/subscription/${encodeURIComponent(String(data.subscription_code))}`)); if (uid) await replaced(uid); }
+      else if (/^invoice\.(update|payment_failed)$/.test(event.event ?? "") && data.subscription?.subscription_code) await keep(await paystack("GET", `/subscription/${encodeURIComponent(String(data.subscription.subscription_code))}`));
+      else if (event.event === "refund.processed" && data.transaction_reference && Number(data.amount) > 0)
+        await server("fitx_pay_refund", { p_ref: String(data.transaction_reference), p_refund: String(data.refund_reference ?? data.id ?? data.transaction_reference), p_live: live, p_cents: Number(data.amount) });
+      return reply(200, { ok: true });
+    }
+    const body = (() => { try { return JSON.parse(raw) as Json; } catch { return null; } })();
+    if (!body || typeof body !== "object") return reply(400, { error: "invalid" });
+    if (body.action === "checkout") {
+      if (!["plus", "pro"].includes(body.plan) || ![1, 12].includes(body.months) || !HOMES.test(String(body.back))) return reply(400, { error: "invalid" });
+      const who = await member("fitx_pay_start", { p_plan: body.plan, p_months: body.months }) as Json;
+      if (who.status !== "ok") return reply(({ "signed-out": 401, closed: 403, already: 409, limit: 429 } as Record<string, number>)[who.status] ?? 400, { error: who.status });
+      const cents = priceCents(who.membership, body.plan, body.months); if (!cents) return reply(409, { error: "no-price" });
+      await unlock();
+      const price = { p_live: live, p_plan: body.plan, p_months: body.months, p_cents: cents };
+      let code = await server("fitx_pay_plan", price) as string | null;
+      if (!code) {
+        const name = `${String(who.membership[body.plan === "plus" ? "plusName" : "proName"] ?? (body.plan === "plus" ? "Pro" : "Premium")).slice(0, 40)} ${body.months === 12 ? "yearly" : "monthly"}`;
+        const made = await paystack("POST", "/plan", { name, amount: cents, interval: body.months === 12 ? "annually" : "monthly", currency: "ZAR" });
+        code = await server("fitx_pay_plan", { ...price, p_code: made.plan_code });
+      }
+      const reference = `fitx-${crypto.randomUUID()}`;
+      await server("fitx_pay_checkout", { p_ref: reference, p_live: live, p_uid: who.uid, p_plan: body.plan, p_months: body.months, p_cents: cents });
+      const page = await paystack("POST", "/transaction/initialize", { email: who.email, amount: String(cents), currency: "ZAR", plan: code, reference, callback_url: body.back, channels: ["card"] });
+      return reply(200, { url: page.authorization_url });
+    }
+    const who = await member("fitx_pay_who") as { uid: string; admin: boolean } | null;
+    if (!who) return reply(401, { error: "signed-out" });
+    if (body.action === "check") { if (!who.admin) return reply(403, { error: "denied" }); await unlock(); await paystack("GET", "/plan?perPage=1"); return reply(200, { live }); }
+    if (body.action === "confirm") {
+      if (!/^fitx-[0-9a-f-]{36}$/.test(String(body.reference))) return reply(400, { error: "invalid" });
+      await unlock(); const done = await settle(body.reference);
+      if (!["paid", "again"].includes(done.result)) return reply(200, { status: ["failed", "abandoned", "reversed"].includes(done.result) ? "failed" : "pending" });
+      // Paystack makes the subscription a moment after the payment. If it takes longer, its own message brings it.
+      for (let turn = 0; turn < 3; turn++) { if (await follow(done).catch(() => false)) break; await (env.wait ?? (ms => new Promise(done => setTimeout(done, ms))))(1200); }
+      return reply(200, { status: "paid" });
+    }
+    if (body.action === "cancel" || body.action === "card") {
+      const uid = body.uid && body.uid !== who.uid ? who.admin && body.action === "cancel" ? String(body.uid) : null : who.uid; if (!uid) return reply(403, { error: "denied" });
+      await unlock(); const subs = await server("fitx_pay_subs", { p_uid: uid, p_live: live }) as { code: string; token: string }[];
+      if (body.action === "cancel") { await stop(subs); return reply(200, { stopped: subs.length }); }
+      if (!subs.length) return reply(404, { error: "none" });
+      return reply(200, { url: (await paystack("GET", `/subscription/${encodeURIComponent(subs[0].code)}/manage/link`)).link });
+    }
+    return reply(400, { error: "invalid" });
+  } catch (error) {
+    if (error instanceof Refused) return reply(error.status, { error: error.code });
+    console.error(error instanceof Error ? error.message : "paystack failed");
+    return reply(502, { error: "unavailable" });
+  }
+}

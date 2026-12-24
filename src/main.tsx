@@ -4,10 +4,13 @@ import "./index.css";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 
+import { returnFromPaystack } from "./lib/payments";
+
 const root = document.getElementById("root");
 
 if (!root) throw new Error("App root was not found");
 
+returnFromPaystack();
 createRoot(root).render(
   <ErrorBoundary>
     <ThemeProvider>
