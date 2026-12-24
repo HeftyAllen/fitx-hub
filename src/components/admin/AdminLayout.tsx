@@ -1,279 +1,85 @@
 import { useState } from "react";
-import {
-  Link,
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
-import {
-  LayoutDashboard,
-  Users,
-  FileText,
-  Activity,
-  Megaphone,
-  LifeBuoy,
-  Settings,
-  BarChart3,
-  ArrowUpRight,
-  ShieldCheck,
-  LogOut,
-  Menu,
-  Dumbbell,
-  Sun,
-  Moon,
-  ChevronRight,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Activity, ArrowUpRight, BarChart3, CalendarCheck, Dumbbell, FileText, Flag, Home, Inbox, LifeBuoy, LogOut, Megaphone, Menu, MessagesSquare, Moon, Palette, Settings, SlidersHorizontal, Sun, Users, Wallet, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBrand } from "@/contexts/SiteSettingsContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
-import { ROLE_META, SECTION_PATH, type AdminSection } from "@/lib/permissions";
-import { toast } from "sonner";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { ADMIN_GROUPS, ROLE_META, SECTION_PATH, type AdminRole, type AdminSection } from "@/lib/permissions";
 import SyncStatus from "@/components/SyncStatus";
 import { memberGreetingName } from "@/lib/member-identity";
 import logoFallback from "@/assets/logo-mark.png";
 
-export const SECTION_META: Record<
-  AdminSection,
-  { label: string; icon: LucideIcon; desc: string }
-> = {
-  overview: {
-    label: "My workspace",
-    icon: LayoutDashboard,
-    desc: "Your priorities, in one place",
-  },
-  users: {
-    label: "Members & team",
-    icon: Users,
-    desc: "Manage membership and access",
-  },
-  coaching: {
-    label: "My members",
-    icon: Dumbbell,
-    desc: "Client programmes, classes and coaching check-ins",
-  },
-  community: {
-    label: "Community",
-    icon: Users,
-    desc: "Coach groups, conversations and shared activities",
-  },
-  content: {
-    label: "Plan studio",
-    icon: FileText,
-    desc: "Build and publish training and meal plans",
-  },
-  activity: {
-    label: "Activity trail",
-    icon: Activity,
-    desc: "Review recorded platform activity",
-  },
-  announcements: {
-    label: "Announcements",
-    icon: Megaphone,
-    desc: "Keep the community informed",
-  },
-  support: {
-    label: "Support inbox",
-    icon: LifeBuoy,
-    desc: "Reply to tickets and follow up",
-  },
-  reports: {
-    label: "Reports",
-    icon: BarChart3,
-    desc: "Sign-ups and activity over time",
-  },
-  settings: {
-    label: "Platform settings",
-    icon: Settings,
-    desc: "Branding and platform controls",
-  },
+const SECTIONS: Record<AdminSection, [string, LucideIcon]> = {
+  overview: ["Home", Home], users: ["Members & team", Users], coaching: ["Coach assignments", Dumbbell], community: ["Community", MessagesSquare], content: ["Plan studio", FileText], activity: ["Activity trail", Activity],
+  announcements: ["Announcements", Megaphone], support: ["Support inbox", LifeBuoy], reports: ["Reports", BarChart3], money: ["Money", Wallet], features: ["Feature access", SlidersHorizontal], brand: ["Brand studio", Palette], settings: ["System", Settings],
 };
+/** The same page can be a different job for a different role. */
+const OWN_WORDS: Partial<Record<AdminRole, Partial<Record<AdminSection, [string, LucideIcon]>>>> = {
+  moderator: { overview: ["Review queue", Flag], users: ["Member safety", Users] },
+  staff: { overview: ["Support inbox", Inbox] },
+  coach: { overview: ["Today", CalendarCheck], coaching: ["My members", Dumbbell] },
+  readonly: { overview: ["Insights", BarChart3] },
+};
+/** Five tabs share the width of a phone. */
+const SHORT: Record<string, string> = { "Review queue": "Queue", "Member safety": "Members", "Activity trail": "Activity", "Support inbox": "Support", "Plan studio": "Plans" };
+const section = (id: AdminSection, role?: string | null) => OWN_WORDS[role as AdminRole]?.[id] ?? SECTIONS[id];
+/** One name per page, used by the menu and the page's own heading. */
+export const sectionLabel = (id: AdminSection, role?: string | null) => section(id, role)[0];
 
-/** One name per page, used by the menu, the breadcrumb and the page's own heading. */
-export function sectionLabel(section: AdminSection, role?: string | null) {
-  if (section === "users" && role === "moderator") return "Member safety";
-  if (section === "coaching" && role === "admin") return "Coach assignments";
-  return SECTION_META[section].label;
+function useMe() {
+  const { user, userProfile, logout } = useAuth(), navigate = useNavigate();
+  const name = memberGreetingName(userProfile, user?.displayName) || "Your account";
+  const signOut = async () => { try { await logout(); navigate("/", { replace: true }); } catch { toast.error("Could not sign out. Check your connection and try again."); } };
+  return { name, signOut };
+}
+function Tools({ children }: { children?: React.ReactNode }) {
+  const { theme, toggleTheme } = useTheme();
+  return <div className="flex shrink-0 items-center gap-1.5"><Link to="/dashboard?view=member" aria-label="Member view" className="workspace-member-switch"><Dumbbell size={15} /><span className="hidden sm:inline">Member view</span></Link><SyncStatus compact />
+    <Button variant="ghost" size="icon" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</Button>{children}</div>;
 }
 
-export default function AdminLayout() {
-  const { role, sections } = useAdmin();
-  const { user, userProfile, logout } = useAuth();
-  const name = memberGreetingName(userProfile, user?.displayName) || "Your account";
-  const { theme, toggleTheme } = useTheme();
-  const brand = useBrand(logoFallback);
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const meta = ROLE_META[role ?? "readonly"];
-  const active =
-    sections.find((s) => SECTION_PATH[s] === pathname) ?? "overview";
-  const signOut = async () => {
-    try {
-      await logout();
-      navigate("/", { replace: true });
-    } catch {
-      toast.error("Could not sign out. Try again.");
-    }
-  };
-  const sidebar = (
-    <>
-      <Link to="/admin" className="flex items-center gap-3 px-2 py-3 mb-7">
-        <img
-          src={brand.logo || logoFallback}
-          alt=""
-          className="h-10 w-10 rounded-xl object-contain"
-        />
-        <div>
-          <p className="font-extrabold tracking-tight">{brand.name}</p>
-          <p className="text-[10px] uppercase tracking-[.2em] text-muted-foreground">
-            Team workspace
-          </p>
-        </div>
-      </Link>
-      <div className="rounded-2xl border border-border bg-secondary/50 p-4 mb-6">
-        <ShieldCheck size={18} className="workspace-accent mb-3" />
-        <p className="text-sm font-bold">{meta.workspace}</p>
-        <p className="text-xs text-muted-foreground mt-1">
-          {meta.label}
-          {role === "readonly" ? " · View only" : ""}
-        </p>
-      </div>
-      <p className="text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground px-3 mb-3">
-        Workspace
-      </p>
-      <nav aria-label={`${meta.label} navigation`} className="space-y-1 flex-1">
-        {sections.map((s) => {
-          const { icon: Icon } = SECTION_META[s];
-          return (
-            <NavLink
-              key={s}
-              to={SECTION_PATH[s]}
-              end={s === "overview"}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${isActive ? "workspace-nav-active font-semibold" : "text-muted-foreground hover:text-foreground hover:bg-secondary"}`
-              }
-            >
-              <Icon size={18} />
-              <span>
-                {sectionLabel(s, role)}
-              </span>
-            </NavLink>
-          );
-        })}
-      </nav>
-      <div className="border-t border-border pt-5 mt-8 space-y-4">
-        <Link
-          to="/dashboard?view=member"
-          onClick={() => setMobileOpen(false)}
-          className="flex items-center justify-between text-xs text-muted-foreground px-3 hover:text-foreground"
-        >
-          Member view <ArrowUpRight size={14} />
-        </Link>
-        <div className="flex items-center gap-3 px-3">
-          <span className="h-9 w-9 rounded-full bg-secondary grid place-items-center font-bold workspace-accent">
-            {name[0].toUpperCase()}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold">
-              {name}
-            </p>
-            <p className="text-[10px] text-muted-foreground">{meta.label}</p>
-          </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Sign out"
-            onClick={signOut}
-          >
-            <LogOut size={15} />
-          </Button>
-        </div>
-      </div>
-    </>
-  );
-  return (
-    <div
-      className="workspace-shell min-h-screen bg-background"
-      data-role={role}
-    >
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 border-r border-border bg-card p-5 flex-col z-40 overflow-y-auto">
-        {sidebar}
-      </aside>
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent
-          side="left"
-          className="workspace-shell flex flex-col w-72 px-5"
-          data-role={role}
-        >
-          <SheetTitle className="sr-only">
-            {meta.workspace} navigation
-          </SheetTitle>
-          <SheetDescription className="sr-only">
-            Navigate to the tools available to your role.
-          </SheetDescription>
-          {sidebar}
-        </SheetContent>
-      </Sheet>
-      <div className="lg:pl-64">
-        <header className="h-20 border-b border-border flex items-center justify-between gap-3 px-4 md:px-8 bg-card/70 backdrop-blur-xl sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button
-              className="lg:hidden shrink-0"
-              size="icon"
-              variant="ghost"
-              aria-label="Open workspace menu"
-              onClick={() => setMobileOpen(true)}
-            >
-              <Menu size={20} />
-            </Button>
-            <span className="text-sm text-muted-foreground hidden sm:block">
-              {meta.workspace}
-            </span>
-            <ChevronRight
-              size={14}
-              className="text-muted-foreground hidden sm:block"
-            />
-            <span className="text-sm font-semibold truncate">
-              {sectionLabel(active, role)}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link to="/dashboard?view=member" className="workspace-member-switch"><Dumbbell size={15} /><span className="hidden sm:inline">Member view</span></Link>
-            <SyncStatus compact />
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              onClick={toggleTheme}
-            >
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </Button>
-          </div>
-        </header>
-        <main
-          id="main-content"
-          className="max-w-[1440px] mx-auto p-4 md:p-8 lg:p-10"
-        >
-          <Outlet />
-        </main>
-        <footer className="flex flex-wrap gap-3 justify-between px-8 py-6 text-[11px] text-muted-foreground">
-          <span>
-            {brand.name} · {meta.label} workspace
-          </span>
-          <span>Access is based on your assigned role</span>
-        </footer>
-      </div>
+/** Administrators run the whole gym, so they get a full menu down the side. */
+function ControlRoom() {
+  const { role } = useAdmin(), brand = useBrand(logoFallback), { name, signOut } = useMe(), { pathname } = useLocation(), [open, setOpen] = useState(false);
+  const active = (Object.keys(SECTION_PATH) as AdminSection[]).find(id => SECTION_PATH[id] === pathname) ?? "overview";
+  const menu = <>
+    <Link to="/admin" onClick={() => setOpen(false)} className="mb-4 flex shrink-0 items-center gap-3 px-2 py-1"><img src={brand.logo || logoFallback} alt="" className="h-10 w-10 rounded-xl object-contain" /><span className="min-w-0"><span className="block truncate font-extrabold tracking-tight">{brand.name}</span><span className="block text-xs text-muted-foreground">{ROLE_META.admin.workspace}</span></span></Link>
+    <nav aria-label="Administrator navigation" className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">{ADMIN_GROUPS.map(group => <div key={group.label}>{group.label && <p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{group.label}</p>}
+      {group.sections.map(id => { const [label, Icon] = section(id, role); return <NavLink key={id} to={SECTION_PATH[id]} end={id === "overview"} onClick={() => setOpen(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${isActive ? "workspace-nav-active font-semibold" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}><Icon size={17} />{label}</NavLink>; })}</div>)}</nav>
+    <div className="mt-3 flex shrink-0 items-center gap-3 border-t border-border px-2 pt-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary font-bold workspace-accent">{name[0].toUpperCase()}</span><p className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span><span className="text-xs text-muted-foreground">Administrator</span></p><Button size="icon" variant="ghost" aria-label="Sign out" onClick={signOut}><LogOut size={16} /></Button></div>
+  </>;
+  return <div className="workspace-shell min-h-screen bg-background" data-role="admin">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border bg-card p-4 lg:flex">{menu}</aside>
+    <Sheet open={open} onOpenChange={setOpen}><SheetContent side="left" className="workspace-shell flex w-72 flex-col px-4" data-role="admin"><SheetTitle className="sr-only">Menu</SheetTitle><SheetDescription className="sr-only">Every page you can open.</SheetDescription>{menu}</SheetContent></Sheet>
+    <div className="lg:pl-64">
+      <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-xl md:px-8"><div className="flex min-w-0 items-center gap-2"><Button className="shrink-0 lg:hidden" size="icon" variant="ghost" aria-label="Open workspace menu" onClick={() => setOpen(true)}><Menu size={20} /></Button><span className="truncate text-sm font-semibold">{sectionLabel(active, role)}</span></div><Tools /></header>
+      <main id="main-content" className="mx-auto max-w-[1440px] p-4 md:p-8"><Outlet /></main>
     </div>
-  );
+  </div>;
+}
+
+/** Everyone else has a handful of pages: across the top on a computer, under the thumb on a phone. */
+function Desk({ role }: { role: Exclude<AdminRole, "admin"> }) {
+  const { sections } = useAdmin(), brand = useBrand(logoFallback), { name, signOut } = useMe(), meta = ROLE_META[role];
+  const links = (phone: boolean) => sections.map(id => { const [label, Icon] = section(id, role); return <NavLink key={id} to={SECTION_PATH[id]} end={id === "overview"} className={({ isActive }) => phone ? `flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold ${isActive ? "workspace-nav-active" : "text-muted-foreground"}` : `flex h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors ${isActive ? "workspace-nav-active" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}><Icon size={phone ? 20 : 16} /><span className="max-w-full truncate">{phone ? SHORT[label] ?? label : label}</span></NavLink>; });
+  return <div className="workspace-shell min-h-screen bg-background pb-24 md:pb-0" data-role={role}>
+    <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-xl"><div className="h-1 bg-[hsl(var(--workspace))]" />
+      <div className="mx-auto flex h-[68px] max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6">
+        <Link to="/admin" className="flex min-w-0 items-center gap-3"><img src={brand.logo || logoFallback} alt="" className="h-9 w-9 shrink-0 object-contain" /><span className="min-w-0"><span className="block truncate text-sm font-extrabold">{meta.workspace}</span><span className="block truncate text-xs text-muted-foreground">{brand.name}</span></span></Link>
+        <nav aria-label={`${meta.label} navigation`} className="hidden min-w-0 gap-1 overflow-x-auto scrollbar-hide md:flex">{links(false)}</nav>
+        <Tools><DropdownMenu><DropdownMenuTrigger asChild><button aria-label="Your account" className="ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold workspace-accent">{name[0].toUpperCase()}</button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60"><DropdownMenuLabel><span className="block truncate">{name}</span><span className="block text-xs font-normal text-muted-foreground">{meta.label}{role === "readonly" ? ", view only" : ""}</span></DropdownMenuLabel><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/dashboard?view=member" className="gap-2"><ArrowUpRight size={15} />Open my own training</Link></DropdownMenuItem><DropdownMenuItem className="gap-2" onClick={() => void signOut()}><LogOut size={15} />Sign out</DropdownMenuItem></DropdownMenuContent></DropdownMenu></Tools>
+      </div></header>
+    <main id="main-content" className="mx-auto max-w-[1360px] p-4 md:p-6 lg:py-8"><Outlet /></main>
+    <nav aria-label={`${meta.label} navigation`} className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-border bg-card/95 px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl md:hidden">{links(true)}</nav>
+  </div>;
+}
+export default function AdminLayout() {
+  const { role } = useAdmin();
+  return !role || role === "admin" ? <ControlRoom /> : <Desk role={role} />;
 }

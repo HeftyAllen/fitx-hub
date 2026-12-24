@@ -1,0 +1,3 @@
+export default function AdminTabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: readonly (readonly [T, string])[]; value: T; onChange: (value: T) => void }) {
+  return <div role="tablist" aria-label={label} className="flex gap-6 overflow-x-auto border-b border-border scrollbar-hide">{tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`-mb-px shrink-0 border-b-2 pb-3 pt-1 text-sm font-semibold transition-colors ${value === id ? "border-[hsl(var(--workspace))] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{name}</button>)}</div>;
+}

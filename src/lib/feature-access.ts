@@ -29,6 +29,8 @@ const membershipSchema = z.object({
   proName: z.string().trim().min(1).max(40).catch("Premium").default("Premium"),
   plusPrice: z.string().trim().min(1).max(50).catch("R99 / month").default("R99 / month"),
   proPrice: z.string().trim().min(1).max(50).catch("R199 / month").default("R199 / month"),
+  /** How many monthly payments a full year costs. */
+  yearMonths: z.number().int().min(1).max(12).catch(10).default(10),
   showFuturePlans: z.boolean().catch(true).default(true),
   plusRoadmap: z.string().max(800).catch("").default("Advanced weekly progress insights\nAdaptive training recommendations\nDownloadable progress summaries"),
   proRoadmap: z.string().max(800).catch("").default("Everything planned for Pro\nEnhanced coaching insights and follow-ups\nDeeper performance and nutrition reports"),

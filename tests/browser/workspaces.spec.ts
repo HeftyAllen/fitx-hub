@@ -197,65 +197,87 @@ async function workoutLogCount() {
   });
   return count;
 }
-const roles = ["admin", "moderator", "staff", "coach", "readonly"];
-for (const role of roles)
-  test(`${role} gets a distinct workspace and guarded navigation`, async ({
-    page,
-  }) => {
+const HOMES = { admin: /^Welcome back, /, moderator: "Review queue", staff: "Support inbox", coach: /here's your day$/, readonly: "Insights" } as const;
+const PAGES = { admin: 13, moderator: 5, staff: 2, coach: 4, readonly: 2 } as const;
+const publishFeatures = async (page: Page, feature: string, level: string) => {
+  await page.goto("/admin/features"); await page.getByRole("radiogroup", { name: `Who gets ${feature}` }).getByRole("radio", { name: level, exact: true }).click();
+  await page.getByRole("button", { name: "Publish features" }).click(); await expect(page.getByText("This is what members have now", { exact: true })).toBeVisible();
+};
+const openPlan = async (page: Page) => { await page.goto("/admin/money?tab=members"); await page.getByRole("button", { name: /member@fitx.test/ }).click(); return page.getByRole("dialog"); };
+const givePlan = async (page: Page, plan: string) => { const sheet = await openPlan(page); await sheet.getByRole("radio", { name: plan, exact: true }).click(); await sheet.getByRole("button", { name: "Save plan" }).click(); await expect(sheet).toHaveCount(0); };
+const endPlan = async (page: Page) => { const sheet = await openPlan(page); await sheet.getByRole("button", { name: "End access now" }).click(); await page.getByRole("button", { name: "Move to Free" }).click(); await expect(sheet).toHaveCount(0); };
+for (const role of Object.keys(HOMES) as (keyof typeof HOMES)[])
+  test(`${role} opens on their own home and can't reach other people's pages`, async ({ page }) => {
     await login(page, role);
-    await expect(
-      page.getByRole("heading", { level: 1, name: /^Welcome back, / }),
-    ).toBeVisible();
-    await expect(page.locator(".workspace-shell").first()).toHaveAttribute(
-      "data-role",
-      role,
-    );
-    const nav = page.getByRole("navigation", {
-      name: new RegExp("navigation$"),
-    });
-    if (role !== "admin") {
-      await expect(
-        nav.getByRole("link", { name: "Platform settings" }),
-      ).toHaveCount(0);
-      await page.goto("/admin/settings");
-      await expect(page).toHaveURL(/\/admin$/);
-    }
-    if (role === "staff")
-      await expect(nav.getByRole("link", { name: "Plan studio" })).toHaveCount(
-        0,
-      );
-    if (role === "coach")
-      await expect(
-        nav.getByRole("link", { name: "Support inbox" }),
-      ).toHaveCount(0);
-    await expect(
-      page.getByText(/Loading (recorded data|your workspace)/),
-    ).toHaveCount(0);
-    await expect(page.getByText(/Data unavailable/)).toHaveCount(0);
-    await page.screenshot({
-      path: `test-results/${role}-desktop.png`,
-      fullPage: true,
-    });
+    await expect(page.getByRole("heading", { level: 1, name: HOMES[role], exact: true })).toBeVisible();
+    await expect(page.locator(".workspace-shell").first()).toHaveAttribute("data-role", role);
+    const nav = page.getByRole("navigation", { name: /navigation$/ });
+    await expect(nav.getByRole("link")).toHaveCount(PAGES[role]);
+    await expect(page.getByText(/could not load/)).toHaveCount(0);
+    await page.screenshot({ path: `test-results/${role}-desktop.png`, fullPage: true });
+    if (role !== "admin") for (const path of ["money", "brand", "features", "settings"]) { await page.goto(`/admin/${path}`); await expect(page).toHaveURL(/\/admin$/); }
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(
-      page.getByRole("button", { name: "Open workspace menu" }),
-    ).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
-    await page.screenshot({
-      path: `test-results/${role}-mobile-workspace.png`,
-      fullPage: true,
-    });
-    await page.getByRole("button", { name: "Open workspace menu" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.screenshot({
-      path: `test-results/${role}-mobile.png`,
-      fullPage: true,
-    });
+    if (role === "admin") { await page.getByRole("button", { name: "Open workspace menu" }).click(); await expect(page.getByRole("dialog").getByRole("link", { name: "Money", exact: true })).toBeVisible(); await page.keyboard.press("Escape"); }
+    else await expect(nav.getByRole("link")).toHaveCount(PAGES[role]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/${role}-mobile.png`, fullPage: true });
   });
+test("support staff answer the longest wait first and close it in one step", async ({ page }) => {
+  await env.withSecurityRulesDisabled(async ctx => { const db = ctx.firestore(); for (const [id, subject, hours] of [["old", "Waited all day", 20], ["new", "Just asked", 1]] as const) { const at = Timestamp.fromMillis(Date.now() - hours * 36e5); await setDoc(doc(db, "supportTickets", id), { userId: identities.member, userEmail: "member@fitx.test", subject, status: "open", category: "Account", createdAt: at, lastMessageAt: at }); await setDoc(doc(db, "supportTickets", id, "messages", "first"), { authorId: identities.member, authorRole: "user", body: `${subject}, please help`, createdAt: at, ...(id === "old" ? { attachmentURL: "https://example.com/shot.png" } : {}) }); } });
+  await login(page, "staff");
+  const list = page.getByRole("region", { name: "Tickets" }), chat = page.getByRole("region", { name: "Conversation" });
+  await expect(list.getByRole("listitem").first()).toContainText("Waited all day"); await list.getByRole("button", { name: /Waited all day/ }).click();
+  await expect(chat.getByRole("img", { name: "Attached by the member" })).toHaveAttribute("src", "https://example.com/shot.png");
+  await chat.getByRole("button", { name: "Saved replies" }).click(); await page.getByRole("button", { name: /^That's fixed now/ }).click(); await expect(chat.getByLabel("Your reply")).toHaveValue(/^That's fixed now/);
+  await chat.getByRole("button", { name: "Send and close" }).click(); await expect(chat.getByText(/^That's fixed now/)).toBeVisible(); await expect(chat.getByRole("button", { name: "Reopen" })).toBeVisible();
+  await expect(list.getByRole("button", { name: /Waited all day/ })).toHaveCount(0); await list.getByRole("tab", { name: /^Closed/ }).click(); await expect(list.getByRole("button", { name: /Waited all day/ })).toBeVisible();
+});
+test("typing gray turns the whole app gray, for members, visitors and the team", async ({ page, browser }) => {
+  test.setTimeout(90000); const other = await browser.newContext(), member = await other.newPage();
+  const hue = (target: Page) => target.evaluate(() => { const pen = document.createElement("canvas").getContext("2d")!; return ["--primary", "--accent", "--tone-violet", "--tone-mint", "--background", "--t-hero"].map(name => { pen.fillStyle = `hsl(${getComputedStyle(document.documentElement).getPropertyValue(name)})`; const [r, g, b] = [1, 3, 5].map(i => parseInt(String(pen.fillStyle).slice(i, i + 2), 16)); return Math.max(r, g, b) - Math.min(r, g, b); }); });
+  try {
+    await login(member, "member"); await login(page, "admin"); await page.goto("/admin/brand");
+    await page.getByLabel("Main colour", { exact: true }).fill("not a colour"); await expect(page.getByRole("alert").filter({ hasText: "such as gray" })).toBeVisible();
+    await page.getByLabel("Main colour", { exact: true }).fill("gray"); await page.getByRole("radio", { name: "Only my colour" }).click();
+    // The preview shows the draft while everyone else still has the published brand.
+    const frame = page.frameLocator('iframe[title^="Preview"]'); await expect(frame.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect.poll(() => page.frame("fitx-brand-preview")!.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim())).toBe("0 0% 50%");
+    expect(Math.max(...await hue(member))).toBeGreaterThan(20);
+    await page.getByRole("button", { name: "Publish brand" }).click(); await expect(page.getByText("This is what everyone sees", { exact: true })).toBeVisible();
+    for (const target of [member, page]) await expect.poll(async () => Math.max(...await hue(target))).toBeLessThanOrEqual(1);
+    await member.getByRole("button", { name: /Switch to light mode/ }).click(); await expect.poll(async () => Math.max(...await hue(member))).toBeLessThanOrEqual(1);
+    const guest = await browser.newContext(), visitor = await guest.newPage(); await visitor.goto("/auth"); await expect.poll(async () => Math.max(...await hue(visitor))).toBeLessThanOrEqual(1); await guest.close();
+    await page.getByRole("button", { name: "FitX green" }).click(); await page.getByRole("button", { name: "Publish brand" }).click(); await expect.poll(async () => Math.max(...await hue(member))).toBeGreaterThan(20);
+  } finally { await other.close(); }
+});
+test("money: record a payment, open the plan, spend, cancel and change prices", async ({ page, browser }) => {
+  test.setTimeout(120000); const other = await browser.newContext(), member = await other.newPage();
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { recipes: { mode: "premium", requiredPlan: "plus" } } }));
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "memberAccess", identities.member), { plan: "free", features: [], expiresAt: null, trialStartedAt: null, updatedAt: Timestamp.now(), updatedBy: identities.admin }));
+  try {
+    await login(member, "member"); await member.goto("/recipes"); await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
+    await login(page, "admin"); await page.goto("/admin/money"); await expect(page.getByText("Nobody is paying yet")).toBeVisible();
+    await page.getByRole("button", { name: "Record money" }).click(); const box = page.getByRole("dialog");
+    await box.getByRole("button", { name: "Save" }).click(); await expect(box.getByRole("alert")).toContainText("Choose who paid");
+    await box.getByLabel("Who paid").selectOption({ label: "Alex Member (member@fitx.test)" }); await expect(box.getByLabel("Amount")).toHaveValue("99"); await box.getByRole("radio", { name: "1 year" }).click(); await expect(box.getByLabel("Amount")).toHaveValue("990");
+    await box.getByRole("radio", { name: "1 month" }).click(); await box.getByLabel("Amount").fill("89,50"); await box.getByRole("button", { name: "Save" }).click(); await expect(box).toHaveCount(0);
+    const month = page.getByRole("region", { name: "This month" }); await expect(month).toContainText("R89.50"); await expect(page.getByText("From 1 paying member")).toBeVisible();
+    await expect(member.getByRole("link", { name: "View membership", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Record money" }).click(); await box.getByRole("radio", { name: "I spent" }).click(); await box.getByLabel("Amount").fill("20"); await box.getByLabel("What for").fill("Hosting"); await box.getByRole("button", { name: "Save" }).click(); await expect(page.getByText("R69.50 left over")).toBeVisible();
+    await page.getByRole("tab", { name: "Who's on what" }).click(); await page.getByRole("button", { name: /^Paying/ }).click(); await expect(page.getByRole("button", { name: /member@fitx.test/ })).toContainText("R89.50/mo");
+    await page.getByRole("tab", { name: "Money book" }).click(); const saved = page.waitForEvent("download"); await page.getByRole("button", { name: "Download" }).click(); const csv = await readFile((await (await saved).path())!, "utf8"); expect(csv).toContain(",-20.00,"); expect(csv).toContain("Alex Member,Pro,1");
+    await page.getByRole("button", { name: /^Cancel payment of R89.50/ }).click(); await page.getByRole("button", { name: "Cancel entry" }).click(); await expect(page.getByText("Payment, EFT, cancelled")).toBeVisible();
+    await page.getByRole("tab", { name: "Overview" }).click(); await expect(month).toContainText("R0"); await expect(page.getByText("Nobody is paying yet")).toBeVisible();
+    await page.getByRole("tab", { name: "Plans and prices" }).click(); const pro = page.getByRole("region", { name: "Pro plan" }); await pro.getByLabel("Price each month").fill("120"); await expect(pro).toContainText("R1,200 a year"); await page.getByRole("radio", { name: "9 months" }).click(); await expect(pro).toContainText("R1,080 a year");
+    await page.getByRole("button", { name: "Publish prices" }).click(); await member.goto("/membership"); await expect(member.getByRole("region", { name: "Pro plan" })).toContainText("R120 / month"); await expect(member.getByRole("region", { name: "Pro plan" })).toContainText("R1,080 a year");
+  } finally { await other.close(); }
+});
+test("feature access says who would lose a feature before anything is published", async ({ page }) => {
+  await login(page, "admin"); await page.goto("/admin/features");
+  await page.getByRole("radiogroup", { name: "Who gets Nutrition" }).getByRole("radio", { name: "Premium" }).click();
+  await expect(page.getByRole("status", { name: "Who this affects" })).toContainText("2 members will lose Nutrition"); await expect(page.getByRole("listitem", { name: "Recipes" })).toContainText("Needs Premium, because Nutrition does");
+  await page.getByRole("button", { name: "Discard" }).click(); await expect(page.getByText("This is what members have now", { exact: true })).toBeVisible();
+});
 test("coach records a real check-in for an assigned member", async ({
   page,
 }) => {
@@ -517,16 +539,18 @@ test("publishing a brand syncs member, team, sign-in and offline app metadata", 
   const member = await memberContext.newPage();
   await login(member, "member");
   await login(page, "admin");
-  await page.goto("/admin/settings");
+  await page.goto("/admin/brand");
+  await page.getByRole("tab", { name: "Name and logo", exact: true }).click();
   await page.getByLabel("App name", { exact: true }).fill("Pulse Studio");
-  await page.getByLabel("Short name / installed app").fill("Pulse");
+  await page.getByLabel("Name under the phone icon").fill("Pulse");
   await page.getByLabel("Tagline", { exact: true }).fill("Built for your rhythm.");
   await page.getByLabel("Main logo", { exact: true }).fill("/placeholder.svg");
-  await page.getByLabel("Primary colour", { exact: true }).fill("262 65% 53%");
-  await page.getByLabel("Today description").fill("Keep your own rhythm.");
-  await page.getByLabel("Landing headline").fill("Find your rhythm.");
-  await page.getByRole("tab", { name: "Feature access", exact: true }).click();
-  await page.getByRole("tab", { name: "Brand studio", exact: true }).click();
+  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await page.getByLabel("Main colour", { exact: true }).fill("262 65% 53%");
+  await page.getByRole("tab", { name: "Words", exact: true }).click();
+  await page.getByLabel("Line under the greeting").fill("Keep your own rhythm.");
+  await page.getByLabel("Headline", { exact: true }).fill("Find your rhythm.");
+  await page.getByRole("tab", { name: "Name and logo", exact: true }).click();
   await expect(page.getByLabel("App name", { exact: true })).toHaveValue("Pulse Studio");
   await page.getByRole("button", { name: "Publish brand", exact: true }).click();
   await expect(page.getByText("Brand published across the app", { exact: true })).toBeVisible();
@@ -560,10 +584,7 @@ test("admins disable Nutrition, restore it behind a paywall and grant or revoke 
   await login(member, "member");
   await member.goto("/nutrition");
   await login(page, "admin");
-  await page.goto("/admin/settings");
-  await page.getByRole("tab", { name: "Feature access", exact: true }).click();
-  await page.locator("#mode-nutrition").selectOption("disabled");
-  await page.getByRole("button", { name: "Publish feature access" }).click();
+  await publishFeatures(page, "Nutrition", "Off");
   await expect(member.getByRole("heading", { name: "Nutrition is currently unavailable." })).toBeVisible();
   await expect(member.getByRole("navigation", { name: "Member navigation", exact: true }).getByRole("link", { name: "Nutrition", exact: true })).toHaveCount(0);
   for (const path of ["/recipes", "/meal-planner", "/grocery-list", "/NUTRITION/", "/n%75trition", "/Recipes/"]) {
@@ -571,21 +592,15 @@ test("admins disable Nutrition, restore it behind a paywall and grant or revoke 
     await expect(member.getByRole("heading", { name: "Nutrition is currently unavailable." })).toBeVisible();
   }
   await member.goto("/nutrition");
-  await page.locator("#mode-nutrition").selectOption("premium");
-  await page.getByRole("button", { name: "Publish feature access" }).click();
+  await publishFeatures(page, "Nutrition", "Pro");
   await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/feature-access.png", fullPage: true });
   await member.screenshot({ path: "test-results/member-paywall.png", fullPage: true });
-  await page.getByRole("tab", { name: "Memberships", exact: true }).click();
-  await page.getByRole("button", { name: /member@fitx.test/ }).click();
-  await page.getByLabel("Membership plan", { exact: true }).selectOption("plus");
-  await page.getByRole("button", { name: "Save membership", exact: true }).click();
+  await givePlan(page, "Pro");
   await expect(member.getByRole("heading", { name: "Fuel your everyday." })).toBeVisible();
-  await page.getByRole("button", { name: "Revoke premium access", exact: true }).click();
+  await endPlan(page);
   await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Feature access", exact: true }).click();
-  await page.locator("#mode-nutrition").selectOption("free");
-  await page.getByRole("button", { name: "Publish feature access" }).click();
+  await publishFeatures(page, "Nutrition", "Free");
   await expect(member.getByRole("heading", { name: "Fuel your everyday." })).toBeVisible();
   await context.close();
 });
@@ -689,18 +704,16 @@ test("free plans show future prices, save interest live for admins and preserve 
   await member.getByRole("button", { name: "Notify me about Premium", exact: true }).click();
   await expect(member.getByRole("button", { name: "Interest saved", exact: true })).toBeVisible();
   await login(page, "admin");
-  await page.goto("/admin/settings");
-  await page.getByRole("tab", { name: "Memberships", exact: true }).click();
-  await page.getByRole("button", { name: /^Interested in Premium/ }).click();
-  await page.getByRole("button", { name: /member@fitx.test/ }).click();
-  await expect(page.getByText("Registered interest: Premium", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Membership plan", { exact: true })).toHaveValue("free");
+  await page.goto("/admin/money?tab=members");
+  await page.getByRole("button", { name: /^Asked to be told/ }).click();
+  await expect(page.getByRole("button", { name: /member@fitx.test/ })).toContainText("Wants Premium");
+  await expect(page.getByRole("button", { name: /member@fitx.test/ })).toContainText("Free");
   await member.reload();
   await expect(member.getByRole("button", { name: "Interest saved", exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Feature access", exact: true }).click();
-  await page.getByLabel("Pro display price", { exact: true }).fill("R89 / month");
-  await page.getByLabel("Planned Pro extras", { exact: true }).fill("Weekly performance insights\nPersonal training recommendations");
-  await page.getByRole("button", { name: "Publish feature access" }).click();
+  await page.goto("/admin/money?tab=prices");
+  await page.getByRole("region", { name: "Pro plan" }).getByLabel("Price each month").fill("89");
+  await page.getByRole("region", { name: "Pro plan" }).getByLabel("Still being built (one per line)").fill("Weekly performance insights\nPersonal training recommendations");
+  await page.getByRole("button", { name: "Publish prices" }).click();
   await expect(member.getByRole("region", { name: "Pro plan", exact: true })).toContainText("R89 / month");
   await expect(member.getByText("Weekly performance insights", { exact: true })).toBeVisible();
   await member.getByRole("button", { name: "Remove my interest", exact: true }).click();
@@ -824,12 +837,11 @@ test("community groups sync chat, collaborative workouts, class bookings and mod
     await member.getByRole("navigation", { name: "Group sections" }).getByRole("button", { name: "Conversation", exact: true }).click();
     await welcome.locator("..").getByRole("button", { name: /Actions for message/ }).click();
     await member.getByRole("button", { name: "Report privately", exact: true }).click(); await member.keyboard.press("Escape");
-    await login(mod, "moderator"); await mod.goto("/admin/community");
-    await mod.getByRole("button", { name: /Momentum community/ }).click();
-    await mod.getByRole("navigation", { name: "Group sections" }).getByRole("button", { name: "Moderation", exact: true }).click();
+    await login(mod, "moderator");
     await expect(mod.getByText("Welcome to your group!", { exact: true })).toBeVisible();
     await mod.getByRole("button", { name: "Remove message & resolve", exact: true }).click();
     await expect(member.getByText("This message was removed.", { exact: true })).toBeVisible();
+    await mod.goto("/admin/community"); await mod.getByRole("button", { name: /Momentum community/ }).click();
     await mod.getByRole("navigation", { name: "Group sections" }).getByRole("button", { name: "Members", exact: true }).click();
     await mod.getByRole("button", { name: "Remove Taylor Member from group", exact: true }).click();
     await expect(mod.getByText("Member removed from the group", { exact: true })).toBeVisible();
@@ -849,23 +861,16 @@ test("admin Community switch hides menus, blocks links and restores paid access 
     await expect(member.getByRole("dialog").getByRole("link", { name: "Community", exact: true })).toHaveCount(0); await member.keyboard.press("Escape");
     await member.goto("/community");
     await expect(member.getByRole("heading", { name: "Community is currently unavailable.", exact: true })).toBeVisible();
-    await login(page, "admin"); await page.goto("/admin/settings");
-    await page.getByRole("tab", { name: "Feature access", exact: true }).click();
-    await page.locator("#mode-community").selectOption("free");
-    await page.getByRole("button", { name: "Publish feature access", exact: true }).click();
+    await login(page, "admin"); await publishFeatures(page, "Community", "Free");
     await expect(member.getByRole("heading", { level: 1, name: "Community", exact: true })).toBeVisible();
     await member.getByRole("button", { name: "More member features", exact: true }).click();
     await expect(member.getByRole("dialog").getByRole("link", { name: "Community", exact: true })).toBeVisible(); await member.keyboard.press("Escape");
-    await page.locator("#mode-community").selectOption("premium"); await page.locator("#plan-community").selectOption("pro");
-    await page.getByRole("button", { name: "Publish feature access", exact: true }).click();
+    await publishFeatures(page, "Community", "Premium");
     await member.goto("/community"); await expect(member.getByRole("heading", { name: "Train with company", exact: true })).toBeVisible();
     await member.getByRole("tab", { name: "Coach groups", exact: true }).click(); await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
-    await page.getByRole("tab", { name: "Memberships", exact: true }).click();
-    await page.getByRole("button", { name: /member@fitx.test/ }).click();
-    await page.getByLabel("Membership plan", { exact: true }).selectOption("pro");
-    await page.getByRole("button", { name: "Save membership", exact: true }).click();
+    await givePlan(page, "Premium");
     await expect(member.getByLabel("Search groups", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Revoke premium access", exact: true }).click();
+    await endPlan(page);
     await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
   } finally { await context.close(); }
 });
@@ -1252,7 +1257,7 @@ test("policies are public, older members are asked to agree once, and the team s
     await expect(admin.getByRole("heading", { level: 1, name: "Activity trail" })).toBeVisible();
     await expect(admin.getByText("Agreed to the terms and privacy policy", { exact: true }).first()).toBeVisible();
     await expect(admin.getByText("Test fault from [email] on /progress", { exact: true })).toBeVisible();
-    for (const [path, name] of [["users?show=setup", "Members & team"], ["coaching", "Coach assignments"], ["content", "Plan studio"], ["support", "Support inbox"], ["reports", "Reports"], ["settings", "Platform settings"], ["announcements", "Announcements"]]) {
+    for (const [path, name] of [["users?show=setup", "Members & team"], ["coaching", "Coach assignments"], ["content", "Plan studio"], ["support", "Support inbox"], ["reports", "Reports"], ["settings", "System"], ["money", "Money"], ["brand", "Brand studio"], ["features", "Feature access"], ["announcements", "Announcements"]]) {
       await admin.goto(`/admin/${path}`); await expect(admin.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
     }
   } finally { await team.close(); }
@@ -1302,7 +1307,7 @@ test("community: join, share, cheer, comment, report and hide between accounts",
     await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeVisible();
     await page.screenshot({ path: "test-results/community-feed.png", fullPage: true });
     await post.getByRole("button", { name: "Post options" }).click(); await friend.getByRole("menuitem", { name: "Report" }).click(); await friend.getByRole("button", { name: "Spam or a scam" }).click(); await expect(friend.getByText("Thanks. A moderator will take a look.")).toBeVisible();
-    await login(mod, "moderator"); await mod.goto("/admin/community"); await expect(mod.getByRole("region", { name: "Reported posts" })).toContainText("Five kilometres before work"); await mod.getByRole("button", { name: "Hide", exact: true }).click(); await expect(mod.getByText("Nothing to review.", { exact: false })).toBeVisible();
+    await login(mod, "moderator"); await expect(mod.getByRole("region", { name: "Reported posts" })).toContainText("Five kilometres before work"); await mod.getByRole("button", { name: "Hide", exact: true }).click(); await expect(mod.getByText("Nothing to review.", { exact: false })).toBeVisible();
     await friend.reload(); await expect(friend.getByRole("heading", { name: "Be the first to share", exact: true })).toBeVisible();
   } finally { await other.close(); await team.close(); }
 });

@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { doc, serverTimestamp, setDoc } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
+import { previewing } from "@/lib/preview";
 import { useAuth } from "@/contexts/AuthContext";
 import { logActivity } from "@/lib/activity";
 import { hasConsented, LEGAL_VERSION } from "@/lib/legal";
@@ -13,7 +14,7 @@ export default function ConsentGate() {
   const [saving, setSaving] = useState(false), [error, setError] = useState("");
   const { pathname } = useLocation();
   // Settings stays open, so someone who disagrees can still delete their account.
-  if (pathname === "/settings" || !user || !userProfile?.goalType || hasConsented(userProfile)) return null;
+  if (previewing || pathname === "/settings" || !user || !userProfile?.goalType || hasConsented(userProfile)) return null;
   const agree = async () => {
     setSaving(true); setError("");
     try {

@@ -45,10 +45,10 @@ type Tab = typeof TABS[number];
 
 // Meal target is computed dynamically from the user's calorie goal.
 const MEALS = [
-  { id: "breakfast", label: "Breakfast", icon: "☀️", color: "#f59e0b" },
-  { id: "lunch",     label: "Lunch",     icon: "🥗", color: "#10b981" },
-  { id: "dinner",    label: "Dinner",    icon: "🍽️", color: "#8b5cf6" },
-  { id: "snacks",    label: "Snacks",    icon: "🍎", color: "#06b6d4" },
+  { id: "breakfast", label: "Breakfast", icon: "☀️", color: "hsl(var(--tone-amber))" },
+  { id: "lunch",     label: "Lunch",     icon: "🥗", color: "hsl(var(--tone-mint))" },
+  { id: "dinner",    label: "Dinner",    icon: "🍽️", color: "hsl(var(--tone-violet))" },
+  { id: "snacks",    label: "Snacks",    icon: "🍎", color: "hsl(var(--tone-cyan))" },
 ];
 
 const DIETS = [
@@ -116,8 +116,8 @@ function CalorieRing({ consumed, goal }: { consumed: number; goal: number }) {
           style={{ transition: "stroke-dashoffset 0.9s ease" }} />
         <defs>
           <linearGradient id="cGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%"   stopColor="#2563eb" />
-            <stop offset="100%" stopColor="#06b6d4" />
+            <stop offset="0%"   stopColor="hsl(var(--primary))" />
+            <stop offset="100%" stopColor="hsl(var(--accent))" />
           </linearGradient>
         </defs>
       </svg>
@@ -203,10 +203,10 @@ function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
           </div>
           <div className="grid grid-cols-4 gap-1.5">
             {[
-              { label: "Cal",  value: macros.calories, color: "#2563eb", suffix: "" },
-              { label: "P",    value: macros.protein,  color: "#06b6d4", suffix: "g" },
-              { label: "C",    value: macros.carbs,    color: "#f59e0b", suffix: "g" },
-              { label: "F",    value: macros.fat,      color: "#8b5cf6", suffix: "g" },
+              { label: "Cal",  value: macros.calories, color: "hsl(var(--primary-ink))", suffix: "" },
+              { label: "P",    value: macros.protein,  color: "hsl(var(--tone-cyan))", suffix: "g" },
+              { label: "C",    value: macros.carbs,    color: "hsl(var(--tone-amber))", suffix: "g" },
+              { label: "F",    value: macros.fat,      color: "hsl(var(--tone-violet))", suffix: "g" },
             ].map(s => (
               <div key={s.label} className="text-center py-1.5 rounded-lg bg-card">
                 <p className="text-sm font-black tabular-nums" style={{ color: s.color }}>
@@ -429,7 +429,7 @@ function MealRow({ meal, target, items, onAdd, onRemove }: {
       <button onClick={() => setOpen(!open)}
         className="w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors">
         <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0"
-          style={{ background: `${meal.color}20` }}>
+          style={{ background: `color-mix(in srgb, ${meal.color} 13%, transparent)` }}>
           {meal.icon}
         </div>
         <div className="flex-1 text-left min-w-0">
@@ -438,7 +438,7 @@ function MealRow({ meal, target, items, onAdd, onRemove }: {
             <div className="flex items-center gap-2 text-xs">
               <span className="text-muted-foreground">target {target} cal</span>
               <span className="px-2 py-0.5 rounded-full font-bold tabular-nums"
-                style={{ background: `${meal.color}20`, color: meal.color }}>
+                style={{ background: `color-mix(in srgb, ${meal.color} 13%, transparent)`, color: meal.color }}>
                 {totalCals} / {target}
               </span>
             </div>
@@ -468,8 +468,8 @@ function MealRow({ meal, target, items, onAdd, onRemove }: {
                     </div>
                     <div className="flex w-full items-center gap-2 text-muted-foreground sm:w-auto">
                       {item.protein > 0 && <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">{Math.round(item.protein)}g P</span>}
-                      {item.carbs   > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 font-bold">{Math.round(item.carbs)}g C</span>}
-                      {item.fat     > 0 && <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 font-bold">{Math.round(item.fat)}g F</span>}
+                      {item.carbs   > 0 && <span className="px-1.5 py-0.5 rounded bg-tone-amber/10 text-tone-amber font-bold">{Math.round(item.carbs)}g C</span>}
+                      {item.fat     > 0 && <span className="px-1.5 py-0.5 rounded bg-tone-violet/10 text-tone-violet font-bold">{Math.round(item.fat)}g F</span>}
                       <span className="ml-auto font-bold text-foreground tabular-nums sm:ml-0">{Math.round(item.calories)} cal</span>
                       <button aria-label={`Remove ${item.name}`} onClick={() => onRemove(item.id)} className="hover-tool p-1 rounded hover:bg-destructive/10 hover:text-destructive transition-all">
                         <X size={14} />
@@ -638,10 +638,10 @@ function DiaryTab() {
         <div className="glass-card p-5">
           <CalorieRing consumed={totals.calories} goal={MACRO_GOALS.calories} />
           <div className="space-y-2 mt-4">
-            <MacroBar label="Protein" value={totals.protein} max={MACRO_GOALS.protein} color="#2563eb" icon={Beef} />
-            <MacroBar label="Carbs"   value={totals.carbs}   max={MACRO_GOALS.carbs}   color="#f59e0b" icon={Wheat} />
-            <MacroBar label="Fat"     value={totals.fat}     max={MACRO_GOALS.fat}     color="#8b5cf6" icon={Droplets} />
-            <MacroBar label="Fiber"   value={totals.fiber}   max={MACRO_GOALS.fiber}   color="#10b981" />
+            <MacroBar label="Protein" value={totals.protein} max={MACRO_GOALS.protein} color="hsl(var(--primary-ink))" icon={Beef} />
+            <MacroBar label="Carbs"   value={totals.carbs}   max={MACRO_GOALS.carbs}   color="hsl(var(--tone-amber))" icon={Wheat} />
+            <MacroBar label="Fat"     value={totals.fat}     max={MACRO_GOALS.fat}     color="hsl(var(--tone-violet))" icon={Droplets} />
+            <MacroBar label="Fiber"   value={totals.fiber}   max={MACRO_GOALS.fiber}   color="hsl(var(--tone-mint))" />
           </div>
         </div>
 
@@ -649,12 +649,12 @@ function DiaryTab() {
         <div className="glass-card p-4 space-y-3 overflow-hidden">
           <div className="flex items-center justify-between">
             <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-              <Droplets size={12} className="text-cyan-400" /> Hydration
+              <Droplets size={12} className="text-accent" /> Hydration
             </p>
             <motion.span
               key={dayLog.water}
-              initial={{ scale: 1.3, color: "#22d3ee" }}
-              animate={{ scale: 1, color: "#22d3ee" }}
+              initial={{ scale: 1.3, color: "hsl(var(--tone-cyan))" }}
+              animate={{ scale: 1, color: "hsl(var(--tone-cyan))" }}
               transition={{ type: "spring", stiffness: 400, damping: 18 }}
               className="text-xs font-bold tabular-nums">
               {dayLog.water} / {WATER_GOAL} glasses
@@ -673,7 +673,7 @@ function DiaryTab() {
                   whileTap={{ scale: 0.85 }}
                   whileHover={{ scale: 1.06 }}
                   className="relative h-12 rounded-xl overflow-hidden border bg-secondary/40 border-border/40 group"
-                  style={filled ? { borderColor: "rgba(34,211,238,0.5)" } : undefined}>
+                  style={filled ? { borderColor: "hsl(var(--tone-cyan) / .5)" } : undefined}>
                   {/* Wave fill */}
                   <motion.div
                     initial={false}
@@ -681,7 +681,7 @@ function DiaryTab() {
                     transition={{ type: "spring", stiffness: 120, damping: 18, delay: filled ? i * 0.04 : 0 }}
                     className="absolute inset-x-0 bottom-0 h-full"
                     style={{
-                      background: "linear-gradient(180deg, rgba(34,211,238,0.85) 0%, rgba(6,182,212,0.95) 100%)",
+                      background: "linear-gradient(180deg, hsl(var(--tone-cyan) / .85) 0%, hsl(var(--tone-cyan)) 100%)",
                     }}>
                     {/* Animated wave crest */}
                     <motion.div
@@ -704,7 +704,7 @@ function DiaryTab() {
             <button aria-label="Remove a glass of water" disabled={loading} onClick={() => setWater(Math.max(0, dayLog.water - 1))}
               className="flex-1 py-1.5 rounded-lg bg-secondary text-xs font-bold text-muted-foreground hover:text-foreground">−</button>
             <button aria-label="Add a glass of water" disabled={loading} onClick={() => setWater(Math.min(WATER_GOAL, dayLog.water + 1))}
-              className="flex-1 py-1.5 rounded-lg bg-cyan-500/20 text-xs font-bold text-cyan-400 hover:bg-cyan-500/30">+ Glass</button>
+              className="flex-1 py-1.5 rounded-lg bg-accent/20 text-xs font-bold text-accent hover:bg-accent/30">+ Glass</button>
           </div>
           <p role="status" className={`text-[11px] mt-3 ${saveError ? "text-destructive" : "text-muted-foreground"}`}>{saveError || (pendingSaves ? "Saving diary… Keep this tab open until saving finishes." : diarySaved ? "Diary saved" : loading ? "Loading your diary…" : "Ready to log your day")}</p>
         </div>
@@ -713,7 +713,7 @@ function DiaryTab() {
         {/* AI insight (zero API) */}
         <div className="glass-card p-4 space-y-2">
           <div className="flex items-center gap-2">
-            <Sparkles size={13} className="text-amber-400" />
+            <Sparkles size={13} className="text-tone-amber" />
             <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Today's Insight</p>
           </div>
           <p className="text-xs text-muted-foreground leading-relaxed">
@@ -927,7 +927,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h3 className="font-bold text-base flex items-center gap-2">
-              <Sparkles size={16} className="text-amber-400" /> Generate Weekly Meal Plan
+              <Sparkles size={16} className="text-tone-amber" /> Generate Weekly Meal Plan
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">Built from your calorie, protein and fat targets. You can make one new plan a day.</p>
           </div>
@@ -984,14 +984,14 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
         <div className="glass-card p-8 text-center text-muted-foreground text-sm">No meals planned for this day</div>
       ) : (
         <>
-          {dayData.meals.some((meal: any) => !meal.portions) && <p role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">This plan was made before FitX could match your protein and fat, so it only follows your calories. Press <strong>Regenerate</strong> for one built around all your targets.</p>}
+          {dayData.meals.some((meal: any) => !meal.portions) && <p role="status" className="rounded-2xl border border-tone-amber/30 bg-tone-amber/10 p-4 text-sm">This plan was made before FitX could match your protein and fat, so it only follows your calories. Press <strong>Regenerate</strong> for one built around all your targets.</p>}
           {dayData.nutrients && (
             <div className="grid grid-cols-4 gap-2">
               {[
-                { label: "Calories", value: Math.round(dayData.nutrients.calories || 0), color: "#2563eb" },
-                { label: `Protein, goal ${MACRO_GOALS.protein}g`,  value: `${Math.round(dayData.nutrients.protein || 0)}g`, color: "#06b6d4" },
-                { label: "Carbs",    value: `${Math.round(dayData.nutrients.carbohydrates || 0)}g`, color: "#f59e0b" },
-                { label: `Fat, goal ${MACRO_GOALS.fat}g`, value: `${Math.round(dayData.nutrients.fat || 0)}g`, color: "#8b5cf6" },
+                { label: "Calories", value: Math.round(dayData.nutrients.calories || 0), color: "hsl(var(--primary-ink))" },
+                { label: `Protein, goal ${MACRO_GOALS.protein}g`,  value: `${Math.round(dayData.nutrients.protein || 0)}g`, color: "hsl(var(--tone-cyan))" },
+                { label: "Carbs",    value: `${Math.round(dayData.nutrients.carbohydrates || 0)}g`, color: "hsl(var(--tone-amber))" },
+                { label: `Fat, goal ${MACRO_GOALS.fat}g`, value: `${Math.round(dayData.nutrients.fat || 0)}g`, color: "hsl(var(--tone-violet))" },
               ].map(s => (
                 <div key={s.label} className="glass-card p-3 text-center">
                   <p className="text-lg font-black" style={{ color: s.color }}>{s.value}</p>

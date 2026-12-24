@@ -58,7 +58,7 @@ export default function PricingSection({ config, startTo, startLabel }: { config
 
         <ul className={`mt-12 grid items-stretch gap-5 ${plans.length > 1 ? "lg:grid-cols-3" : "max-w-xl"}`}>
           {plans.map(({ id, name, price, monthly, pitch, items }, index) => {
-            const shown = monthly && canBillYearly && billing === "year" ? yearlyPrice(monthly) : monthly;
+            const shown = monthly && canBillYearly && billing === "year" ? yearlyPrice(monthly, membership.yearMonths) : monthly;
             const soon = upcoming && id !== "free";
             return (
               <motion.li key={id} data-plan={id} className="landing-plan member-card" initial={moving ? { opacity: 0, y: 90, rotateX: -18 } : false} whileInView={{ opacity: 1, y: 0, rotateX: 0 }} viewport={{ once: true, amount: .15 }} transition={{ delay: index * .11, type: "spring", stiffness: 110, damping: 17 }}>
@@ -70,7 +70,7 @@ export default function PricingSection({ config, startTo, startLabel }: { config
                   <motion.span key={shown?.per ?? price} initial={moving && shown ? { y: "70%", opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 24 }} className="text-6xl font-extrabold tabular-nums tracking-[-.06em]">{shown ? formatPrice(shown) : price}</motion.span>
                   {shown && <span className="text-sm opacity-75">a {shown.per}</span>}
                 </p>
-                <p className="mt-2 min-h-5 text-sm opacity-75">{shown?.per === "year" ? "Pay for 10 months, get 12" : id === "free" ? "No card needed, no time limit" : soon ? "Planned price, nothing to pay today" : ""}</p>
+                <p className="mt-2 min-h-5 text-sm opacity-75">{shown?.per === "year" ? (membership.yearMonths < 12 ? `Pay for ${membership.yearMonths} ${membership.yearMonths === 1 ? "month" : "months"}, get 12` : "Paid once a year") : id === "free" ? "No card needed, no time limit" : soon ? "Planned price, nothing to pay today" : ""}</p>
                 <p className="mt-5 text-sm leading-relaxed">{pitch}</p>
                 {id === "free" && paidVisible && (
                   <div className="landing-trial">

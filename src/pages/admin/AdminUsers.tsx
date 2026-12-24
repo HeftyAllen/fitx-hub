@@ -39,6 +39,8 @@ import { eraseMember } from "@/lib/erase-member";
 import { savedGoal } from "@/lib/goals";
 import { formatHeight, formatWeight, profileCm, profileKg, type UnitSystem } from "@/lib/units";
 import { useAdmin } from "@/hooks/useAdmin";
+import { teamError } from "@/hooks/useRows";
+import AdminHeader from "@/components/admin/AdminHeader";
 
 interface UserRow {
   uid: string;
@@ -113,27 +115,6 @@ function RoleChip({ role }: { role?: string }) {
   );
 }
 
-function StatTile({
-  icon: Icon, label, value, tone, loading,
-}: { icon: any; label: string; value: number; tone: string; loading: boolean }) {
-  return (
-    <Card className="relative overflow-hidden p-4 md:p-5">
-      <div className={`absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${tone}`} />
-      <div className="relative flex items-center gap-3">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-foreground/80">
-          <Icon size={17} />
-        </div>
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
-          {loading
-            ? <Skeleton className="mt-1.5 h-6 w-10" />
-            : <div className="text-2xl font-black leading-tight tabular-nums">{value}</div>}
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 export default function AdminUsers() {
   const { role: currentRole, canManageSystem, canPerform } = useAdmin();
   const online = useOnline();
@@ -144,7 +125,7 @@ export default function AdminUsers() {
   const [params, setParams] = useSearchParams();
   const filter = FILTERS.find(item => item.key === params.get("show"))?.key ?? "all";
   const setFilter = (key: FilterKey) => setParams(key === "all" ? {} : { show: key }, { replace: true });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false);
   const [inviteFor, setInviteFor] = useState<UserRow | null>(null);
   const [inviteRole, setInviteRole] = useState<Role>("moderator");
   const [deleteFor, setDeleteFor] = useState<UserRow | null>(null);
@@ -172,7 +153,7 @@ export default function AdminUsers() {
       const m: Record<string, string> = {};
       snap.forEach(d => { m[d.id] = (d.data().role as string) ?? "readonly"; });
       setAdmins(m);
-    });
+    }, () => setFailed(true));
     return unsub;
   }, []);
 
@@ -201,10 +182,10 @@ export default function AdminUsers() {
           const bt = toDate(b.lastLoginAt)?.getTime() ?? 0;
           return bt - at;
         });
-        setRows(out);
+        setRows(out); setFailed(false);
         setLoading(false);
       },
-      (err) => { toast.error(err.message); setLoading(false); },
+      () => { setFailed(true); setLoading(false); },
     );
     return unsub;
   }, []);
@@ -247,6 +228,7 @@ export default function AdminUsers() {
 
   async function setRole(uid: string, role: string | null) {
     if (!canManageSystem || !online) return;
+    if (admins[uid] === "admin" && role !== "admin" && Object.values(admins).filter(item => item === "admin").length === 1) { toast.error("Make someone else an administrator first. The app needs at least one."); return; }
     try {
       if (role === null || role === "none") {
         await deleteDoc(doc(db, "admins", uid));
@@ -256,7 +238,7 @@ export default function AdminUsers() {
       logActivity("admin.role.change", { uid, role });
       toast.success("Role updated");
     } catch (e: any) {
-      toast.error(e.message ?? "Update failed");
+      toast.error(teamError(e, "The role could not be changed. Try again."));
     }
   }
 
@@ -274,7 +256,7 @@ export default function AdminUsers() {
       toast.success(`Invitation sent to ${inviteFor.email ?? inviteFor.uid}`);
       setInviteFor(null);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not send invite");
+      toast.error(teamError(e, "The invitation could not be sent. Try again."));
     }
   }
 
@@ -284,8 +266,8 @@ export default function AdminUsers() {
       await setDoc(doc(db, "users", uid), { suspended }, { merge: true });
       await setDoc(doc(db, "users", uid, "profile", "data"), { suspended }, { merge: true });
       logActivity("admin.user.suspend", { uid, suspended });
-      toast.success(suspended ? "User suspended" : "User reinstated");
-    } catch (e: any) { toast.error(e.message); }
+      toast.success(suspended ? "Member suspended" : "Member reinstated");
+    } catch (e: any) { toast.error(teamError(e, "Nothing was changed. Check your connection and try again.")); }
   }
 
   async function removeUser(uid: string) {
@@ -294,7 +276,7 @@ export default function AdminUsers() {
       await eraseMember(uid);
       if (!usingPostgres) logActivity("admin.user.delete", { uid });
       toast.success("Everything stored for this member was deleted");
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) { toast.error(teamError(e, "The deletion didn't finish. Try again to remove the rest.")); }
     setDeleteFor(null);
   }
 
@@ -337,7 +319,7 @@ export default function AdminUsers() {
         )}
         {canManageSystem && !r.role && (
           <DropdownMenuItem onClick={() => { setInviteFor(r); setInviteRole("moderator"); }}>
-            <Send size={14} /> Invite to team
+            <Send size={14} /> Add to team
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
@@ -359,7 +341,7 @@ export default function AdminUsers() {
         <Select disabled={!online} value={r.role} onValueChange={(v) => setRole(r.uid, v === "none" ? null : v)}>
           <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Demote to member</SelectItem>
+            <SelectItem value="none">Take off the team</SelectItem>
             {ROLES.map(role => (
               <SelectItem key={role} value={role}>{ROLE_META[role].label}</SelectItem>
             ))}
@@ -370,35 +352,11 @@ export default function AdminUsers() {
 
   return (
     <div className="space-y-6">
-      {/* Hero header */}
-      <Card className="relative overflow-hidden border-primary/20 p-5 md:p-7">
-        <div className="pointer-events-none absolute inset-0 opacity-70">
-          <div className="absolute -left-10 -top-16 h-52 w-52 rounded-full bg-primary/25 blur-3xl" />
-          <div className="absolute right-0 top-10 h-40 w-40 rounded-full bg-accent/20 blur-3xl" />
-        </div>
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">
-              <Radio size={10} className="animate-pulse" /> Live directory
-            </div>
-            <h1 className="text-3xl font-black tracking-tight md:text-4xl">{sectionLabel("users", currentRole)}</h1>
-            <p className="mt-1 max-w-lg text-sm text-muted-foreground">
-              {currentRole === "moderator" ? "Review member summaries and manage suspensions. Private fitness profiles and team roles are restricted." : "Manage members, team roles and invitations in one place."}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" className="gap-2" onClick={exportCsv}>
-            <Download size={14} /> Export CSV
-          </Button>
-        </div>
-      </Card>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile icon={UsersIcon} label="Total accounts" value={stats.total} tone="bg-primary/30" loading={loading} />
-        <StatTile icon={Crown} label="Team members" value={stats.admins} tone="bg-accent/30" loading={loading} />
-        <StatTile icon={Radio} label="Recent sign-ins" value={stats.online} tone="bg-success/30" loading={loading} />
-        <StatTile icon={Ban} label="Suspended" value={stats.suspended} tone="bg-destructive/30" loading={loading} />
-      </div>
+      <AdminHeader title={sectionLabel("users", currentRole)} actions={<Button variant="outline" className="gap-2" onClick={exportCsv}><Download size={15} /> Download list</Button>}>
+        {currentRole === "moderator" ? "Find a member, see when they were last here, and suspend or reinstate them." : "Find anyone, bring people onto your team, and choose what each of them can do."}
+      </AdminHeader>
+      {currentRole === "admin" && filter === "staff" && <section aria-label="What each role does" className="workspace-card p-5"><h2 className="text-sm font-bold">What each role does</h2><dl className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">{ROLES.map(role => <div key={role}><dt className="text-sm font-semibold">{ROLE_META[role].label}</dt><dd className="text-sm text-muted-foreground">{ROLE_META[role].blurb}</dd></div>)}</dl></section>}
+      {failed && <p role="alert" className="text-sm text-destructive">Members could not load. Check your connection.</p>}
 
       {/* Toolbar */}
       <div className="space-y-3">
@@ -441,7 +399,7 @@ export default function AdminUsers() {
                 )}
                 <span className="relative flex items-center gap-1.5">
                   {f.label}
-                  <span className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${active ? "bg-primary-foreground/20" : "bg-secondary"}`}>
+                  <span className={`rounded-md px-1.5 py-0.5 text-[11px] tabular-nums ${active ? "bg-primary-foreground/20" : "bg-secondary"}`}>
                     {counts[f.key]}
                   </span>
                 </span>
@@ -511,8 +469,8 @@ export default function AdminUsers() {
                         <div className="min-w-0">
                           <div className="truncate font-semibold">{r.name || r.email?.split("@")[0] || r.uid.slice(0, 8)}</div>
                           <div className="truncate text-xs text-muted-foreground">{r.email ?? r.uid}</div>
-                          <div className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">{r.memberCode ?? r.uid.slice(0, 10)}</div>
-                          {r.onboardingCompleted === false && !r.role && <Badge variant="outline" className="mt-1 text-amber-600">Setup incomplete</Badge>}
+                          <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{r.memberCode ?? r.uid.slice(0, 10)}</div>
+                          {r.onboardingCompleted === false && !r.role && <Badge variant="outline" className="mt-1 text-tone-amber">Setup incomplete</Badge>}
                         </div>
                       </div>
                     </td>
@@ -537,10 +495,10 @@ export default function AdminUsers() {
                         {canManageSystem && !r.role && (
                           <Button
                             size="sm" variant="outline"
-                            className="h-8 gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                            className="h-8 gap-1.5"
                             onClick={() => { setInviteFor(r); setInviteRole("moderator"); }}
                           >
-                            <UserCog size={13} /> Promote
+                            <UserCog size={13} /> Add to team
                           </Button>
                         )}
                         {rowActions(r)}
@@ -582,7 +540,7 @@ export default function AdminUsers() {
                   <div className="truncate text-xs text-muted-foreground">{r.email ?? r.uid}</div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <RoleChip role={r.role} />
-                    {r.onboardingCompleted === false && !r.role && <Badge variant="outline" className="text-amber-600">Setup incomplete</Badge>}
+                    {r.onboardingCompleted === false && !r.role && <Badge variant="outline" className="text-tone-amber">Setup incomplete</Badge>}
                     {r.suspended
                       ? <Badge variant="destructive" className="gap-1"><Ban size={10} /> Suspended</Badge>
                       : <Badge className="gap-1 border border-success/25 bg-success/15 text-success">Active</Badge>}
@@ -603,9 +561,9 @@ export default function AdminUsers() {
       <Dialog open={!!inviteFor} onOpenChange={(o) => !o && setInviteFor(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><UserCog size={18} /> Promote to team</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><UserCog size={18} /> Add to your team</DialogTitle>
             <DialogDescription>
-              {inviteFor?.email ?? inviteFor?.uid} will see a banner asking them to accept. On accept they sign back in with console access.
+              {inviteFor?.email ?? inviteFor?.uid} will be asked to accept the next time they open the app. Then they get their own workspace.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -613,7 +571,7 @@ export default function AdminUsers() {
             <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as Role)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {ROLES.filter(r => r !== "readonly").map(r => (
+                {ROLES.map(r => (
                   <SelectItem key={r} value={r}>{ROLE_META[r].label}</SelectItem>
                 ))}
               </SelectContent>

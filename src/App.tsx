@@ -20,6 +20,7 @@ import PushListener from "@/components/PushListener";
 import AdminInviteBanner from "@/components/AdminInviteBanner";
 import AdminRoute from "@/components/admin/AdminRoute";
 import { usingPostgres } from "@/lib/data/firestore";
+import { previewing } from "@/lib/preview";
 import { useAdmin, AdminProvider } from "@/hooks/useAdmin";
 import AdminLayout from "@/components/admin/AdminLayout";
 const Landing = lazy(() => import("./pages/Landing"));
@@ -39,7 +40,12 @@ const WorkoutSession = lazy(() => import("./pages/WorkoutSession"));
 const MealPlanner = lazy(() => import("./pages/MealPlanner"));
 const Legal = lazy(() => import("./pages/Legal"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
+const TEAM_HOME = { admin: lazy(() => import("./pages/admin/AdminHome")), moderator: lazy(() => import("./pages/admin/ModeratorHome")), staff: lazy(() => import("./pages/admin/AdminSupport")), coach: lazy(() => import("./pages/admin/CoachHome")), readonly: lazy(() => import("./pages/admin/AdminReports")) };
+/** Every role opens on a page made for its own job. */
+function TeamHome() { const { role } = useAdmin(), Home = role ? TEAM_HOME[role] : null; return Home && <Home />; }
+const AdminMoney = lazy(() => import("./pages/admin/AdminMoney"));
+const BrandPage = lazy(() => import("./pages/admin/AdminSettings").then(page => ({ default: page.BrandPage })));
+const FeaturesPage = lazy(() => import("./pages/admin/AdminSettings").then(page => ({ default: page.FeaturesPage })));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminContent = lazy(() => import("./pages/admin/AdminContent"));
 const AdminActivity = lazy(() => import("./pages/admin/AdminActivity"));
@@ -83,7 +89,7 @@ function ProtectedRoute({
   if (loading) return <Spinner />;
   if (!user) return <Navigate to={wasSignedIn.current ? "/" : signInPath(pathname + search)} replace />;
   if (profileError) return <ProfileRecovery />;
-  if (needsOnboarding && !allowOnboarding)
+  if (needsOnboarding && !allowOnboarding && !previewing)
     return <Navigate to="/onboarding" replace />;
   const feature = featureForPath(pathname);
   // The community feed is open on every plan, so only switching Community off closes the page. Its coach groups check the plan themselves.
@@ -102,7 +108,7 @@ function DashboardGate() {
 function RootRedirect() {
   const { user, loading, needsOnboarding, profileError } = useAuth();
   if (loading) return <Spinner />;
-  if (!user) return <Landing />;
+  if (!user || previewing) return <Landing />;
   if (profileError) return <ProfileRecovery />;
   if (needsOnboarding) return <Navigate to="/onboarding" replace />;
   return <Navigate to="/dashboard" replace />;
@@ -112,7 +118,7 @@ function AuthRedirect() {
   const { user, loading, needsOnboarding, profileError } = useAuth();
   const [searchParams] = useSearchParams();
   if (loading) return <Spinner />;
-  if (!user) return <Auth />;
+  if (!user || previewing) return <Auth />;
   if (profileError) return <ProfileRecovery />;
   return (
     <Navigate to={needsOnboarding ? "/onboarding" : safeReturnPath(searchParams.get("next")) ?? "/dashboard"} replace />
@@ -271,7 +277,7 @@ function AppRoutes() {
             index
             element={
               <AdminRoute section="overview">
-                <AdminOverview />
+                <TeamHome />
               </AdminRoute>
             }
           />
@@ -325,6 +331,9 @@ function AppRoutes() {
             }
           />
           {import.meta.env.VITE_FITX_DB_URL && !usingPostgres && <Route path="move-data" element={<AdminRoute section="settings"><AdminMoveData /></AdminRoute>} />}
+          <Route path="money" element={<AdminRoute section="money"><AdminMoney /></AdminRoute>} />
+          <Route path="brand" element={<AdminRoute section="brand"><BrandPage /></AdminRoute>} />
+          <Route path="features" element={<AdminRoute section="features"><FeaturesPage /></AdminRoute>} />
           <Route
             path="settings"
             element={

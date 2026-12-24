@@ -59,6 +59,7 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        tone: Object.fromEntries(["blue", "mint", "amber", "violet", "rose", "cyan"].map(name => [name, `hsl(var(--tone-${name}) / <alpha-value>)`])),
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -70,10 +71,16 @@ export default {
           ring: "hsl(var(--sidebar-ring))",
         },
       },
+      // Words in the brand colour use a shade that can be read, while fills keep the exact colour.
+      textColor: { primary: { DEFAULT: "hsl(var(--primary-ink))", foreground: "hsl(var(--primary-foreground))" }, accent: { DEFAULT: "hsl(var(--accent-ink))", foreground: "hsl(var(--accent-foreground))" } },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        // The rest follow the brand's corner setting too. At the default of 1.25rem they are Tailwind's own sizes.
+        xl: "calc(var(--radius) * .6)",
+        "2xl": "calc(var(--radius) * .8)",
+        "3xl": "calc(var(--radius) * 1.2)",
       },
       keyframes: {
         "accordion-down": {

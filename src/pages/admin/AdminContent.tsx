@@ -3,6 +3,7 @@ import {
   collection, doc, onSnapshot, serverTimestamp, setDoc, deleteDoc, query, orderBy,
 } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
+import { teamError } from "@/hooks/useRows";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -84,6 +85,7 @@ export default function AdminContent() {
     const unsub = onSnapshot(
       query(collection(db, `library_${tab}`), orderBy("createdAt", "desc")),
       snap => setPlans(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }))),
+      () => toast.error("Plans could not load. Check your connection."),
     );
     return unsub;
   }, [tab]);
@@ -160,7 +162,7 @@ export default function AdminContent() {
       setTitle(""); setDesc(""); setDays([{ title: "", items: [] }]); setActiveDay(0);
       toast.success(status === "published" ? "Published to every member" : "Draft saved");
     } catch (e: any) {
-      toast.error(e?.message || "Failed to save");
+      toast.error(teamError(e, "The plan could not be saved. Check your connection and try again."));
     }
   }
 
@@ -258,7 +260,7 @@ export default function AdminContent() {
                       <Input className="h-7 w-16 text-center text-xs" value={it.detail ?? ""}
                         onChange={e => setItemDetail(di, ii, e.target.value)} />
                     )}
-                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => removeItem(di, ii)}>
+                    <Button size="icon" variant="ghost" aria-label="Remove from the plan" className="h-9 w-9" onClick={() => removeItem(di, ii)}>
                       <X size={13} />
                     </Button>
                   </div>
@@ -289,7 +291,7 @@ export default function AdminContent() {
                       </option>
                     ))}
                   </select>
-                  <Button onClick={runSearch} disabled={busy}>
+                  <Button aria-label="Search" onClick={runSearch} disabled={busy}>
                     {busy ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
                   </Button>
                 </div>

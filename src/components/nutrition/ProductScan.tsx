@@ -63,7 +63,7 @@ function ProductCard({ product, onDone, onWrong }: { product: Product; onDone: (
       <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white">{product.image ? <img src={product.image} alt="" className="h-full w-full object-contain" /> : <ShoppingBasket size={26} className="text-slate-400" />}</div>
       <div className="min-w-0"><h3 className="text-lg font-bold leading-snug">{product.name}</h3><p className="text-sm text-muted-foreground">{[product.brand, product.size].filter(Boolean).join(", ") || "No brand listed"}</p>{cost && <p className="mt-1 text-sm"><strong>{rand(cost.each)}</strong> <span className="text-muted-foreground">estimate</span></p>}</div>
     </div>
-    {product.unsure && <p className="rounded-xl bg-amber-500/10 p-3 text-sm">We're not certain about this one. If it doesn't match your pack, <button type="button" onClick={onWrong} className="font-semibold text-primary underline">add the right product</button>.</p>}
+    {product.unsure && <p className="rounded-xl bg-tone-amber/10 p-3 text-sm">We're not certain about this one. If it doesn't match your pack, <button type="button" onClick={onWrong} className="font-semibold text-primary underline">add the right product</button>.</p>}
     {macros && canLog ? <div className="space-y-4 rounded-2xl border border-border p-4">
       <div className="grid grid-cols-4 gap-2 text-center">{[["kcal", macros.calories], ["protein", `${macros.protein} g`], ["carbs", `${macros.carbs} g`], ["fat", `${macros.fat} g`]].map(([label, value]) => <div key={label}><p className="text-lg font-bold tabular-nums">{value}</p><p className="text-xs text-muted-foreground">{label}</p></div>)}</div>
       <div className="flex gap-2">

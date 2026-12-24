@@ -37,10 +37,10 @@ const PR_UNITS = {
 };
 
 const DIFFICULTY_COLORS: Record<string, string> = {
-  Easy: "text-green-400 bg-green-500/15 border-green-500/30",
-  Medium: "text-yellow-400 bg-yellow-500/15 border-yellow-500/30",
-  Hard: "text-orange-400 bg-orange-500/15 border-orange-500/30",
-  Extreme: "text-red-400 bg-red-500/15 border-red-500/30",
+  Easy: "text-tone-mint bg-tone-mint/15 border-tone-mint/30",
+  Medium: "text-tone-amber bg-tone-amber/15 border-tone-amber/30",
+  Hard: "text-tone-amber bg-tone-amber/15 border-tone-amber/30",
+  Extreme: "text-destructive bg-destructive/15 border-destructive/30",
 };
 
 type Tab = "prs" | "pbs" | "challenges";
@@ -356,11 +356,11 @@ function ChallengeCard({ challenge, index, onJoin, onComplete }: {
     <motion.div
       initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05 }}
-      className={`glass-card p-4 rounded-2xl transition-all hover:border-white/[0.15] relative overflow-hidden ${challenge.completed ? "border-green-500/30" : ""}`}
+      className={`glass-card p-4 rounded-2xl transition-all hover:border-white/[0.15] relative overflow-hidden ${challenge.completed ? "border-tone-mint/30" : ""}`}
     >
       {challenge.completed && (
         <div className="absolute top-2 right-2">
-          <CheckCircle2 size={16} className="text-green-400" />
+          <CheckCircle2 size={16} className="text-tone-mint" />
         </div>
       )}
 
@@ -385,11 +385,11 @@ function ChallengeCard({ challenge, index, onJoin, onComplete }: {
           <span className="text-muted-foreground">
             {challenge.progress.toLocaleString()} / {challenge.target.toLocaleString()} {challenge.targetLabel}
           </span>
-          <span className={`font-medium ${isComplete ? "text-green-400" : "text-primary"}`}>{Math.round(pct)}%</span>
+          <span className={`font-medium ${isComplete ? "text-tone-mint" : "text-primary"}`}>{Math.round(pct)}%</span>
         </div>
         <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
           <motion.div
-            className={`h-full rounded-full ${challenge.completed ? "bg-green-500" : `bg-gradient-to-r ${challenge.color}`}`}
+            className={`h-full rounded-full ${challenge.completed ? "bg-tone-mint" : `bg-gradient-to-r ${challenge.color}`}`}
             initial={{ width: 0 }} animate={{ width: `${pct}%` }}
             transition={{ duration: 1, ease: "easeOut", delay: index * 0.05 }}
           />
@@ -403,7 +403,7 @@ function ChallengeCard({ challenge, index, onJoin, onComplete }: {
           <span>{challenge.xpReward} XP</span>
         </div>
         {challenge.completed ? (
-          <span className="text-xs text-green-400 font-medium flex items-center gap-1">
+          <span className="text-xs text-tone-mint font-medium flex items-center gap-1">
             <Award size={12} /> Completed!
           </span>
         ) : isComplete && onComplete ? (

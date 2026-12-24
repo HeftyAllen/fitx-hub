@@ -4,18 +4,18 @@ export interface Price { symbol: string; amount: number; per: "month" | "year" }
 
 /** Prices are free text in the admin, so anything that isn't a plain "R99 / month" is shown as written. */
 export function parseMonthlyPrice(text: string): Price | null {
-  const match = text.trim().match(/^([^\d\s]{1,4})\s?(\d[\d\s,]*)\s*(?:\/|per|a)\s*mo(?:nth)?$/i);
+  const match = text.trim().match(/^([^\d\s]{1,4})\s?(\d[\d\s,]*(?:\.\d{1,2})?)\s*(?:\/|per|a)\s*mo(?:nth)?$/i);
   if (!match) return null;
   const amount = Number(match[2].replace(/[\s,]/g, ""));
   return Number.isFinite(amount) && amount > 0 ? { symbol: match[1], amount, per: "month" } : null;
 }
 
-/** A year costs ten months. */
-export function yearlyPrice(monthly: Price): Price {
-  return { ...monthly, amount: monthly.amount * 10, per: "year" };
+/** A year costs ten months unless an administrator chose otherwise. */
+export function yearlyPrice(monthly: Price, months = 10): Price {
+  return { ...monthly, amount: Math.round(monthly.amount * months * 100) / 100, per: "year" };
 }
 
-export const formatPrice = ({ symbol, amount }: Price) => `${symbol}${amount.toLocaleString("en-US")}`;
+export const formatPrice = ({ symbol, amount }: Price) => `${symbol}${amount.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 })}`;
 
 /** Lines such as "Everything planned for Pro" repeat the plan below, which the table already shows. */
 export const roadmapLines = (text: string) =>

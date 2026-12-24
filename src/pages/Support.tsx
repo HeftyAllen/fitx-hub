@@ -23,9 +23,9 @@ import {
 } from "lucide-react";
 
 const CATEGORIES = [
-  { id: "bug",     label: "Bug",        icon: Bug,         color: "text-red-400" },
-  { id: "feature", label: "Feature",    icon: Lightbulb,   color: "text-amber-400" },
-  { id: "account", label: "Account",    icon: UserIcon,    color: "text-blue-400" },
+  { id: "bug",     label: "Bug",        icon: Bug,         color: "text-destructive" },
+  { id: "feature", label: "Feature",    icon: Lightbulb,   color: "text-tone-amber" },
+  { id: "account", label: "Account",    icon: UserIcon,    color: "text-primary" },
   { id: "other",   label: "Other",      icon: HelpCircle,  color: "text-muted-foreground" },
 ] as const;
 

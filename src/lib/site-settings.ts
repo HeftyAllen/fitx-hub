@@ -25,8 +25,10 @@ export const siteSettingsSchema = z.object({
   logoUrl: asset, darkLogoUrl: asset, faviconUrl: asset, heroImageUrl: asset,
   primaryHsl: color, accentHsl: color,
   lightBackgroundHsl: color, darkBackgroundHsl: color,
+  /** How much of the brand colour the backgrounds carry, and whether categories keep their own colours. */
+  surface: z.enum(["neutral", "tinted", "bold"]).catch("tinted").default("tinted"), tones: z.enum(["colour", "brand"]).catch("colour").default("colour"),
   radius: z.number().min(0).max(2).catch(1.25).default(1.25),
-  fontFamily: z.enum(["inter", "syne", "system"]).catch("inter").default("inter"),
+  fontFamily: z.enum(["inter", "syne", "manrope", "outfit", "barlow", "system"]).catch("inter").default("inter"),
   motion: z.enum(["full", "reduced", "off"]).catch("full").default("full"),
   heroTitle: copy("Your fitness.", 120), heroHighlight: copy("Your journey.", 120),
   heroDescription: copy("Train smarter, eat better, and track every milestone — all in one place."),
@@ -63,6 +65,17 @@ export function hexToHsl(hex: string) {
   const s = delta ? delta / (1 - Math.abs(2 * l - 1)) : 0;
   const h = !delta ? 0 : max === r ? ((g - b) / delta + 6) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
   return `${Math.round(h * 60)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+}
+/** Reads a colour the way people write one: a name such as "gray", a hex code, or the hsl numbers this app stores. */
+export function parseColour(value: string) {
+  const text = value.trim().toLowerCase();
+  if (!text || validHsl(text)) return text;
+  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/.exec(text)?.[1];
+  if (hex) return hexToHsl(`#${hex.length === 3 ? [...hex].map(c => c + c).join("") : hex}`);
+  if (typeof document === "undefined" || !/^[a-z]+$/.test(text)) return null;
+  const pen = document.createElement("canvas").getContext("2d"); if (!pen) return null;
+  pen.fillStyle = "#010203"; pen.fillStyle = text;
+  return pen.fillStyle === "#010203" ? null : hexToHsl(pen.fillStyle);
 }
 /** Select the foreground with the higher WCAG contrast, including bright custom brands. */
 export function contrastForeground(hsl: string) {

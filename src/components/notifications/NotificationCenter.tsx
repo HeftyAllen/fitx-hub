@@ -25,12 +25,12 @@ interface Props {
 
 /* ────────────────── CATEGORY CONFIG ────────────────── */
 const CATEGORIES: { value: NotifCategory | "all"; label: string; icon: any; color: string }[] = [
-  { value: "all",       label: "All",        icon: Bell,             color: "#2563eb" },
-  { value: "workout",   label: "Workouts",   icon: Dumbbell,         color: "#06b6d4" },
-  { value: "nutrition", label: "Nutrition",  icon: UtensilsCrossed,  color: "#10b981" },
-  { value: "progress",  label: "Progress",   icon: TrendingUp,       color: "#8b5cf6" },
-  { value: "challenge", label: "Challenges", icon: Trophy,           color: "#f59e0b" },
-  { value: "system",    label: "System",     icon: Zap,              color: "#6b7280" },
+  { value: "all",       label: "All",        icon: Bell,             color: "hsl(var(--primary-ink))" },
+  { value: "workout",   label: "Workouts",   icon: Dumbbell,         color: "hsl(var(--tone-cyan))" },
+  { value: "nutrition", label: "Nutrition",  icon: UtensilsCrossed,  color: "hsl(var(--tone-mint))" },
+  { value: "progress",  label: "Progress",   icon: TrendingUp,       color: "hsl(var(--tone-violet))" },
+  { value: "challenge", label: "Challenges", icon: Trophy,           color: "hsl(var(--tone-amber))" },
+  { value: "system",    label: "System",     icon: Zap,              color: "hsl(var(--muted-foreground))" },
 ];
 
 function getCategoryConfig(cat: NotifCategory) {
@@ -68,7 +68,7 @@ function NotifItem({ notif, onMarkRead, onDismiss, formatTime, onClose }: {
 
       {/* Category icon */}
       <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
-        style={{ background: `${cfg.color}18` }}>
+        style={{ background: `color-mix(in srgb, ${cfg.color} 10%, transparent)` }}>
         <cfg.icon size={16} style={{ color: cfg.color }} />
       </div>
 

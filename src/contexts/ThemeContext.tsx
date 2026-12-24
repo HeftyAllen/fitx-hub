@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from "react";
+import { onPreview, previewing } from "@/lib/preview";
 
 export type Theme = "dark" | "light";
 
@@ -37,8 +38,6 @@ function apply(theme: Theme) {
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
   root.style.colorScheme = theme;
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = theme === "dark" ? "#0F172A" : "#F7F9FC";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -58,12 +57,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     apply(theme);
+    if (previewing) return;
     try {
       localStorage.setItem(keyFor(scopeRef.current), theme);
     } catch {
       /* ignore */
     }
   }, [theme]);
+
+  // The brand studio decides light or dark for its preview, without touching anyone's own choice.
+  useEffect(() => onPreview((message) => setThemeState(message.theme)), []);
 
   const setTheme = useCallback((t: Theme) => setThemeState(t), []);
   const toggleTheme = useCallback(() => setThemeState((t) => (t === "dark" ? "light" : "dark")), []);

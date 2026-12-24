@@ -135,7 +135,7 @@ export function LibrarySection({ defaultTab = "workouts", showTabs = true }: { d
                       : `${p.days?.length || 0} day${(p.days?.length || 0) === 1 ? "" : "s"}`}
                   </span>
                   {accepted ? (
-                    <span className="flex items-center gap-1 text-xs font-bold text-green-400">
+                    <span className="flex items-center gap-1 text-xs font-bold text-tone-mint">
                       <Check size={14} /> Added
                     </span>
                   ) : (

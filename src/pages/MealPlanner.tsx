@@ -123,7 +123,7 @@ export default function MealPlanner() {
                         {cell ? (
                           <>
                             <span className="font-semibold text-foreground leading-tight line-clamp-2">{cell.title}</span>
-                            {cell.calories ? <span className="text-[11px] text-amber-400 font-bold">{cell.calories} cal</span> : null}
+                            {cell.calories ? <span className="text-[11px] text-tone-amber font-bold">{cell.calories} cal</span> : null}
                           </>
                         ) : (
                           <span className="flex items-center gap-1 opacity-70"><Plus size={11} /> Add</span>

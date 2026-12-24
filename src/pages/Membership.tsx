@@ -59,7 +59,7 @@ export default function Membership() {
             <div className="flex items-center justify-between gap-2"><span className="member-tone-icon" data-tone={plan === "free" ? "mint" : plan === "plus" ? "violet" : "amber"}><Icon size={21} /></span><span className="member-plan-badge">{future ? "Coming soon" : onTrial ? "On trial" : plan === activePlan ? "Your current plan" : "Available plan"}</span></div>
             <h2 className="text-2xl font-semibold mt-5">{nameOf(plan)}</h2>
             <p className="text-2xl font-semibold mt-3">{plan === "free" ? "R0" : plan === "plus" ? config.membership.plusPrice : config.membership.proPrice}</p>
-            {monthly && <p className="text-sm text-muted-foreground mt-1">or {formatPrice(yearlyPrice(monthly))} a year</p>}
+            {monthly && <p className="text-sm text-muted-foreground mt-1">or {formatPrice(yearlyPrice(monthly, config.membership.yearMonths))} a year</p>}
             <p className="text-xs text-muted-foreground mt-2 mb-6">{plan === "free" ? `Starts with ${TRIAL_DAYS} days of ${nameOf("pro")}` : future ? "Planned price · No charge today" : "Displayed price · Access confirmed by our team"}</p>
             <p className="text-xs font-semibold mb-3">{below ? `Everything in ${nameOf(below)}, plus` : "Yours to keep"}</p>
             <ul className="space-y-3 mb-6 flex-1">

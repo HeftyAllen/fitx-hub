@@ -9,6 +9,10 @@ import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell,
 } from "recharts";
 import Papa from "papaparse";
+import { useAdmin } from "@/hooks/useAdmin";
+import { sectionLabel } from "@/components/admin/AdminLayout";
+import AdminHeader from "@/components/admin/AdminHeader";
+import { activeThisWeek, joinedThisWeek, setupUnfinished } from "@/lib/member-counts";
 import { activityLabel } from "@/lib/activity";
 import { everyDay, type Bucket } from "@/lib/report-days";
 
@@ -22,7 +26,7 @@ function fmtDay(day: string) {
 function Stat({ label, value, sub, loading }: { label: string; value: string | number; sub?: string; loading?: boolean }) {
   return (
     <div>
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-sm text-muted-foreground">{label}</div>
       {loading
         ? <Skeleton className="mt-2 h-8 w-16" />
         : (
@@ -36,6 +40,7 @@ function Stat({ label, value, sub, loading }: { label: string; value: string | n
 }
 
 export default function AdminReports() {
+  const { role } = useAdmin(), [people, setPeople] = useState({ total: 0, active: 0, joined: 0, unfinished: 0 });
   const [signups, setSignups] = useState<Bucket[]>([]);
   const [activity, setActivity] = useState<Bucket[]>([]);
   const [topActions, setTopActions] = useState<{ action: string; count: number }[]>([]);
@@ -47,6 +52,8 @@ export default function AdminReports() {
     (async () => {
       try {
         const usersSnap = await getDocs(collection(db, "users"));
+        const real = usersSnap.docs.filter(item => !item.data().deleted).map(item => item.data());
+        setPeople({ total: real.length, active: real.filter(row => activeThisWeek(row)).length, joined: real.filter(row => joinedThisWeek(row)).length, unfinished: real.filter(row => setupUnfinished(row)).length });
         const joined = usersSnap.docs.filter(item => !item.data().deleted).map(item => item.data().createdAt?.toDate?.() as Date | undefined).filter((date): date is Date => !!date);
         setSignups(everyDay(joined, daysAgo(29), new Date()));
         setLastJoined(joined.sort((a, b) => b.getTime() - a.getTime())[0] ?? null);
@@ -58,7 +65,7 @@ export default function AdminReports() {
         snap.forEach(d => {
           const x = d.data(), date = x.createdAt?.toDate?.();
           if (date) dates.push(date);
-          if (x.action) { const label = activityLabel(x.action); actB[label] = (actB[label] ?? 0) + 1; }
+          if (x.action && x.action !== "app.error") { const label = activityLabel(x.action); actB[label] = (actB[label] ?? 0) + 1; }
         });
         // With 1,000 events loaded there may be older ones, so start at the first full day we have.
         const oldest = dates.at(-1), first = snap.size === 1000 && oldest && oldest > daysAgo(29) ? new Date(oldest.getFullYear(), oldest.getMonth(), oldest.getDate() + 1) : daysAgo(29);
@@ -89,10 +96,13 @@ export default function AdminReports() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-black tracking-tight md:text-4xl">Reports</h1>
-        <p className="text-sm text-muted-foreground">Sign-ups and activity over the last 30 days.</p>
-      </header>
+      <AdminHeader title={sectionLabel(role === "readonly" ? "overview" : "reports", role)}>Who joined, who came back and what they did over the last 30 days.</AdminHeader>
+      <section aria-label="Members now" className="workspace-card grid grid-cols-2 gap-6 p-5 md:grid-cols-4 md:p-6">
+        <Stat label="Members" value={people.total} loading={loading} />
+        <Stat label="Active this week" value={people.active} sub={people.total ? `${Math.round(people.active / people.total * 100)}% of everyone` : undefined} loading={loading} />
+        <Stat label="Joined this week" value={people.joined} loading={loading} />
+        <Stat label="Never finished signing up" value={people.unfinished} loading={loading} />
+      </section>
 
       {error && <p role="alert" className="text-sm text-destructive">Some report data could not load. Figures below may be incomplete.</p>}
       {/* Headline stats — no chrome, just numbers */}

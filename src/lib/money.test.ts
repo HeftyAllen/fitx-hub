@@ -1,0 +1,14 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/firebase", () => ({ auth: {} })); vi.mock("@/lib/data/live", () => ({ databaseCall: () => vi.fn() }));
+import { addMonths, paidUntil, priceFor, rand, readRand, standing } from "./money";
+import { normalizeAccessConfig, normalizeMemberAccess } from "./feature-access";
+import { checkInDue } from "./coach-day";
+describe("money", () => {
+  it("reads the ways people type rand", () => { for (const [text, cents] of [["99", 9900], ["R99.50", 9950], ["99,5", 9950], ["R 1,234.50", 123450], ["1 234", 123400], ["1,234", 123400], ["0", null], ["-5", null], ["", null], ["12.345", null], ["abc", null]] as const) expect(readRand(text), text).toBe(cents); });
+  it("writes rand", () => { expect([rand(9900), rand(123450), rand(-500), rand(0)]).toEqual(["R99", "R1,234.50", "−R5", "R0"]); });
+  it("keeps month ends", () => { expect(addMonths(new Date(2027, 0, 31), 1).toDateString()).toBe(new Date(2027, 1, 28).toDateString()); expect(addMonths(new Date(2026, 11, 24), 12).getFullYear()).toBe(2027); });
+  it("adds to time left on the same plan only", () => { const now = new Date(2027, 0, 10), access = normalizeMemberAccess({ plan: "plus", expiresAt: new Date(2027, 0, 20) }); expect(paidUntil(access, "plus", 1, now).getMonth()).toBe(1); expect(paidUntil(access, "plus", 1, now).getDate()).toBe(20); expect(paidUntil(access, "pro", 1, now).getDate()).toBe(10); });
+  it("uses the yearly price for each full year", () => { const config = normalizeAccessConfig({ membership: { yearMonths: 9 } }); expect([1, 3, 12, 13].map(months => priceFor(config, "plus", months))).toEqual([9900, 29700, 89100, 99000]); expect(priceFor(normalizeAccessConfig({ membership: { plusPrice: "Ask us" } }), "plus", 1)).toBeNull(); });
+  it("tells paid, given, trial and free apart", () => { const now = Date.now(), later = new Date(now + 9e8); expect(standing(normalizeMemberAccess({ plan: "pro", expiresAt: later }), true).standing).toBe("paid"); expect(standing(normalizeMemberAccess({ plan: "pro" }), false).standing).toBe("given"); expect(standing(normalizeMemberAccess({ trialStartedAt: new Date(now) }), false)).toMatchObject({ standing: "trial", plan: "pro" }); expect(standing(normalizeMemberAccess({ plan: "pro", expiresAt: new Date(now - 1) }), true).standing).toBe("free"); });
+  it("knows when a coach should check in", () => { const day = "2027-01-10"; expect(checkInDue(undefined, day).state).toBe("never"); expect(checkInDue({ nextDate: "2027-01-08" }, day)).toMatchObject({ state: "late", text: "Check-in 2 days late" }); expect(checkInDue({ nextDate: day }, day).state).toBe("today"); expect(checkInDue({ nextDate: "2027-01-11" }, day).text).toBe("Check-in in 1 day"); expect(checkInDue({ nextDate: null, createdAt: { toMillis: () => new Date(2027, 0, 5).getTime() } }, day).text).toBe("Last spoke 5 days ago"); });
+});

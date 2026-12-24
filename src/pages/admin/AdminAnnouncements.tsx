@@ -19,6 +19,9 @@ import { useOnline } from "@/hooks/useOnline";
 import { useAdmin } from "@/hooks/useAdmin";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
+import { teamError } from "@/hooks/useRows";
+import AdminHeader from "@/components/admin/AdminHeader";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { auth } from "@/lib/firebase";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -60,9 +63,9 @@ interface Announcement {
 }
 
 const SEVERITY_META: Record<Severity, { icon: any; color: string; bg: string; label: string }> = {
-  info:     { icon: Info,          color: "text-sky-400",     bg: "bg-sky-500/10 border-sky-500/30",       label: "Info" },
-  success:  { icon: CheckCircle2,  color: "text-emerald-400", bg: "bg-emerald-500/10 border-emerald-500/30", label: "Success" },
-  warning:  { icon: AlertTriangle, color: "text-amber-400",   bg: "bg-amber-500/10 border-amber-500/30",   label: "Warning" },
+  info:     { icon: Info,          color: "text-primary",     bg: "bg-primary/10 border-primary/30",       label: "Info" },
+  success:  { icon: CheckCircle2,  color: "text-tone-mint", bg: "bg-tone-mint/10 border-tone-mint/30", label: "Success" },
+  warning:  { icon: AlertTriangle, color: "text-tone-amber",   bg: "bg-tone-amber/10 border-tone-amber/30",   label: "Warning" },
   critical: { icon: AlertOctagon,  color: "text-destructive", bg: "bg-destructive/10 border-destructive/30", label: "Critical" },
 };
 
@@ -91,12 +94,13 @@ export default function AdminAnnouncements() {
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaUrl, setCtaUrl] = useState("");
   const [pinned, setPinned] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false), [failed, setFailed] = useState(false), [deleting, setDeleting] = useState<Announcement | null>(null);
 
   useEffect(() => {
     const unsub = onSnapshot(
       query(collection(db, "announcements"), orderBy("createdAt", "desc")),
-      (snap) => setList(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }))),
+      (snap) => { setList(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }))); setFailed(false); },
+      () => setFailed(true),
     );
     return unsub;
   }, []);
@@ -107,7 +111,6 @@ export default function AdminAnnouncements() {
       total: list.length,
       week: list.filter(a => a.createdAt?.toDate && now - a.createdAt.toDate().getTime() < 7 * 864e5).length,
       pinned: list.filter(a => a.pinned).length,
-      critical: list.filter(a => a.severity === "critical").length,
     };
   }, [list]);
 
@@ -128,18 +131,17 @@ export default function AdminAnnouncements() {
       toast.success(audience === "admins" ? "Announcement sent to your team" : "Announcement sent to everyone");
       void sendPush({ title: title.trim(), body: body.trim(), audience, path: ctaUrl.trim() });
       setTitle(""); setBody(""); setCtaLabel(""); setCtaUrl(""); setPinned(false);
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) { toast.error(teamError(e, "The announcement could not be sent. Check your connection and try again.")); }
     finally { setSaving(false); }
   }
 
   async function remove(id: string) {
     if (!canWrite) return;
-    if (!confirm("Delete this announcement?")) return;
-    await deleteDoc(doc(db, "announcements", id));
+    try { await deleteDoc(doc(db, "announcements", id)); toast.success("Announcement deleted"); } catch (e) { toast.error(teamError(e, "The announcement could not be deleted. Try again.")); }
   }
   async function togglePin(a: Announcement) {
     if (!canWrite) return;
-    await setDoc(doc(db, "announcements", a.id), { pinned: !a.pinned }, { merge: true });
+    try { await setDoc(doc(db, "announcements", a.id), { pinned: !a.pinned }, { merge: true }); } catch (e) { toast.error(teamError(e, "That could not be changed. Try again.")); }
   }
   function reuse(a: Announcement) {
     setTitle(a.title); setBody(a.body); setSeverity(a.severity);
@@ -158,38 +160,17 @@ export default function AdminAnnouncements() {
   );
 
   if (!canPerform("publish-announcements")) return <div className="space-y-6">
-    <header><p className="text-[10px] uppercase tracking-widest workspace-accent mb-2 font-bold">Team updates</p><h1 className="text-3xl font-black tracking-tight md:text-4xl">Announcements</h1><p className="text-sm text-muted-foreground mt-3">Read announcements from your platform administrators.</p></header>
+    <AdminHeader title="Announcements">News for the team and the members.</AdminHeader>
     {sorted.length === 0 ? <Card className="p-10 text-center text-sm text-muted-foreground">No announcements published yet.</Card> : sorted.map(a => <article key={a.id} className="workspace-card p-6"><div className="flex gap-2 items-center mb-3">{a.pinned && <Badge variant="outline">Pinned</Badge>}<Badge variant="secondary">{a.severity}</Badge><span className="text-[11px] text-muted-foreground">{a.createdAt?.toDate?.()?.toLocaleDateString?.() || "Published"}</span></div><h2 className="text-lg">{a.title}</h2><p className="mt-3 text-sm text-muted-foreground whitespace-pre-wrap">{a.body}</p></article>)}
   </div>;
 
   return (
     <div className="space-y-6">
-      {/* hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-border p-6 md:p-8">
-        <div className="absolute inset-0 -z-10 opacity-70"
-          style={{ background: "radial-gradient(800px 260px at 15% -30%, hsl(var(--primary)/0.35), transparent 60%)" }} />
-        <Badge variant="outline" className="mb-2 gap-1 text-[10px]"><Megaphone size={10} /> Broadcast center</Badge>
-        <h1 className="text-3xl md:text-4xl font-black tracking-tight">Announcements</h1>
-        <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-          Push in-app messages with severity, audience targeting, pinning and a call-to-action.
-        </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
-          {[
-            { k: "Sent total", v: stats.total },
-            { k: "Last 7 days", v: stats.week },
-            { k: "Pinned", v: stats.pinned },
-            { k: "Critical", v: stats.critical },
-          ].map(s => (
-            <div key={s.k} className="rounded-2xl border border-border bg-card/60 backdrop-blur p-3">
-              <div className="text-2xl font-black">{s.v}</div>
-              <div className="text-[11px] text-muted-foreground">{s.k}</div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <AdminHeader title="Announcements">Send a message to everyone, or just to your team. It shows in their notifications and on phones that allow alerts. {stats.total ? `${stats.week} sent in the last 7 days, ${stats.pinned} pinned.` : ""}</AdminHeader>
+      {failed && <p role="alert" className="text-sm text-destructive">Announcements could not load. Check your connection.</p>}
 
       {!canWrite && (
-        <Card className="p-4 flex items-center gap-2 text-xs text-amber-400">
+        <Card className="p-4 flex items-center gap-2 text-xs text-tone-amber">
           <Lock size={13} /> Your role can review broadcasts but not send them.
         </Card>
       )}
@@ -212,18 +193,18 @@ export default function AdminAnnouncements() {
           <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="Title" disabled={!canWrite} maxLength={80} />
           <div>
             <Textarea value={body} onChange={e => setBody(e.target.value)} placeholder="Message body" rows={4} disabled={!canWrite} maxLength={400} />
-            <p className="text-[10px] text-muted-foreground mt-1 text-right">{body.length}/400</p>
+            <p className="text-xs text-muted-foreground mt-1 text-right">{body.length}/400</p>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">Type</label>
+              <label className="text-xs font-semibold text-muted-foreground">Type</label>
               <div className="flex gap-1.5 mt-1.5">
                 {(Object.keys(SEVERITY_META) as Severity[]).map(s => {
                   const m = SEVERITY_META[s]; const I = m.icon;
                   return (
                     <button key={s} onClick={() => setSeverity(s)} disabled={!canWrite}
-                      className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-xl border text-[10px] font-bold transition-all ${
+                      className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-xl border text-xs font-bold transition-all ${
                         severity === s ? `${m.bg} ${m.color}` : "border-border text-muted-foreground hover:border-primary/40"
                       }`}>
                       <I size={14} /> {m.label}
@@ -233,7 +214,7 @@ export default function AdminAnnouncements() {
               </div>
             </div>
             <div>
-              <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">Audience</label>
+              <label className="text-xs font-semibold text-muted-foreground">Audience</label>
               <Select value={audience} onValueChange={(v) => setAudience(v as Audience)} disabled={!canWrite}>
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -249,7 +230,7 @@ export default function AdminAnnouncements() {
 
           <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-secondary/30">
             <div className="flex items-center gap-2 text-sm font-semibold"><Pin size={14} /> Pin to top of notifications</div>
-            <Switch checked={pinned} onCheckedChange={setPinned} disabled={!canWrite} />
+            <Switch aria-label="Pin to top of notifications" checked={pinned} onCheckedChange={setPinned} disabled={!canWrite} />
           </div>
 
           <Button onClick={send} disabled={saving || !canWrite} className="w-full sm:w-auto">
@@ -259,7 +240,7 @@ export default function AdminAnnouncements() {
 
         {/* preview */}
         <Card className="p-4 space-y-2 h-fit lg:sticky lg:top-6">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <Eye size={12} /> Live preview
           </div>
           <motion.div layout className={`rounded-2xl border p-4 ${meta.bg}`}>
@@ -280,7 +261,7 @@ export default function AdminAnnouncements() {
               </div>
             </div>
           </motion.div>
-          <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+          <p className="text-xs text-muted-foreground flex items-center gap-1">
             <Users size={10} /> Going to <strong>{AUDIENCE_LABEL[audience]}</strong>
           </p>
         </Card>
@@ -302,9 +283,9 @@ export default function AdminAnnouncements() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        {a.pinned && <Badge className="text-[10px] gap-1"><Pin size={9} /> pinned</Badge>}
-                        <Badge variant={a.severity === "critical" ? "destructive" : "secondary"} className="text-[10px]">{a.severity}</Badge>
-                        <Badge variant="outline" className="text-[10px]">{AUDIENCE_LABEL[a.audience ?? "all"]}</Badge>
+                        {a.pinned && <Badge className="text-xs gap-1"><Pin size={9} /> pinned</Badge>}
+                        <Badge variant={a.severity === "critical" ? "destructive" : "secondary"} className="text-xs">{a.severity}</Badge>
+                        <Badge variant="outline" className="text-xs">{AUDIENCE_LABEL[a.audience ?? "all"]}</Badge>
                         <span className="font-semibold text-sm">{a.title}</span>
                       </div>
                       <p className="text-sm text-muted-foreground mt-1">{a.body}</p>
@@ -314,11 +295,11 @@ export default function AdminAnnouncements() {
                     </div>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button size="sm" variant="ghost" title="Reuse" onClick={() => reuse(a)}><Copy size={14} /></Button>
-                    <Button size="sm" variant="ghost" title="Pin" disabled={!canWrite} onClick={() => togglePin(a)}>
+                    <Button size="sm" variant="ghost" aria-label={`Copy ${a.title}`} title="Copy into the form" onClick={() => reuse(a)}><Copy size={14} /></Button>
+                    <Button size="sm" variant="ghost" aria-label={a.pinned ? `Unpin ${a.title}` : `Pin ${a.title}`} title={a.pinned ? "Unpin" : "Pin"} disabled={!canWrite} onClick={() => togglePin(a)}>
                       <Pin size={14} className={a.pinned ? "text-primary" : ""} />
                     </Button>
-                    <Button size="sm" variant="ghost" className="text-destructive" disabled={!canWrite} onClick={() => remove(a.id)}>
+                    <Button size="sm" variant="ghost" className="text-destructive" disabled={!canWrite} aria-label={`Delete ${a.title}`} onClick={() => setDeleting(a)}>
                       <Trash2 size={14} />
                     </Button>
                   </div>
@@ -329,6 +310,7 @@ export default function AdminAnnouncements() {
           {list.length === 0 && <li className="p-8 text-center text-sm text-muted-foreground">No announcements yet — start with a template above.</li>}
         </ul>
       </Card>
+      <AlertDialog open={!!deleting} onOpenChange={open => !open && setDeleting(null)}><AlertDialogContent className="workspace-shell"><AlertDialogHeader><AlertDialogTitle>Delete “{deleting?.title}”?</AlertDialogTitle><AlertDialogDescription>It disappears from everyone's notifications. You can't get it back.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep it</AlertDialogCancel><AlertDialogAction onClick={() => deleting && void remove(deleting.id)}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );
 }

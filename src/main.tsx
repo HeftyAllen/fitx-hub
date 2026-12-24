@@ -17,6 +17,8 @@ createRoot(root).render(
 );
 
 import { registerOfflineShell } from "./lib/offline/register";
+import { previewing } from "./lib/preview";
 import { watchForErrors } from "./lib/activity";
-watchForErrors();
-void registerOfflineShell();
+// The brand studio's preview is only for looking at: nothing in it can be pressed or typed in.
+if (previewing) root.inert = true;
+else { watchForErrors(); void registerOfflineShell(); }

@@ -45,7 +45,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "workout",
     xpReward: 50,
     difficulty: "Easy",
-    color: "from-green-500 to-emerald-600",
+    color: "from-tone-mint to-tone-mint",
   },
   {
     id: "5-workouts",
@@ -57,7 +57,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "workouts",
     xpReward: 100,
     difficulty: "Easy",
-    color: "from-blue-500 to-cyan-500",
+    color: "from-primary to-accent",
   },
   {
     id: "10-workouts",
@@ -69,7 +69,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "workouts",
     xpReward: 250,
     difficulty: "Medium",
-    color: "from-purple-500 to-violet-600",
+    color: "from-tone-violet to-tone-violet",
   },
   {
     id: "30-workouts",
@@ -81,7 +81,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "workouts",
     xpReward: 750,
     difficulty: "Hard",
-    color: "from-orange-500 to-amber-500",
+    color: "from-tone-amber to-tone-amber",
   },
   {
     id: "7day-streak",
@@ -93,7 +93,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "day streak",
     xpReward: 200,
     difficulty: "Medium",
-    color: "from-red-500 to-orange-500",
+    color: "from-destructive to-tone-amber",
   },
   {
     id: "30day-streak",
@@ -105,7 +105,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "day streak",
     xpReward: 1000,
     difficulty: "Extreme",
-    color: "from-yellow-500 to-amber-600",
+    color: "from-tone-amber to-tone-amber",
   },
   {
     id: "first-pr",
@@ -117,7 +117,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "PR",
     xpReward: 100,
     difficulty: "Easy",
-    color: "from-cyan-500 to-blue-500",
+    color: "from-accent to-primary",
   },
   {
     id: "5-prs",
@@ -129,7 +129,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "PRs",
     xpReward: 300,
     difficulty: "Medium",
-    color: "from-pink-500 to-rose-600",
+    color: "from-tone-rose to-tone-rose",
   },
   {
     id: "volume-10k",
@@ -141,7 +141,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "kg",
     xpReward: 200,
     difficulty: "Medium",
-    color: "from-teal-500 to-cyan-600",
+    color: "from-tone-mint to-accent",
   },
   {
     id: "volume-100k",
@@ -153,7 +153,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
     targetLabel: "kg",
     xpReward: 1000,
     difficulty: "Extreme",
-    color: "from-amber-500 to-yellow-600",
+    color: "from-tone-amber to-tone-amber",
   },
 ];
 

@@ -20,9 +20,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Users, Plus, CheckCircle2, ArrowUpRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { sectionLabel } from "@/components/admin/AdminLayout";
+import AdminHeader from "@/components/admin/AdminHeader";
 import CoachProgrammeStudio from "@/components/admin/CoachProgrammeStudio";
 import type { CoachAssignment } from "@/lib/coaching";
 type Row = DocumentData & { id: string };
@@ -34,7 +35,7 @@ export default function AdminCoaching() {
   const [members, setMembers] = useState<Row[]>([]);
   const [team, setTeam] = useState<Row[] | null>(null);
   const [notes, setNotes] = useState<Row[]>([]);
-  const [active, setActive] = useState<string>("");
+  const [params, setParams] = useSearchParams(), active = params.get("member") ?? "", setActive = (id: string) => setParams(id ? { member: id } : {}, { replace: true });
   const [memberId, setMemberId] = useState("");
   const [coachId, setCoachId] = useState("");
   const [goal, setGoal] = useState("");
@@ -47,7 +48,6 @@ export default function AdminCoaching() {
     if (!user || !role) return;
     setAssignments([]);
     setNotes([]);
-    setActive("");
     const q = query(
       collection(db, "coachAssignments"),
       ...(canManageSystem ? [] : [where("coachId", "==", user.uid)]),
@@ -170,21 +170,9 @@ export default function AdminCoaching() {
   }
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap justify-between items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight md:text-4xl">{sectionLabel("coaching", role)}</h1>
-          <p className="text-sm text-muted-foreground mt-3">
-            {canManageSystem
-              ? "Assign a member to a coach and review their check-ins."
-              : "Share home workouts, classes and nutrition plans with your assigned members, and follow their updates."}
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link to="/admin/content">
-            Open plan studio <ArrowUpRight size={15} className="ml-2" />
-          </Link>
-        </Button>
-      </header>
+      <AdminHeader title={sectionLabel("coaching", role)} actions={<Button asChild variant="outline"><Link to="/admin/content">Open plan studio <ArrowUpRight size={15} className="ml-2" /></Link></Button>}>
+        {canManageSystem ? "Choose which coach looks after which member, and read their check-ins." : "Open a member to share workouts, classes and meal plans, and to write down your check-ins."}
+      </AdminHeader>
       {!online && (
         <p className="text-sm p-4 rounded-xl bg-secondary">
           You can read previously loaded assignments offline. Reconnect to
@@ -196,11 +184,6 @@ export default function AdminCoaching() {
           {error}
         </p>
       )}
-      <div className="coach-studio-highlights">
-        <div data-tone="mint"><Users size={20} /><strong>{assignments.filter(assignment => assignment.status === "active").length}</strong><span>Active members</span></div>
-        <div data-tone="blue"><p className="text-sm font-semibold">Train anywhere.</p><span>Home routines with sets, reps and rest.</span></div>
-        <div data-tone="violet"><p className="text-sm font-semibold">Keep the connection.</p><span>Shared classes, meal guidance and member feedback.</span></div>
-      </div>
       {canManageSystem && (
         <section className="workspace-card p-5">
           <h2 className="text-sm mb-4 flex items-center gap-2">
@@ -265,7 +248,7 @@ export default function AdminCoaching() {
           <div className="flex items-center gap-2 mb-5">
             <Users size={16} className="workspace-accent" />
             <h2 className="text-sm">
-              Assignments{" "}
+              {canManageSystem ? "Assignments" : "Members"}{" "}
               <span className="text-muted-foreground ml-1">
                 {assignments.length}
               </span>
@@ -288,9 +271,7 @@ export default function AdminCoaching() {
                 <p className="text-xs text-muted-foreground mt-1">
                   {a.goal || "No goal added"}
                 </p>
-                <span className="text-[10px] uppercase tracking-wide workspace-accent mt-2 block">
-                  {a.status}
-                </span>
+                {a.status !== "active" && <span className="mt-1 block text-xs font-semibold text-muted-foreground">Archived</span>}
               </button>
             ))
           )}

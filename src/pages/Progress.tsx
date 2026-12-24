@@ -55,11 +55,11 @@ function StatCard({
       <div className="absolute top-0 right-0 w-24 h-24 rounded-full opacity-[0.07] -translate-y-6 translate-x-6"
         style={{ background: color }} />
       <div className="flex items-center justify-between">
-        <div className="p-2.5 rounded-xl" style={{ background: `${color}20` }}>
+        <div className="p-2.5 rounded-xl" style={{ background: `color-mix(in srgb, ${color} 13%, transparent)` }}>
           <Icon size={17} style={{ color }} />
         </div>
         {trend && trend !== "neutral" && (
-          <div className={`flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full ${trend === "up" ? "bg-green-500/15 text-green-400" : "bg-red-500/15 text-red-400"}`}>
+          <div className={`flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full ${trend === "up" ? "bg-tone-mint/15 text-tone-mint" : "bg-destructive/15 text-destructive"}`}>
             {trend === "up" ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
           </div>
         )}
@@ -390,20 +390,20 @@ export default function Progress() {
           className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard label="Current Weight" value={currentWeight ?? "—"} unit={units}
             sub={startWeight ? `Started at ${startWeight} ${units}` : "Log your first weight"}
-            icon={Scale} color="#2563eb"
+            icon={Scale} color="hsl(var(--primary-ink))"
             trend="neutral" />
           <StatCard label="Weight Change"
             value={weightChange !== null ? (weightChange > 0 ? `+${weightChange}` : weightChange) : "—"}
             unit={weightChange !== null ? units : ""}
             sub={weightLogs.length > 1 ? `Over ${weightLogs.length} entries` : "Need 2+ entries"}
             icon={weightChange !== null && weightChange < 0 ? TrendingDown : TrendingUp}
-            color="#10b981" trend="neutral" />
+            color="hsl(var(--tone-mint))" trend="neutral" />
           <StatCard label="Total Workouts" value={workoutStats.total}
             sub={`${showVolume(workoutStats.volume, userProfile?.units)} lifted in total`}
-            icon={Dumbbell} color="#8b5cf6" trend="neutral" />
+            icon={Dumbbell} color="hsl(var(--tone-violet))" trend="neutral" />
           <StatCard label="Personal Records" value={workoutStats.prs}
             sub="All time PRs"
-            icon={Award} color="#06b6d4" trend="neutral" />
+            icon={Award} color="hsl(var(--tone-cyan))" trend="neutral" />
         </motion.div>
 
         {/* ── WEIGHT TRACKER ── */}
@@ -461,17 +461,17 @@ export default function Progress() {
                 <AreaChart data={chartData} margin={{ left: -10, right: 10, top: 5, bottom: 0 }}>
                   <defs>
                     <linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2563eb" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                   <XAxis dataKey="date" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}
                     domain={["auto", "auto"]} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Area type="monotone" dataKey="weight" name={`Weight (${units})`} stroke="#2563eb" strokeWidth={2.5}
-                    fill="url(#wGrad)" dot={{ fill: "#2563eb", r: 3 }} activeDot={{ r: 5, fill: "#06b6d4" }} />
+                  <Area type="monotone" dataKey="weight" name={`Weight (${units})`} stroke="hsl(var(--primary))" strokeWidth={2.5}
+                    fill="url(#wGrad)" dot={{ fill: "hsl(var(--primary))", r: 3 }} activeDot={{ r: 5, fill: "hsl(var(--accent))" }} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -569,7 +569,7 @@ export default function Progress() {
                       <span className="text-xs font-normal text-muted-foreground ml-1">{units === "kg" ? "cm" : "in"}</span>
                     </p>
                     {measurements[1]?.[f.key] && (
-                      <p className={`text-xs mt-0.5 font-medium ${measured(latestMeasure, f.key)! < measured(measurements[1], f.key)! ? "text-green-400" : "text-muted-foreground"}`}>
+                      <p className={`text-xs mt-0.5 font-medium ${measured(latestMeasure, f.key)! < measured(measurements[1], f.key)! ? "text-tone-mint" : "text-muted-foreground"}`}>
                         {measured(latestMeasure, f.key)! < measured(measurements[1], f.key)! ? "↓ " : measured(latestMeasure, f.key)! > measured(measurements[1], f.key)! ? "↑ " : ""}
                         {Math.abs(measured(latestMeasure, f.key)! - measured(measurements[1], f.key)!).toFixed(1)} from last
                       </p>
@@ -648,7 +648,7 @@ export default function Progress() {
                               className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center text-white">
                               <X size={12} />
                             </button>
-                            <div className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-black ${side === "A" ? "bg-blue-600" : "bg-cyan-500"}`}>{side === "A" ? "BEFORE" : "AFTER"}</div>
+                            <div className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-black ${side === "A" ? "bg-primary" : "bg-accent"}`}>{side === "A" ? "BEFORE" : "AFTER"}</div>
                           </>
                         ) : (
                           <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground">
@@ -693,7 +693,7 @@ export default function Progress() {
                       <Trash2 size={12} />
                     </button>
                     {(compareA?.id === photo.id || compareB?.id === photo.id) && (
-                      <div className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-black ${compareA?.id === photo.id ? "bg-blue-600" : "bg-cyan-500"}`}>
+                      <div className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-black ${compareA?.id === photo.id ? "bg-primary" : "bg-accent"}`}>
                         {compareA?.id === photo.id ? "Before" : "After"}
                       </div>
                     )}

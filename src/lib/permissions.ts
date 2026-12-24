@@ -9,6 +9,9 @@ export type AdminSection =
   | "announcements"
   | "support"
   | "reports"
+  | "money"
+  | "brand"
+  | "features"
   | "settings";
 export type Capability =
   | "manage-system"
@@ -19,24 +22,22 @@ export type Capability =
   | "reply-support"
   | "coach-members";
 
+/** Every page a role can open, in menu order. The first one is that role's own home. */
 export const ROLE_SECTIONS: Record<AdminRole, AdminSection[]> = {
-  admin: [
-    "overview",
-    "users",
-    "coaching",
-    "community",
-    "content",
-    "activity",
-    "announcements",
-    "support",
-    "reports",
-    "settings",
-  ],
-  moderator: ["overview", "users", "activity", "support", "community"],
-  staff: ["overview", "support", "announcements"],
+  admin: ["overview", "users", "coaching", "community", "support", "announcements", "content", "money", "reports", "features", "brand", "activity", "settings"],
+  moderator: ["overview", "community", "users", "support", "activity"],
+  // Support staff and analysts start straight in their inbox or their charts, so those have no second page.
+  staff: ["overview", "announcements"],
   coach: ["overview", "coaching", "content", "community"],
-  readonly: ["overview", "activity", "reports"],
+  readonly: ["overview", "activity"],
 };
+/** The administrator's menu is long enough to need headings. */
+export const ADMIN_GROUPS: { label: string; sections: AdminSection[] }[] = [
+  { label: "", sections: ["overview"] },
+  { label: "People", sections: ["users", "coaching", "community", "support", "announcements"] },
+  { label: "Business", sections: ["money", "features", "reports"] },
+  { label: "The app", sections: ["brand", "content", "activity", "settings"] },
+];
 const ROLE_CAPABILITIES: Record<AdminRole, Capability[]> = {
   admin: [
     "manage-system",
@@ -52,66 +53,12 @@ const ROLE_CAPABILITIES: Record<AdminRole, Capability[]> = {
   coach: ["publish-content", "coach-members"],
   readonly: [],
 };
-export const ROLE_META: Record<
-  AdminRole,
-  {
-    label: string;
-    blurb: string;
-    tone: string;
-    workspace: string;
-    title: string;
-    focus: string;
-    primary: AdminSection;
-  }
-> = {
-  admin: {
-    label: "Administrator",
-    workspace: "Control room",
-    title: "A stronger community starts here.",
-    blurb: "Manage your team, platform, content and member experience.",
-    tone: "text-primary",
-    focus: "Platform health",
-    primary: "users",
-  },
-  moderator: {
-    label: "Moderator",
-    workspace: "Community desk",
-    title: "Keep the journey safe for everyone.",
-    blurb:
-      "Review member activity, manage suspensions and resolve community concerns.",
-    tone: "text-sky-500",
-    focus: "Member safety",
-    primary: "users",
-  },
-  staff: {
-    label: "Support staff",
-    workspace: "Support desk",
-    title: "Make every member feel supported.",
-    blurb:
-      "Work through incoming tickets, follow up on replies and read team updates.",
-    tone: "text-violet-500",
-    focus: "Member support",
-    primary: "support",
-  },
-  coach: {
-    label: "Coach",
-    workspace: "Coaching studio",
-    title: "Help your members move forward.",
-    blurb:
-      "Follow your assigned members, record check-ins and build training plans.",
-    tone: "text-emerald-500",
-    focus: "Member progress",
-    primary: "coaching",
-  },
-  readonly: {
-    label: "Analyst",
-    workspace: "Insights desk",
-    title: "See the progress behind the numbers.",
-    blurb: "Explore platform activity and reports with read-only access.",
-    tone: "text-amber-500",
-    focus: "Platform insights",
-    primary: "reports",
-  },
+export const ROLE_META: Record<AdminRole, { label: string; workspace: string; blurb: string }> = {
+  admin: { label: "Administrator", workspace: "Control room", blurb: "Runs everything: members, team, money, plans, brand and content." },
+  moderator: { label: "Moderator", workspace: "Community desk", blurb: "Reviews reported posts and messages, answers tickets and can suspend members." },
+  staff: { label: "Support staff", workspace: "Support desk", blurb: "Answers support tickets and reads team announcements." },
+  coach: { label: "Coach", workspace: "Coaching studio", blurb: "Looks after their own members: programmes, check-ins, classes and groups." },
+  readonly: { label: "Analyst", workspace: "Insights desk", blurb: "Sees sign-ups, activity and reports. Can't change anything." },
 };
 export const SECTION_PATH: Record<AdminSection, string> = {
   overview: "/admin",
@@ -123,6 +70,9 @@ export const SECTION_PATH: Record<AdminSection, string> = {
   announcements: "/admin/announcements",
   support: "/admin/support",
   reports: "/admin/reports",
+  money: "/admin/money",
+  brand: "/admin/brand",
+  features: "/admin/features",
   settings: "/admin/settings",
 };
 export function isAdminRole(value: unknown): value is AdminRole {

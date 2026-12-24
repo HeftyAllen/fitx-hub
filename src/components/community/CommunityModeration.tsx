@@ -8,7 +8,7 @@ import type { CommunityGroup, CommunityMessage, CommunityReport } from "@/lib/co
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-function ReportCard({ group, report }: { group: CommunityGroup; report: CommunityReport }) {
+export function ReportCard({ group, report }: { group: CommunityGroup; report: CommunityReport }) {
   const { user } = useAuth();
   const online = useOnline();
   const [message, setMessage] = useState<CommunityMessage | null>(null);

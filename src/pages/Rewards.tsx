@@ -32,12 +32,12 @@ const CATEGORIES = [
 
 const TIERS = [
   { min: 0,     name: "Rookie",      icon: Star,     color: "from-slate-400 to-slate-600"     },
-  { min: 500,   name: "Challenger",  icon: Flame,    color: "from-orange-400 to-red-500"      },
-  { min: 1500,  name: "Warrior",     icon: Medal,    color: "from-amber-400 to-yellow-500"    },
-  { min: 3000,  name: "Legend",      icon: Trophy,   color: "from-fuchsia-400 to-pink-500"    },
-  { min: 5000,  name: "Champion",    icon: Sparkles, color: "from-cyan-400 to-blue-500"       },
-  { min: 8000,  name: "Elite",       icon: Crown,    color: "from-violet-400 to-purple-600"   },
-  { min: 12000, name: "Grandmaster", icon: Crown,    color: "from-yellow-300 to-amber-500"    },
+  { min: 500,   name: "Challenger",  icon: Flame,    color: "from-tone-amber to-destructive"      },
+  { min: 1500,  name: "Warrior",     icon: Medal,    color: "from-tone-amber to-tone-amber"    },
+  { min: 3000,  name: "Legend",      icon: Trophy,   color: "from-fuchsia-400 to-tone-rose"    },
+  { min: 5000,  name: "Champion",    icon: Sparkles, color: "from-accent to-primary"       },
+  { min: 8000,  name: "Elite",       icon: Crown,    color: "from-tone-violet to-tone-violet"   },
+  { min: 12000, name: "Grandmaster", icon: Crown,    color: "from-tone-amber to-tone-amber"    },
 ];
 
 function tierFor(xp: number) {
@@ -216,7 +216,7 @@ export default function Rewards() {
         {/* ── QUICK STATS ─────────────────────────────────────────── */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { icon: Trophy, label: "Completed", value: completedChallenges.length, tint: "from-amber-400/20 to-amber-600/5",  fg: "text-amber-400" },
+            { icon: Trophy, label: "Completed", value: completedChallenges.length, tint: "from-tone-amber/20 to-tone-amber/5",  fg: "text-tone-amber" },
             { icon: Target, label: "Active",    value: activeChallenges.length,    tint: "from-primary/20 to-primary/5",       fg: "text-primary"  },
             { icon: Zap,    label: "Total XP",  value: totalXp.toLocaleString(),   tint: "from-accent/20 to-accent/5",         fg: "text-accent"   },
           ].map(({ icon: Icon, label, value, tint, fg }, i) => (
@@ -323,8 +323,8 @@ export default function Rewards() {
                       />
                     </div>
                     <div className="absolute top-2 right-2 z-10">
-                      <div className="w-5 h-5 rounded-full bg-green-500/20 border border-green-500/40 flex items-center justify-center">
-                        <CheckCircle2 size={11} className="text-green-400" />
+                      <div className="w-5 h-5 rounded-full bg-tone-mint/20 border border-tone-mint/40 flex items-center justify-center">
+                        <CheckCircle2 size={11} className="text-tone-mint" />
                       </div>
                     </div>
                     <motion.div

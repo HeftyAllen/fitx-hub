@@ -1,10 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { doc, onSnapshot } from "@/lib/data/firestore";
 import { MotionConfig } from "framer-motion";
 import { db } from "@/lib/firebase";
 import { appAsset } from "@/lib/app-paths";
 import { useTheme } from "./ThemeContext";
-import { contrastForeground, DEFAULT_SETTINGS, hslToHex, normalizeSiteSettings, type SiteSettings } from "@/lib/site-settings";
+import { FONTS, THEME_NAMES, themeTokens } from "@/lib/theme";
+import { onPreview, previewing } from "@/lib/preview";
+import { DEFAULT_SETTINGS, hslToHex, normalizeSiteSettings, type SiteSettings } from "@/lib/site-settings";
 export type { SiteSettings } from "@/lib/site-settings";
 const CACHE_KEY = "fitx-branding:v2";
 function cachedSettings() {
@@ -19,7 +21,8 @@ const updateMeta = (name: string, content: string) => {
   element.content = content;
 };
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<SiteSettings>(cachedSettings);
+  const [published, setSettings] = useState<SiteSettings>(cachedSettings);
+  const [draft, setDraft] = useState<SiteSettings | null>(null), settings = draft ?? published;
   const [status, setStatus] = useState({ loading: true, error: "", fromCache: false });
   const { theme } = useTheme();
   useEffect(() => onSnapshot(doc(db, "siteSettings", "branding"), { includeMetadataChanges: true }, snap => {
@@ -32,19 +35,17 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     setStatus({ loading: false, error: "", fromCache: snap.metadata.fromCache });
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch { /* optional public cache */ }
   }, () => setStatus({ loading: false, error: "Brand settings could not refresh. Showing the last saved brand.", fromCache: true })), []);
-  useEffect(() => {
-    const primary = settings.primaryHsl;
-    const accent = settings.accentHsl;
-    for (const token of ["--primary", "--ring", "--sidebar-primary", "--sidebar-ring", "--brand-primary"]) setVar(token, primary);
-    for (const token of ["--accent", "--sidebar-accent", "--brand-accent"]) setVar(token, accent);
-    for (const token of ["--primary-foreground", "--sidebar-primary-foreground", "--brand-primary-foreground"]) setVar(token, primary ? contrastForeground(primary) : "");
-    for (const token of ["--accent-foreground", "--sidebar-accent-foreground", "--brand-accent-foreground"]) setVar(token, accent ? contrastForeground(accent) : "");
-    setVar("--brand-light-background", settings.lightBackgroundHsl);
-    setVar("--brand-dark-background", settings.darkBackgroundHsl);
-    setVar("--background", theme === "dark" ? settings.darkBackgroundHsl : settings.lightBackgroundHsl);
+  useEffect(() => previewing ? onPreview(message => setDraft(normalizeSiteSettings(message.settings))) : undefined, []);
+  useLayoutEffect(() => {
+    const tokens = themeTokens(settings, theme);
+    for (const name of THEME_NAMES) setVar(`--t-${name}`, tokens[name] ?? "");
     setVar("--radius", `${settings.radius}rem`);
-    setVar("--brand-font", settings.fontFamily === "syne" ? "Syne, Inter, sans-serif" : settings.fontFamily === "system" ? "system-ui, sans-serif" : "Inter, sans-serif");
-    setVar("--gradient-primary", primary || accent ? "linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))" : "");
+    const [, stack, web] = FONTS[settings.fontFamily];
+    setVar("--brand-font", stack);
+    if (web && !document.querySelector(`link[data-brand-font="${settings.fontFamily}"]`)) {
+      const link = document.createElement("link"); link.rel = "stylesheet"; link.dataset.brandFont = settings.fontFamily;
+      link.href = `https://fonts.googleapis.com/css2?family=${web}&display=swap`; document.head.append(link);
+    }
     document.documentElement.dataset.motion = settings.motion;
   }, [settings, theme]);
   useEffect(() => {
@@ -52,16 +53,17 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     updateMeta("description", settings.heroDescription);
     updateMeta("application-name", settings.businessName);
     updateMeta("apple-mobile-web-app-title", settings.shortName || settings.businessName);
-    const primary = settings.primaryHsl || (theme === "dark" ? "158 63% 62%" : "165 76% 29%");
-    updateMeta("theme-color", hslToHex(primary));
+    const tokens = themeTokens(settings, theme), primary = tokens.primary || (theme === "dark" ? "158 63% 62%" : "165 76% 29%"), background = tokens.background || (theme === "dark" ? "160 16% 7%" : "150 18% 97%");
+    // The phone's status bar matches the page behind it, as in any other app.
+    updateMeta("theme-color", hslToHex(background));
     let icon = document.querySelector<HTMLLinkElement>("link[rel='icon']");
     if (!icon) { icon = document.createElement("link"); icon.rel = "icon"; document.head.append(icon); }
     icon.href = settings.faviconUrl || (theme === "dark" && settings.darkLogoUrl) || settings.logoUrl || appAsset("favicon.ico");
-    const publishManifest = () => navigator.serviceWorker?.controller?.postMessage({ type: "FITX_BRAND", manifest: {
+    const publishManifest = () => previewing || navigator.serviceWorker?.controller?.postMessage({ type: "FITX_BRAND", manifest: {
       name: settings.businessName || DEFAULT_SETTINGS.businessName,
       short_name: settings.shortName || (settings.businessName || DEFAULT_SETTINGS.businessName).slice(0, 20),
       description: settings.heroDescription, theme_color: hslToHex(primary),
-      background_color: hslToHex((theme === "dark" ? settings.darkBackgroundHsl : settings.lightBackgroundHsl) || (theme === "dark" ? "160 16% 7%" : "150 18% 97%")),
+      background_color: hslToHex(background),
       logo: settings.logoUrl,
     }});
     const refreshManifest = (event: MessageEvent) => {

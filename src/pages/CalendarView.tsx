@@ -45,13 +45,13 @@ interface CalendarEntry {
 }
 
 const DAY_COLORS = [
-  "bg-blue-500/20 text-blue-400",
-  "bg-purple-500/20 text-purple-400",
-  "bg-green-500/20 text-green-400",
-  "bg-orange-500/20 text-orange-400",
-  "bg-pink-500/20 text-pink-400",
-  "bg-cyan-500/20 text-cyan-400",
-  "bg-amber-500/20 text-amber-400",
+  "bg-primary/20 text-primary",
+  "bg-tone-violet/20 text-tone-violet",
+  "bg-tone-mint/20 text-tone-mint",
+  "bg-tone-amber/20 text-tone-amber",
+  "bg-tone-rose/20 text-tone-rose",
+  "bg-accent/20 text-accent",
+  "bg-tone-amber/20 text-tone-amber",
 ];
 
 interface MealPlanEntry {
@@ -226,10 +226,10 @@ export default function CalendarView() {
                       <div className="flex gap-0.5 mt-0.5">
                         {dayEntries.slice(0, 3).map((e) => (
                           <div key={e.id} className={`w-1.5 h-1.5 rounded-full ${
-                            e.completed ? "bg-green-400" : "bg-primary"
+                            e.completed ? "bg-tone-mint" : "bg-primary"
                           }`} />
                         ))}
-                        {hasMeals && <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                        {hasMeals && <div className="w-1.5 h-1.5 rounded-full bg-tone-amber" />}
                       </div>
                     )}
                   </button>
@@ -243,10 +243,10 @@ export default function CalendarView() {
                 <div className="w-2 h-2 rounded-full bg-primary" /> Scheduled
               </div>
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <div className="w-2 h-2 rounded-full bg-green-400" /> Completed
+                <div className="w-2 h-2 rounded-full bg-tone-mint" /> Completed
               </div>
               {mealsAllowed && <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <div className="w-2 h-2 rounded-full bg-amber-400" /> Meal Plan
+                <div className="w-2 h-2 rounded-full bg-tone-amber" /> Meal Plan
               </div>}
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <div className="w-3 h-3 rounded border border-primary/30 bg-primary/10" /> Today
@@ -293,7 +293,7 @@ export default function CalendarView() {
                         transition={{ delay: i * 0.05 }}
                         className={`p-3 rounded-xl border transition-all ${
                           entry.completed
-                            ? "bg-green-500/5 border-green-500/20"
+                            ? "bg-tone-mint/5 border-tone-mint/20"
                             : "glass-card"
                         }`}>
                         <div className="flex items-start justify-between mb-2">
@@ -303,11 +303,11 @@ export default function CalendarView() {
                               {entry.kind === "class" ? `Community class${entry.startsAt ? ` · ${new Date(entry.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}` : plan ? `${plan.exercises?.length || 0} exercises` : "Plan"}
                             </p>
                           </div>
-                          {entry.past ? <span className="text-xs font-semibold text-green-400">Done</span> : <div className="flex items-center gap-1">
+                          {entry.past ? <span className="text-xs font-semibold text-tone-mint">Done</span> : <div className="flex items-center gap-1">
                             <button onClick={() => toggleComplete(entry)} aria-pressed={!!entry.completed} aria-label={`${entry.completed ? "Completed" : "Mark as done"}: ${entry.planName}`}
                               className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm transition-all ${
                                 entry.completed
-                                  ? "bg-green-500/20 text-green-400"
+                                  ? "bg-tone-mint/20 text-tone-mint"
                                   : "bg-secondary hover:bg-primary/20 text-muted-foreground hover:text-primary"
                               }`}>
                               ✓
@@ -345,7 +345,7 @@ export default function CalendarView() {
                 {selectedMeals.map(me => (
                   <div key={me.id} className="space-y-2">
                     {me.meals.map((m, i) => (
-                      <div key={`${m.id}-${i}`} className="flex min-w-0 items-center gap-2 p-2 rounded-xl bg-amber-500/5 border border-amber-500/20">
+                      <div key={`${m.id}-${i}`} className="flex min-w-0 items-center gap-2 p-2 rounded-xl bg-tone-amber/5 border border-tone-amber/20">
                         {m.image
                           ? <img src={`https://spoonacular.com/recipeImages/${m.id}-90x90.jpg`} alt="" className="w-9 h-9 shrink-0 rounded-lg object-cover" />
                           : <div className="w-9 h-9 shrink-0 rounded-lg bg-secondary flex items-center justify-center text-base">🍽️</div>}

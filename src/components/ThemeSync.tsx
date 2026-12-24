@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { previewing } from "@/lib/preview";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 
@@ -11,11 +12,11 @@ export default function ThemeSync() {
   const { bindUser, setTheme } = useTheme();
 
   useEffect(() => {
-    bindUser(user?.uid ?? null);
+    if (!previewing) bindUser(user?.uid ?? null);
   }, [user?.uid, bindUser]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || previewing) return;
     const t = userProfile?.theme;
     if (t === "light" || t === "dark") setTheme(t);
   }, [user?.uid, userProfile?.theme, setTheme, user]);

@@ -24,17 +24,17 @@ interface LogRow {
 }
 
 const GROUP_META: Record<string, { icon: any; tone: string; label: string }> = {
-  auth:     { icon: ShieldCheck,      tone: "text-sky-400",     label: "Sign-ins" },
+  auth:     { icon: ShieldCheck,      tone: "text-primary",     label: "Sign-ins" },
   workout:  { icon: Dumbbell,         tone: "text-primary",     label: "Workouts" },
   plan:     { icon: Dumbbell,         tone: "text-primary",     label: "Plans" },
-  meal:     { icon: UtensilsCrossed,  tone: "text-emerald-400", label: "Nutrition" },
-  admin:    { icon: ShieldCheck,      tone: "text-amber-400",   label: "Team" },
-  library:  { icon: Activity,         tone: "text-violet-400",  label: "Library" },
-  progress: { icon: TrendingUp,       tone: "text-teal-400",    label: "Progress" },
-  record:   { icon: Trophy,           tone: "text-yellow-400",  label: "Records" },
-  account:  { icon: UserCog,          tone: "text-sky-400",     label: "Accounts" },
+  meal:     { icon: UtensilsCrossed,  tone: "text-tone-mint", label: "Nutrition" },
+  admin:    { icon: ShieldCheck,      tone: "text-tone-amber",   label: "Team" },
+  library:  { icon: Activity,         tone: "text-tone-violet",  label: "Library" },
+  progress: { icon: TrendingUp,       tone: "text-tone-mint",    label: "Progress" },
+  record:   { icon: Trophy,           tone: "text-tone-amber",  label: "Records" },
+  account:  { icon: UserCog,          tone: "text-primary",     label: "Accounts" },
   app:      { icon: AlertCircle,      tone: "text-destructive", label: "Faults" },
-  support:  { icon: LifeBuoy,         tone: "text-rose-400",    label: "Support" },
+  support:  { icon: LifeBuoy,         tone: "text-tone-rose",    label: "Support" },
 };
 
 function groupOf(action: string) { return action.split(".")[0]; }
@@ -69,7 +69,7 @@ export default function AdminActivity() {
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
   const [live, setLive] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const unsub = onSnapshot(
@@ -77,9 +77,9 @@ export default function AdminActivity() {
       (snap) => {
         if (!live) return;
         setRows(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) })));
-        setLoading(false);
+        setLoading(false); setFailed(false);
       },
-      () => setLoading(false),
+      () => { setFailed(true); setLoading(false); },
     );
     return unsub;
   }, [live]);
@@ -146,8 +146,8 @@ export default function AdminActivity() {
 
   const stats = [
     { label: "Events (24h)", value: last24.length, icon: Activity, tone: "text-primary" },
-    { label: "Active users (24h)", value: activeUsers, icon: Users, tone: "text-sky-400" },
-    { label: "Events loaded", value: rows.length, icon: Clock, tone: "text-violet-400" },
+    { label: "Active users (24h)", value: activeUsers, icon: Users, tone: "text-primary" },
+    { label: "Events loaded", value: rows.length, icon: Clock, tone: "text-tone-violet" },
     { label: "Faults", value: errors, icon: AlertCircle, tone: errors ? "text-destructive" : "text-muted-foreground" },
   ];
 
@@ -162,7 +162,7 @@ export default function AdminActivity() {
         </div>
         <div className="flex gap-2">
           <Button variant={live ? "default" : "outline"} size="sm" onClick={() => setLive(l => !l)}>
-            <RefreshCw size={14} className={`mr-1 ${live ? "animate-spin" : ""}`} /> {live ? "Live" : "Paused"}
+            <RefreshCw size={14} className={`mr-1 `} /> {live ? "Live" : "Paused"}
           </Button>
           <Button variant="outline" size="sm" onClick={exportCsv}><Download size={14} className="mr-1" /> CSV</Button>
         </div>
@@ -218,11 +218,11 @@ export default function AdminActivity() {
       {/* timeline */}
       {byDay.length === 0 ? (
         <Card className="p-10 text-center text-sm text-muted-foreground">
-          {loading ? "Loading events…" : "No events match your filters yet."}
+          {loading ? "Loading events…" : failed ? "Activity could not load. Check your connection." : "No events match your filters yet."}
         </Card>
       ) : byDay.map(([day, items]) => (
         <div key={day} className="space-y-2">
-          <div className="flex items-center gap-2 sticky top-0 z-10 py-1 bg-background/85 backdrop-blur">
+          <div className="flex items-center gap-2 sticky top-[72px] z-10 py-1 bg-background/85 backdrop-blur">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{day}</span>
             <Badge variant="outline" className="text-[10px]">{items.length}</Badge>
           </div>

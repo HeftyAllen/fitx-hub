@@ -311,9 +311,9 @@ export default function Onboarding() {
 
                   <div className="grid grid-cols-3 gap-3">
                     {[
-                      { label: "Protein", value: targets.protein, color: "#06b6d4", icon: Beef },
-                      { label: "Carbs",   value: targets.carbs,   color: "#f59e0b", icon: Wheat },
-                      { label: "Fat",     value: targets.fat,     color: "#8b5cf6", icon: Droplets },
+                      { label: "Protein", value: targets.protein, color: "hsl(var(--tone-cyan))", icon: Beef },
+                      { label: "Carbs",   value: targets.carbs,   color: "hsl(var(--tone-amber))", icon: Wheat },
+                      { label: "Fat",     value: targets.fat,     color: "hsl(var(--tone-violet))", icon: Droplets },
                     ].map(m => (
                       <div key={m.label} className="rounded-2xl bg-secondary/40 border border-border p-3 text-center">
                         <m.icon size={16} style={{ color: m.color }} className="mx-auto mb-1" />
