@@ -9,7 +9,7 @@ export interface WorkoutPlan { id: string; name: string; exercises: PlanExercise
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** The service's names on the left, what people say on the right. */
 export const BODY_PARTS: [string, string][] = [["chest", "Chest"], ["back", "Back"], ["shoulders", "Shoulders"], ["upper arms", "Upper arms"], ["lower arms", "Forearms"], ["waist", "Core"], ["upper legs", "Thighs and glutes"], ["lower legs", "Calves"], ["cardio", "Cardio"], ["neck", "Neck"]];
-export const EQUIPMENT: [string, string][] = [["body weight", "No equipment"], ["barbell", "Barbell"], ["dumbbell", "Dumbbells"], ["kettlebell", "Kettlebell"], ["cable", "Cable"], ["leverage machine", "Machine"], ["smith machine", "Smith machine"], ["band", "Band"]];
+export const EQUIPMENT: [string, string][] = [["body weight", "No equipment"], ["barbell", "Barbell"], ["dumbbell", "Dumbbells"], ["ez barbell", "EZ bar"], ["kettlebell", "Kettlebell"], ["trap bar", "Trap bar"], ["cable", "Cable"], ["leverage machine", "Machine"], ["smith machine", "Smith machine"], ["band", "Band"], ["medicine ball", "Medicine ball"], ["weighted", "Added weight"]];
 
 /** Keeps the steps with the plan, so the guide also works without a signal. */
 export const toPlanExercise = (exercise: CatalogExercise, sets = 3, reps = 10, restSeconds = 60): PlanExercise => ({

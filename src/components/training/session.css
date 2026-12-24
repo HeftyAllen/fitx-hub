@@ -61,14 +61,13 @@
 .session-dial button svg { width: 23px; height: 23px; }
 .session-dials:not(.has-two) .session-dial-row { grid-template-columns: 1fr 1.5fr 1fr; align-items: center; padding-inline: 8px; }
 .session-dials:not(.has-two) .session-dial input { grid-column: 2; }
-.session-under { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
-.session-hint { font-size: 14px; color: hsl(var(--muted-foreground)); }
-.session-bar { display: flex; align-items: center; gap: 12px; font-size: 14px; color: hsl(var(--muted-foreground)); }
-.session-bar strong { color: hsl(var(--foreground)); font-weight: 650; }
-.session-bar-art { display: flex; align-items: center; height: 36px; }
-.session-bar-art i { width: 6px; margin-right: 1.5px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .22); }
-.session-bar-art i.is-shaft { width: 14px; height: 4px; margin-right: 0; background: #97a3af; }
-.session-bar-art i.is-end { width: 9px; height: 7px; background: #97a3af; }
+.session-under { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding-block: 8px 2px; }
+.session-load { display: flex; align-items: center; gap: 14px; min-width: 0; font-size: 14px; line-height: 1.35; color: hsl(var(--muted-foreground)); }
+.session-load strong { font-size: 16px; font-weight: 700; color: hsl(var(--foreground)); }
+.load-art { display: block; overflow: visible; }
+.session-load .load-art { width: auto; height: 66px; flex-shrink: 0; }
+.session-picture.is-art { display: grid; place-items: center; background: hsl(var(--card)); box-shadow: inset 0 0 0 1px hsl(var(--border)); overflow: hidden; }
+.session-picture.is-art .load-art { width: 88%; }
 .session-quiet { min-height: 44px; font-size: 14px; font-weight: 600; color: hsl(var(--muted-foreground)); white-space: nowrap; }
 .session-quiet:hover { color: hsl(var(--foreground)); }
 
@@ -125,7 +124,7 @@
 .exercise-steps li { display: flex; gap: 12px; font-size: 15px; line-height: 1.5; }
 .exercise-steps span { display: grid; place-items: center; width: 25px; height: 25px; flex-shrink: 0; border-radius: 50%; font-size: 13px; font-weight: 650; background: hsl(var(--primary) / .13); color: hsl(var(--primary)); }
 
-@media (max-width: 359px) { .session-dial input { font-size: min(44px, calc(120px / var(--digits) * 1.1)); } .session-rest-in > div button:not(.is-skip) { min-width: 42px; } .session-finish { padding-inline: 8px; } .session-thumb { width: 70px; height: 70px; } .session-top { column-gap: 4px; } }
+@media (max-width: 359px) { .session-load { gap: 8px; } .session-load .load-art { height: 48px; } .session-dial input { font-size: min(44px, calc(120px / var(--digits) * 1.1)); } .session-rest-in > div button:not(.is-skip) { min-width: 42px; } .session-finish { padding-inline: 8px; } .session-thumb { width: 70px; height: 70px; } .session-top { column-gap: 4px; } }
 @media (min-width: 1024px) {
   .session-top { gap: 6px 12px; padding-block: 12px; padding-inline: max(28px, calc((100% - 1240px) / 2)); }
   .session-top h1 { font-size: 17px; }
@@ -147,6 +146,33 @@
   .session-dial button { height: 56px; }
   .session-under { min-height: 48px; }
   .session-action { position: static; margin: 2px 0 0; padding: 0; background: none; }
+}
+/* Most laptops only show about 600px of page. Everything for the current set has to fit in that. */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .session-top { padding-block: 6px 8px; }
+  .session-body { padding-block: 10px 20px; }
+  .session-place { display: none; }
+  .session-head { align-items: center; }
+  .session-head h2 { margin-top: 0; font-size: 25px; }
+  .session-about { margin-top: 1px; }
+  .session-sets { margin-top: 10px; }
+  .session-sets button { height: 48px; }
+  .session-sets strong { margin-top: 0; }
+  .session-stage { margin-top: 8px; }
+  .session-rest { border-radius: 18px; }
+  .session-rest-in { padding-block: 6px; }
+  .session-rest-in > p { display: flex; align-items: baseline; gap: 12px; }
+  .session-rest strong { font-size: 30px; }
+  .session-rest button { height: 40px; }
+  .session-now { padding-top: 8px; }
+  .session-dials, .session-dials.has-two { margin-top: 6px; }
+  .session-dial { padding: 6px 10px 8px; border-radius: 20px; }
+  .session-dial input { height: 50px; font-size: min(44px, calc(120px / var(--digits) * 1.2)); }
+  .session-dial button { height: 48px; }
+  .session-under { min-height: 44px; padding-top: 6px; }
+  .session-load .load-art { height: 56px; }
+  .session-primary, .session-second { min-height: 50px; }
+  .session-picture { max-width: 236px; }
 }
 @media (min-width: 1024px) and (max-width: 1179px) { .session-body { grid-template-columns: 230px minmax(0, 1fr); gap: 34px; } .session-side:last-child { grid-column: 2; } }
 

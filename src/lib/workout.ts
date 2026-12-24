@@ -15,7 +15,7 @@ export interface LastTime { dateMs: number; sets: { weight: number; reps: number
 const plain = (name?: string) => (name ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 /** Barbells, dumbbells, cables and machines need a weight; bodyweight work does not. */
 export const usesWeight = (exercise: { equipment?: string; trackWeight?: boolean }) =>
-  exercise.trackWeight ?? !!(exercise.equipment && !/body ?weight|none|band|roller|ball/i.test(exercise.equipment));
+  exercise.trackWeight ?? !!(exercise.equipment && !/body ?weight|none|band|roller|(stability|bosu) ball|bike|elliptical|stepmill|skierg|ergometer|tire/i.test(exercise.equipment));
 
 export const planToSession = (exercises: PlannedExercise[]): SessionExercise[] => exercises.map(ex => {
   const count = Math.min(20, Math.max(1, Math.round(ex.sets || 3))), reps = Math.max(1, ex.reps || 10);
@@ -41,16 +41,6 @@ export const startFromLast = (exercises: SessionExercise[], found: Map<string, L
   if (!last || !usesWeight(exercise) || exercise.sets.some(set => set.completed || set.weight)) return exercise;
   return { ...exercise, sets: exercise.sets.map((set, index) => ({ ...set, weight: (last.sets[index] ?? last.sets.at(-1)!).weight })) };
 });
-
-export const BAR = 20;
-const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
-/** Plates for each end of a 20 kg bar, heaviest first. `short` is what these plates can't make up. */
-export function platesFor(total: number): { plates: number[]; short: number } | null {
-  if (!(total >= BAR) || total > 500) return null;
-  let left = (total - BAR) / 2; const plates: number[] = [];
-  for (const plate of PLATES) while (left >= plate - 1e-6) { plates.push(plate); left -= plate; }
-  return { plates, short: Math.round(left * 200) / 100 };
-}
 
 export const doneSets = (exercise: SessionExercise) => exercise.sets.filter(set => set.completed);
 export const volumeOf = (exercises: SessionExercise[]) => exercises.reduce((sum, ex) => sum + doneSets(ex).reduce((total, set) => total + set.weight * set.reps, 0), 0);

@@ -356,7 +356,8 @@ test("focused workout controls preserve edits, rest, pause and responsive recove
   await expect(page.getByText("Keep your movement controlled.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Next exercise", exact: true }).click(); await expect(page.getByRole("heading", { name: "Barbell bench press", exact: true })).toBeVisible();
   // Starts from last time, with the plates worked out.
-  await expect(page.getByLabel("Weight for set 1", { exact: true })).toHaveValue("60"); await expect(page.getByText("Last time, 3 days ago: 60 kg × 8")).toBeVisible(); await expect(page.locator(".session-bar")).toContainText("20 on each side");
+  await expect(page.getByLabel("Weight for set 1", { exact: true })).toHaveValue("60"); await expect(page.getByText("Last time, 3 days ago: 60 kg × 8")).toBeVisible(); await expect(page.locator(".session-load")).toContainText("20 on each side"); await expect(page.locator("[data-gear=barbell]")).toBeVisible();
+  await page.getByRole("button", { name: "More, Weight for set 1" }).click(); await expect(page.locator(".session-load")).toContainText("20 + 1.25 on each side"); await page.getByRole("button", { name: "Less, Weight for set 1" }).click();
   await page.screenshot({ path: "test-results/workout-session-desktop.png" });
   await page.getByRole("button", { name: "Previous exercise", exact: true }).click(); await expect(page.getByLabel("How did this exercise feel?", { exact: true })).toHaveValue("Controlled form. Keep this weight next time.");
   for (const width of [390, 320]) { await page.setViewportSize({ width, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `fits ${width}px`).toBe(true); }

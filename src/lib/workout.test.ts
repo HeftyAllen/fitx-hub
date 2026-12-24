@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestSet, clock, daysAgo, planMinutes, lastTimeFor, lastTimes, planToSession, platesFor, startFromLast, usesWeight, volumeOf } from "./workout";
+import { bestSet, clock, daysAgo, planMinutes, lastTimeFor, lastTimes, planToSession, startFromLast, usesWeight, volumeOf } from "./workout";
 
 const plan = planToSession([{ name: "Barbell bench press", equipment: "barbell", sets: 3, reps: 8 }, { name: "Plank", equipment: "body weight", sets: 1, reps: 1, restSeconds: 0 }]);
 const log = (day: string, sets: { weight: number; reps: number; completed?: boolean }[]) => ({ date: new Date(day), exercises: [{ name: "Barbell  Bench Press", sets }] });
@@ -16,13 +16,6 @@ describe("live workout", () => {
     expect(startFromLast(plan, found)[1]).toBe(plan[1]);
     const begun = [{ ...plan[0], sets: plan[0].sets.map((set, i) => i ? set : { ...set, weight: 40, completed: true }) }];
     expect(startFromLast(begun, found)).toEqual(begun);
-  });
-  it("loads a 20 kg bar the way a lifter would", () => {
-    expect(platesFor(20)).toEqual({ plates: [], short: 0 });
-    expect(platesFor(60)).toEqual({ plates: [20], short: 0 });
-    expect(platesFor(102.5)).toEqual({ plates: [25, 15, 1.25], short: 0 });
-    expect(platesFor(61)).toEqual({ plates: [20], short: 1 });
-    expect(platesFor(15)).toBeNull();
   });
   it("adds up only finished sets", () => {
     expect(volumeOf([{ ...plan[0], sets: [{ weight: 60, reps: 8, completed: true }, { weight: 60, reps: 8, completed: false }] }])).toBe(480);
