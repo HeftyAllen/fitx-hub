@@ -59,6 +59,7 @@ const AdminReports = lazy(() => import("./pages/admin/AdminReports"));
 const Library = lazy(() => import("./pages/Library"));
 const GroceryList = lazy(() => import("./pages/GroceryList"));
 const Membership = lazy(() => import("./pages/Membership"));
+const Checkout = lazy(() => import("./pages/Checkout"));
 const AdminCoaching = lazy(() => import("./pages/admin/AdminCoaching"));
 const MyCoach = lazy(() => import("./pages/MyCoach"));
 const Community = lazy(() => import("./pages/Community"));
@@ -262,6 +263,7 @@ function AppRoutes() {
           }
         />
         <Route path="/grocery-list" element={<ProtectedRoute><GroceryList /></ProtectedRoute>} />
+        <Route path="/membership/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
         <Route path="/membership" element={<ProtectedRoute><Membership /></ProtectedRoute>} />
 
         {/* Admin */}

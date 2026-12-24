@@ -9,8 +9,8 @@ import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnline } from "@/hooks/useOnline";
 import { db } from "@/lib/firebase";
-import { BuyPlan, MySubscription, PaymentResult, useMyPayments } from "@/components/member/CardPayments";
-import { priceFor, shortDay, type PaidPlan } from "@/lib/money";
+import { MySubscription, PaymentResult, useMyPayments } from "@/components/member/CardPayments";
+import { priceFor, type PaidPlan } from "@/lib/money";
 import { wayList } from "@/lib/payments";
 import { formatPrice, parseMonthlyPrice, roadmapLines, yearlyPrice } from "@/lib/plan-pricing";
 import { advertisedAccess, allAvailableFeaturesFree, currentPlan, expiryMillis, membershipInterestPlan, planFeatures, TRIAL_DAYS, trialDaysLeft, trialEndsAt, type PlanId } from "@/lib/feature-access";
@@ -19,7 +19,7 @@ export default function Membership() {
   const { config, member, fromCache, loading, error } = useFeatureAccess();
   const { user, userProfile } = useAuth();
   const online = useOnline();
-  const [saving, setSaving] = useState(false), [yearly, setYearly] = useState(false), [buying, setBuying] = useState<PaidPlan | null>(null), [params, setParams] = useSearchParams();
+  const [saving, setSaving] = useState(false), [yearly, setYearly] = useState(false), [params, setParams] = useSearchParams();
   const pay = useMyPayments().data, sub = pay?.sub ?? null, months = yearly ? 12 : 1, paid = params.get("paid") ?? "";
   const expires = expiryMillis(member.expiresAt);
   const activePlan = currentPlan(member);
@@ -32,7 +32,6 @@ export default function Membership() {
 
   const canPay = !!pay?.open && !allFree, cents = (plan: PaidPlan) => parseMonthlyPrice(plan === "plus" ? config.membership.plusPrice : config.membership.proPrice)?.symbol === "R" ? priceFor(config, plan, months) : null;
   const paysNow = (plan: PlanId) => sub?.plan === plan && sub.months === months && sub.status !== "non-renewing";
-  const replaces = (plan: PaidPlan) => sub && sub.status !== "non-renewing" ? sub.plan === plan ? `Your ${sub.months === 12 ? "yearly" : "monthly"} payment stops. The time you've already paid for is added on.` : `${nameOf(sub.plan)} stops and ${nameOf(plan)} starts today. Time left on ${nameOf(sub.plan)} isn't carried over.` : !trialDays && member.plan !== "free" && member.plan !== plan && expires && expires > Date.now() ? `${nameOf(plan)} replaces the ${nameOf(member.plan)} plan you have until ${shortDay(expires)}.` : "";
 
   async function saveInterest(plan: "plus" | "pro" | null) {
     if (!user || !online || saving) return;
@@ -79,14 +78,13 @@ export default function Membership() {
               {extras.length > 0 && <li className="pt-3 text-xs font-semibold">Still being built</li>}
               {extras.map(line => <li key={line} className="flex gap-2 text-xs leading-relaxed"><Sparkles size={15} className="member-plan-accent shrink-0" />{line}</li>)}
             </ul>
-            {future ? <><button disabled={!online || saving} onClick={() => saveInterest(plan as "plus" | "pro")} className="member-action secondary w-full" aria-pressed={interest === plan}><BellRing size={15} />{saving ? "Saving…" : interest === plan ? "Interest saved" : `Notify me about ${nameOf(plan)}`}</button></> : canPay && plan !== "free" && cents(plan) && !paysNow(plan) ? <button disabled={!online} onClick={() => setBuying(plan)} className={`member-action w-full ${plan === activePlan && !onTrial ? "secondary" : ""}`}>{sub?.plan === plan && sub.status !== "non-renewing" ? `Pay ${yearly ? "yearly" : "monthly"} instead` : plan === activePlan && !onTrial ? `Renew ${nameOf(plan)}` : `Get ${nameOf(plan)}`}</button> : plan === "free" || paysNow(plan) || (plan === activePlan && !onTrial) ? <div className="member-plan-footer text-xs"><Check size={15} />{plan === activePlan ? "You're on this plan" : "Included with your account"}</div> : config.membership.upgradeUrl ? <a href={config.membership.upgradeUrl} target="_blank" rel="noopener noreferrer" className="member-action w-full">{config.membership.upgradeLabel}<ArrowUpRight size={15} /></a> : <Link to="/support" className="member-action w-full">Ask about {nameOf(plan)}</Link>}
+            {future ? <><button disabled={!online || saving} onClick={() => saveInterest(plan as "plus" | "pro")} className="member-action secondary w-full" aria-pressed={interest === plan}><BellRing size={15} />{saving ? "Saving…" : interest === plan ? "Interest saved" : `Notify me about ${nameOf(plan)}`}</button></> : canPay && plan !== "free" && cents(plan) && !paysNow(plan) ? <Link to={`/membership/checkout?plan=${plan}${yearly ? "&yearly=1" : ""}`} className={`member-action w-full ${plan === activePlan && !onTrial ? "secondary" : ""}`}>{sub?.plan === plan && sub.status !== "non-renewing" ? `Pay ${yearly ? "yearly" : "monthly"} instead` : plan === activePlan && !onTrial ? `Renew ${nameOf(plan)}` : `Get ${nameOf(plan)}`}</Link> : plan === "free" || paysNow(plan) || (plan === activePlan && !onTrial) ? <div className="member-plan-footer text-xs"><Check size={15} />{plan === activePlan ? "You're on this plan" : "Included with your account"}</div> : config.membership.upgradeUrl ? <a href={config.membership.upgradeUrl} target="_blank" rel="noopener noreferrer" className="member-action w-full">{config.membership.upgradeLabel}<ArrowUpRight size={15} /></a> : <Link to="/support" className="member-action w-full">Ask about {nameOf(plan)}</Link>}
           </section>;
         })}
       </div>
       {interest && <div className="member-card p-4 flex flex-wrap items-center justify-between gap-3" role="status"><p className="text-xs text-muted-foreground">You've registered interest in {nameOf(interest)}. This does not start a subscription or change your access.</p><button onClick={() => saveInterest(null)} disabled={!online || saving} className="text-xs font-semibold text-primary">Remove my interest</button></div>}
       {!online && <p role="status" className="text-xs text-muted-foreground">Reconnect to save or update plan interest.</p>}
       <p className="text-xs text-muted-foreground pb-6">{allFree ? "Future plans are previews, not active subscriptions. Launch details and final pricing will be confirmed before paid plans open." : canPay ? `${wayList(pay?.ways ?? [], true)}, whichever you prefer. Paystack handles the payment, and your plan opens as soon as it's confirmed.` : "Membership changes appear when confirmed by our team. Opening a membership link does not change your access."}</p>
-      {buying && <BuyPlan plan={buying} months={months} name={nameOf(buying)} cents={cents(buying)!} replaces={replaces(buying)} test={!!pay?.test} ways={pay?.ways ?? []} onClose={() => setBuying(null)} />}
     </>}
   </div></AppLayout>;
 }

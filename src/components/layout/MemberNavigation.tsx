@@ -43,7 +43,7 @@ const tools: NavItem[] = [
 ];
 const accountLinks: NavItem[] = [
   { to: "/settings", label: "Profile & settings", icon: Settings },
-  { to: "/membership", label: "Membership", icon: Crown },
+  { to: "/membership", label: "Membership", icon: Crown, related: ["/membership/checkout"] },
   { to: "/support", label: "Help & support", icon: LifeBuoy },
 ];
 const BOTTOM = ["/dashboard", "/workout-planner", "/nutrition", "/community"];
@@ -71,7 +71,7 @@ export default function MemberNavigation() {
   const active = (item: NavItem) => pathname === item.to || !!item.related?.includes(pathname);
   const [moreOpen, setMoreOpen] = useState(false);
   const showMore = moreOpen || more.some(active);
-  const currentItem = [...main, ...more, ...tools, ...accountLinks].find(item => item.to === pathname);
+  const everyItem = [...main, ...more, ...tools, ...accountLinks], currentItem = everyItem.find(item => item.to === pathname) ?? everyItem.find(active);
   const section = currentItem ? label(currentItem) : "Your journey";
   const brandLink = <Link to={isAdmin ? "/dashboard?view=member" : "/dashboard"} className="member-brand" aria-label={`${brand.name} home`} onClick={() => setMenuOpen(false)}>
     <span className="member-brand-mark"><img src={brand.logo} alt="" /></span>

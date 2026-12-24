@@ -10,11 +10,20 @@ const HOMES = /^(https:\/\/heftyallen\.github\.io\/fitx-hub\/|http:\/\/(localhos
 const HEADERS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 /** Paystack can charge these again by itself. The others are paid once, by hand. */
-const RENEWS = ["apple_pay", "google_pay"];
+const RENEWS = ["card", "apple_pay", "google_pay"];
 class Refused extends Error { constructor(public status: number, public code: string) { super(code); } }
 
+/**
+ * FitX first shipped as Plus R79 and Pro R149. Settings that still hold exactly those were never edited, and the app shows today's names and prices for them,
+ * so the same has to happen here. Must match currentPlans in src/lib/feature-access.ts, or people are charged something they didn't see.
+ */
+export function currentPlans(saved: Json): Json {
+  const first = saved.plusName === "Plus" && saved.plusPrice === "R79 / month" && saved.proName === "Pro" && saved.proPrice === "R149 / month";
+  return first ? { yearMonths: saved.yearMonths } : saved;
+}
 /** The price in cents, read the same way the app reads "R99 / month". Null when it isn't a price. */
-export function priceCents(membership: Json, plan: "plus" | "pro", months: 1 | 12): number | null {
+export function priceCents(saved: Json, plan: "plus" | "pro", months: 1 | 12): number | null {
+  const membership = currentPlans(saved);
   const text = String(membership[plan === "plus" ? "plusPrice" : "proPrice"] ?? (plan === "plus" ? "R99 / month" : "R199 / month"));
   const found = /^R\s?(\d[\d\s,]*(?:\.\d{1,2})?)\s*(?:\/|per|a)\s*mo(?:nth)?$/i.exec(text.trim());
   const monthly = found ? Math.round(Number(found[1].replace(/[\s,]/g, "")) * 100) : 0, year = Number(membership.yearMonths ?? 10);
@@ -98,24 +107,28 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const body = (() => { try { return JSON.parse(raw) as Json; } catch { return null; } })();
     if (!body || typeof body !== "object") return reply(400, { error: "invalid" });
     if (body.action === "checkout") {
-      if (!["plus", "pro"].includes(body.plan) || ![1, 12].includes(body.months) || ![undefined, true, false].includes(body.once) || !HOMES.test(String(body.back))) return reply(400, { error: "invalid" });
+      if (!["plus", "pro"].includes(body.plan) || ![1, 12].includes(body.months) || typeof body.once !== "boolean" || typeof body.way !== "string" || !(body.once || RENEWS.includes(body.way)) || !HOMES.test(String(body.back))) return reply(400, { error: "invalid" });
       const who = await member("fitx_pay_start", { p_plan: body.plan, p_months: body.months }) as Json;
       if (who.status !== "ok") return reply(({ "signed-out": 401, closed: 403, already: 409, limit: 429 } as Record<string, number>)[who.status] ?? 400, { error: who.status });
       const cents = priceCents(who.membership, body.plan, body.months); if (!cents) return reply(409, { error: "no-price" });
+      // Nobody is ever charged a price other than the one on their screen.
+      if (body.cents !== cents) return reply(409, { error: "price-changed" });
+      if (body.way !== "card" && !(who.ways as string[] ?? []).includes(body.way)) return reply(409, { error: "way-off" });
       await unlock();
-      const once = body.once === true, price = { p_live: live, p_plan: body.plan, p_months: body.months, p_cents: cents };
+      const once = body.once, price = { p_live: live, p_plan: body.plan, p_months: body.months, p_cents: cents };
       let code = once ? null : await server("fitx_pay_plan", price) as string | null;
       if (!once && !code) {
-        const name = `${String(who.membership[body.plan === "plus" ? "plusName" : "proName"] ?? (body.plan === "plus" ? "Pro" : "Premium")).slice(0, 40)} ${body.months === 12 ? "yearly" : "monthly"}`;
+        const plans = currentPlans(who.membership), name = `${String(plans[body.plan === "plus" ? "plusName" : "proName"] ?? (body.plan === "plus" ? "Pro" : "Premium")).slice(0, 40)} ${body.months === 12 ? "yearly" : "monthly"}`;
         const made = await paystack("POST", "/plan", { name, amount: cents, interval: body.months === 12 ? "annually" : "monthly", currency: "ZAR" });
         code = await server("fitx_pay_plan", { ...price, p_code: made.plan_code });
       }
-      const reference = `fitx-${crypto.randomUUID()}`, ways = (who.ways as string[] ?? []).filter(way => once || RENEWS.includes(way));
+      const reference = `fitx-${crypto.randomUUID()}`;
       await server("fitx_pay_checkout", { p_ref: reference, p_live: live, p_uid: who.uid, p_plan: body.plan, p_months: body.months, p_cents: cents, p_once: once });
-      const open = (channels: string[]) => paystack("POST", "/transaction/initialize", { email: who.email, amount: String(cents), currency: "ZAR", ...(code ? { plan: code } : {}), reference, callback_url: body.back, channels });
-      // If Paystack turns down a way that isn't ready on its side, people can still pay by card.
-      const page = await open(["card", ...ways]).catch(error => { if (!ways.length || !(error as { missing?: boolean }).missing) throw error; return open(["card"]); });
-      return reply(200, { url: page.authorization_url });
+      // Both wallets sit on Paystack's card screen, so they need the card channel beside them.
+      const channels = RENEWS.includes(body.way) && body.way !== "card" ? [body.way, "card"] : [body.way];
+      const page = await paystack("POST", "/transaction/initialize", { email: who.email, amount: String(cents), currency: "ZAR", ...(code ? { plan: code } : {}), reference, callback_url: body.back, channels })
+        .catch(error => { throw body.way !== "card" && (error as { missing?: boolean }).missing ? new Refused(409, "way-off") : error; });
+      return reply(200, { url: page.authorization_url, code: page.access_code, reference });
     }
     const who = await member("fitx_pay_who") as { uid: string; admin: boolean } | null;
     if (!who) return reply(401, { error: "signed-out" });

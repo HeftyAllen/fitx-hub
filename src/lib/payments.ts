@@ -12,10 +12,13 @@ export const renews = (way: Way) => way === "apple_pay" || way === "google_pay";
 /** "Card, Apple Pay or Capitec Pay" */
 export const wayList = (ways: Way[], once: boolean) => { const names = ["Card", ...(Object.keys(WAYS) as Way[]).filter(way => ways.includes(way) && (once || renews(way))).map(way => WAYS[way])]; return names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]; };
 export interface MyPayments { open: boolean; test: boolean; ways: Way[]; sub: Subscription | null }
+export interface Order { plan: PaidPlan; months: 1 | 12; once: boolean; way: Way | "card"; cents: number }
+export interface Opened { url: string; code: string; reference: string }
 export interface PayAdmin { key: "live" | "test" | "wrong" | "none"; heard: string | null; testers: string[]; ways: Way[]; subs: (Subscription & { uid: string })[] }
 
 const SAYS: Record<string, string> = {
   "signed-out": "Your sign-in has expired. Sign in again and try once more.", closed: "Payments aren't open for your account yet.", already: "You already pay for this plan.", limit: "You've opened the payment page many times. Wait an hour and try again.",
+  "price-changed": "The price has changed since you opened this page. Refresh to see the new one. You weren't charged.", "way-off": "That way to pay isn't ready yet. Choose another one. You weren't charged.",
   "no-price": "This plan doesn't have a price yet. Ask support for help.", "not-configured": "The Paystack key hasn't been added yet.", "wrong-key": "Paystack didn't accept the key. Copy the secret key again and replace the one that's saved.", none: "There's no card payment to change.", denied: "Only an administrator can do that.",
 };
 export class PaymentError extends Error { constructor(public code: string) { super(SAYS[code] ?? "We couldn't reach Paystack. Nothing was changed. Try again in a moment."); } }
@@ -34,7 +37,8 @@ export const payments = {
   admin: () => ask<PayAdmin>("fitx_pay_admin"),
   testers: (uids: string[]) => ask<null>("fitx_pay_testers", { p_uids: uids }),
   ways: (ways: Way[]) => ask<null>("fitx_pay_ways", { p_ways: ways }),
-  checkout: (plan: PaidPlan, months: 1 | 12, once: boolean) => send<{ url: string }>({ action: "checkout", plan, months, once, back: `${window.location.origin}${APP_BASE}` }),
+  /** The price on the screen goes along, and the server refuses if it would charge anything else. */
+  checkout: (order: Order) => send<Opened>({ action: "checkout", ...order, back: `${window.location.origin}${APP_BASE}` }),
   confirm: (reference: string) => send<{ status: "paid" | "pending" | "failed" }>({ action: "confirm", reference }),
   cancel: (uid?: string) => send<{ stopped: number }>({ action: "cancel", ...(uid ? { uid } : {}) }),
   card: () => send<{ url: string }>({ action: "card" }),
@@ -46,4 +50,24 @@ export const VAULT = `https://supabase.com/dashboard/project/${/\/\/([a-z0-9]+)\
 export function returnFromPaystack() {
   const reference = new URLSearchParams(window.location.search).get("reference") ?? "";
   if (/^fitx-[0-9a-f-]{36}$/.test(reference)) window.history.replaceState(null, "", appRoute(`/membership?paid=${reference}`));
+}
+
+/** One window for the whole visit. Paystack's script keeps the first callbacks it was given for a payment, so they always look up the current try here. */
+let popup: { resumeTransaction(code: string, on: object): unknown } | null = null, now: { loaded: () => void; end: (how: "paid" | "closed" | "broken") => void } | null = null;
+/**
+ * Opens Paystack's secure window on top of the app. "closed" means they shut it, which for a bank payment doesn't prove they didn't pay.
+ * If the window can't load, they go to Paystack's full page instead and never come back to this function.
+ */
+export async function openPaystack({ code, url }: Opened): Promise<"paid" | "closed"> {
+  let how: "paid" | "closed" | "broken" = "broken";
+  try {
+    popup ??= new (await import("@paystack/inline-js")).default();
+    how = await new Promise(resolve => {
+      const slow = setTimeout(() => resolve("broken"), 15_000);
+      now = { loaded: () => clearTimeout(slow), end: result => { clearTimeout(slow); resolve(result); } };
+      popup!.resumeTransaction(code, { onLoad: () => now?.loaded(), onSuccess: () => now?.end("paid"), onCancel: () => now?.end("closed"), onError: () => now?.end("broken") });
+    });
+  } catch { /* The full page below still works. */ } finally { now = null; }
+  if (how !== "broken") return how;
+  window.location.assign(url); return new Promise<never>(() => {});
 }

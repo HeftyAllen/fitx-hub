@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { handle, priceCents, signature, type Env } from "../../supabase/functions/paystack/handler";
 import { parseMonthlyPrice, yearlyPrice } from "../../src/lib/plan-pricing";
+import { normalizeAccessConfig } from "../../src/lib/feature-access";
+import { priceFor } from "../../src/lib/money";
 import { createDatabase, type TestDatabase } from "./harness";
 
 let db: TestDatabase, KEY = "sk_live_test-fixture";
@@ -15,6 +17,10 @@ beforeEach(async () => {
   for (const uid of ["ann", "ben", "boss"]) await add(`users/${uid}`, { name: uid }); await add("admins/boss", { role: "admin" }); await add("siteSettings/access", { membership: { plusPrice: "R120 / month", yearMonths: 9 } });
 });
 
+const ORDER = { action: "checkout", plan: "plus", months: 1, once: false, way: "card", cents: 12000, back: "http://localhost:8080/" };
+/** What the app would show for this plan right now. */
+const shown = async (plan: string, months: number) => priceFor(normalizeAccessConfig((await db.pool.query("select data from fitx.docs where path = 'siteSettings/access'")).rows[0].data), plan as "plus", months);
+
 /** The real server function and database against a pretend Paystack that behaves like theirs. */
 function world({ slow = false, refuses = [] as string[] } = {}) {
   const plans: any[] = [], pages = new Map<string, any>(), payments = new Map<string, any>(), subs: any[] = [], calls: string[] = [];
@@ -24,7 +30,7 @@ function world({ slow = false, refuses = [] as string[] } = {}) {
     const ok = (data: any): [number, any] => [200, { status: true, data }], [route, query] = path.split("?");
     if (method === "POST" && route === "/plan") { plans.push({ ...body, plan_code: `PLN_${plans.length}` }); return ok(plans.at(-1)); }
     if (route === "/plan") return ok(plans);
-    if (route === "/transaction/initialize") { if (body.channels.some((way: string) => refuses.includes(way))) return [400, { status: false }]; pages.set(body.reference, body); return ok({ authorization_url: `https://checkout.paystack.com/${body.reference}` }); }
+    if (route === "/transaction/initialize") { if (body.channels.some((way: string) => refuses.includes(way))) return [400, { status: false }]; pages.set(body.reference, body); return ok({ authorization_url: `https://checkout.paystack.com/${body.reference}`, access_code: `code-${body.reference}` }); }
     if (route.startsWith("/transaction/verify/")) { const found = payments.get(route.split("/").pop()!) ?? (pages.has(route.split("/").pop()!) ? { status: "abandoned", plan: pages.get(route.split("/").pop()!).plan ?? null } : null); return found ? ok(found) : [404, { status: false }]; }
     if (route === "/subscription") return ok(subs.filter(sub => String(sub.customer.id) === new URLSearchParams(query).get("customer") && !sub.hidden));
     if (route === "/subscription/disable") { const sub = subs.find(item => item.subscription_code === body.code && item.email_token === body.token); if (!sub || sub.status === "non-renewing") return [400, { status: false }]; sub.status = "non-renewing"; return ok({}); }
@@ -46,7 +52,7 @@ function world({ slow = false, refuses = [] as string[] } = {}) {
     subs.push({ subscription_code: `SUB_${subs.length}`, email_token: `tok${subs.length}`, status: "active", customer: who, plan, authorization: { brand: "visa", last4: "4081" }, next_payment_date: new Date(Date.now() + 30 * 864e5).toISOString(), createdAt: new Date(clock += 1000).toISOString(), hidden: slow }); return subs.at(-1); };
   /** A payment with no plan behind it, so Paystack makes no subscription. */
   const payOnce = (reference: string, channel = "capitec_pay") => { const page = pages.get(reference); payments.set(reference, { status: "success", reference, amount: Number(page.amount), currency: "ZAR", channel, plan: null, customer: customer(page.email) }); };
-  const start = async (who: string, plan = "plus", months = 1, once = false) => { const answer = await ask(who, { action: "checkout", plan, months, once, back: "http://localhost:8080/" }); return String(answer.body.url).split("/").pop()!; };
+  const start = async (who: string, plan = "plus", months = 1, once = false, way = "card") => { const answer = await ask(who, { ...ORDER, plan, months, once, way, cents: await shown(plan, months) }); return String(answer.body.url).split("/").pop()!; };
   const renew = (sub: any, reference: string) => { payments.set(reference, { status: "success", reference, amount: sub.plan.amount, currency: "ZAR", channel: "card", plan: sub.plan.plan_code, customer: sub.customer }); return tell("charge.success", { reference }); };
   return { ask, tell, pay, payOnce, start, renew, plans, pages, payments, subs, calls };
 }
@@ -66,7 +72,7 @@ it("charges our own price, opens the plan once paid, and keeps the key to itself
 it("yearly uses the discount, and prices match what the app shows", async () => {
   const w = world(); await w.start("ann", "plus", 12); await w.start("ann", "pro", 1); expect(w.plans.map(p => [p.amount, p.interval])).toEqual([[108000, "annually"], [19900, "monthly"]]);
   for (const text of ["R99 / month", "R1,250.50 / month", "R 80 per month", "R99", "Free", "$5 / month", "R0 / month"]) { const shown = parseMonthlyPrice(text), cents = shown?.symbol === "R" ? Math.round(shown.amount * 100) : null; expect(priceCents({ plusPrice: text }, "plus", 1), text).toBe(cents); expect(priceCents({ plusPrice: text, yearMonths: 9 }, "plus", 12)).toBe(cents && Math.round(yearlyPrice(shown!, 9).amount * 100)); }
-  await add("siteSettings/access", { membership: { plusPrice: "Ask us" } }); expect((await w.ask("ann", { action: "checkout", plan: "plus", months: 1, back: "http://localhost:8080/" })).body.error).toBe("no-price");
+  await add("siteSettings/access", { membership: { plusPrice: "Ask us" } }); expect((await w.ask("ann", ORDER)).body.error).toBe("no-price");
 });
 it("a renewal adds a month to the time left and is counted once", async () => {
   const w = world(), ref = await w.start("ann"), sub = w.pay(ref); await w.tell("charge.success", { reference: ref }); const first = await daysLeft();
@@ -81,7 +87,7 @@ it("ignores forged, short, foreign and unknown payments", async () => {
 });
 it("changing plan stops the old subscription, even if messages arrive late or twice", async () => {
   const w = world(), one = await w.start("ann"), old = w.pay(one); await w.tell("charge.success", { reference: one });
-  expect((await w.ask("ann", { action: "checkout", plan: "plus", months: 1, back: "http://localhost:8080/" })).body.error).toBe("already");
+  expect((await w.ask("ann", ORDER)).body.error).toBe("already");
   const two = await w.start("ann", "pro"), now = w.pay(two); await w.ask("ann", { action: "confirm", reference: two });
   expect(old.status).toBe("non-renewing"); expect(now.status).toBe("active"); expect(await mine("ann")).toMatchObject({ sub: { plan: "pro", status: "active" } });
   await w.tell("charge.success", { reference: one }); await w.tell("subscription.create", { subscription_code: old.subscription_code }); expect(now.status).toBe("active"); expect((await access()).plan).toBe("pro");
@@ -107,7 +113,7 @@ it("stops charging someone whose account is gone, but keeps the amount", async (
   expect(await w.renew(sub, "late")).toBe(200); expect(sub.status).toBe("non-renewing"); expect(await access()).toBeUndefined(); expect((await book()).map(row => row.uid)).toEqual([null, null]); expect((await db.pool.query("select count(*)::int n from fitx.pay_subs")).rows[0].n).toBe(0);
 });
 it("a test key only lets testers pay, and test money leaves the totals when the live key arrives", async () => {
-  await useKey("sk_test_fixture"); const w = world(); expect((await w.ask("ann", { action: "checkout", plan: "plus", months: 1, back: "http://localhost:8080/" })).status).toBe(403); expect(await mine("ann")).toMatchObject({ open: false, test: true });
+  await useKey("sk_test_fixture"); const w = world(); expect((await w.ask("ann", ORDER)).status).toBe(403); expect(await mine("ann")).toMatchObject({ open: false, test: true });
   await expect(db.call("ann", "fitx_pay_testers", { p_uids: ["ann"] })).rejects.toBeTruthy(); await db.call("boss", "fitx_pay_testers", { p_uids: ["ann"] }); expect(await db.call("boss", "fitx_pay_admin", {})).toMatchObject({ key: "test", testers: ["ann"] });
   const ref = await w.start("ann"); w.pay(ref); await w.ask("ann", { action: "confirm", reference: ref }); expect(await book()).toMatchObject([{ provider: "paystack-test" }]);
   await useKey("sk_live_now-real"); expect(await book()).toEqual([]); expect(await mine("ann")).toMatchObject({ open: true, sub: null }); expect(((await db.call("boss", "fitx_money_summary", {})) as any).paying).toEqual([]);
@@ -115,8 +121,8 @@ it("a test key only lets testers pay, and test money leaves the totals when the 
 it("says what is missing, and refuses odd requests", async () => {
   await useKey(null); expect(await db.call("boss", "fitx_pay_admin", {})).toMatchObject({ key: "none" }); expect((await world().ask("boss", { action: "check" })).body.error).toBe("not-configured"); await useKey("pk_live_public"); expect(await db.call("boss", "fitx_pay_admin", {})).toMatchObject({ key: "wrong" });
   await useKey(" \"sk_live_fine\" "); KEY = "sk_live_fine"; const w = world(); expect((await w.ask("boss", { action: "check" })).body).toEqual({ live: true }); expect((await w.ask("ann", { action: "check" })).status).toBe(403); KEY = "sk_live_other"; expect((await w.ask("boss", { action: "check" })).body.error).toBe("wrong-key"); KEY = "sk_live_fine";
-  for (const change of [{ plan: "gold" }, { once: "yes" }, { months: 3 }, { back: "https://evil.test/" }, { back: "https://heftyallen.github.io.evil.test/fitx-hub/" }]) expect((await w.ask("ann", { action: "checkout", plan: "plus", months: 1, back: "http://localhost:8080/", ...change })).status).toBe(400);
-  for (let i = 0; i < 10; i++) await w.start("ben"); expect((await w.ask("ben", { action: "checkout", plan: "plus", months: 1, back: "http://localhost:8080/" })).status).toBe(429);
+  for (const change of [{ plan: "gold" }, { once: "yes" }, { once: undefined }, { way: undefined }, { way: "eft" }, { months: 3 }, { back: "https://evil.test/" }, { back: "https://heftyallen.github.io.evil.test/fitx-hub/" }]) expect((await w.ask("ann", { ...ORDER, ...change })).status).toBe(400);
+  for (let i = 0; i < 10; i++) await w.start("ben"); expect((await w.ask("ben", ORDER)).status).toBe(429);
   const { rows } = await db.pool.query("select proname from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname = 'public' and proname like 'fitx\\_pay\\_%' and has_function_privilege('anon', p.oid, 'execute') order by 1"); expect(rows.map(row => row.proname)).toEqual(["fitx_pay_admin", "fitx_pay_mine", "fitx_pay_start", "fitx_pay_testers", "fitx_pay_ways", "fitx_pay_who"]);
 });
 it("paying once opens the plan for exactly that long, with no renewal", async () => {
@@ -134,7 +140,16 @@ it("paying once stops renewals from before it, never one started after", async (
 it("offers only the ways that are turned on, and only renews with the ones that can", async () => {
   await expect(db.call("ann", "fitx_pay_ways", { p_ways: ["eft"] })).rejects.toBeTruthy(); await expect(db.call("boss", "fitx_pay_ways", { p_ways: ["bitcoin"] })).rejects.toBeTruthy(); await db.call("boss", "fitx_pay_ways", { p_ways: ["eft", "apple_pay", "capitec_pay", "eft"] });
   expect((await mine("ann")).ways).toEqual(["apple_pay", "capitec_pay", "eft"]); expect((await db.call("boss", "fitx_pay_admin", {}) as any).ways).toHaveLength(3);
-  const w = world(); expect(w.pages.get(await w.start("ann")).channels).toEqual(["card", "apple_pay"]); expect(w.pages.get(await w.start("ann", "plus", 1, true)).channels).toEqual(["card", "apple_pay", "capitec_pay", "eft"]);
-  const shut = world({ refuses: ["eft"] }); expect(shut.pages.get(await shut.start("ann", "plus", 1, true)).channels).toEqual(["card"]);
+  const w = world(), channels = async (way: string, once: boolean) => w.pages.get(await w.start("ann", "plus", 1, once, way)).channels;
+  expect(await channels("card", false)).toEqual(["card"]); expect(await channels("apple_pay", false)).toEqual(["apple_pay", "card"]); expect(await channels("capitec_pay", true)).toEqual(["capitec_pay"]); expect(await channels("eft", true)).toEqual(["eft"]);
+  expect((await w.ask("ann", { ...ORDER, once: true, way: "qr" })).body.error).toBe("way-off"); expect((await world({ refuses: ["eft"] }).ask("ann", { ...ORDER, once: true, way: "eft" })).body.error).toBe("way-off");
   await db.call("boss", "fitx_pay_ways", { p_ways: [] }); expect((await mine("ann")).ways).toEqual([]);
+});
+it("never charges a price other than the one on the screen", async () => {
+  // Settings saved when the app first shipped show today's names and prices, so that is what gets charged.
+  await add("siteSettings/access", { membership: { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R149 / month" } }); expect(await shown("pro", 1)).toBe(19900);
+  const w = world(), ref = await w.start("ann", "pro"); expect(w.pages.get(ref).amount).toBe("19900"); expect(w.plans).toMatchObject([{ name: "Premium monthly", amount: 19900 }]); expect(w.pages.get(await w.start("ann", "plus", 12, true)).amount).toBe("99000");
+  for (const membership of [{}, { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R149 / month", yearMonths: 11 }, { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R150 / month" }, { proPrice: "R250 / month" }])
+    for (const plan of ["plus", "pro"] as const) for (const months of [1, 12] as const) expect(priceCents(membership, plan, months), JSON.stringify([membership, plan, months])).toBe(priceFor(normalizeAccessConfig({ membership }), plan, months));
+  const old = await w.ask("ann", { ...ORDER, plan: "pro", cents: 14900 }); expect(old).toMatchObject({ status: 409, body: { error: "price-changed" } }); expect(w.pages.size).toBe(2);
 });
