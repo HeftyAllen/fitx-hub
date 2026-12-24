@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Crown, Heart, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +25,7 @@ export default function PlanStatus({ config, member, sub, allFree, test }: { con
   const stop = () => run(async () => { await payments.cancel(); void logActivity("payment.stop"); await client.invalidateQueries({ queryKey: ["my-payments"] }); toast.success("Your card won't be charged again"); });
 
   const text = allFree ? `Everything is unlocked until paid plans open. You then get ${TRIAL_DAYS} days of ${proName} before moving to Free. Nothing is charged unless you choose a plan.`
-    : renewing?.status === "attention" ? `Your last payment didn't go through. Update your card to keep ${name}.`
+    : renewing?.status === "attention" ? `Your last payment didn't go through. Pay again now to keep ${name}. You can use another card or another way to pay.`
     : renewing ? "Renews by itself. Stop any time and keep the time you've paid for."
     : trial ? `Your free trial. Everything is unlocked until ${trialEnd}, then you move to Free. You won't be charged.`
     : plan === "free" ? "Yours to keep. Everything you save stays on your account."
@@ -39,7 +40,7 @@ export default function PlanStatus({ config, member, sub, allFree, test }: { con
       {facts.length > 0 && <dl className="flex flex-wrap gap-x-9 gap-y-4">{facts.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}</dl>}
     </div>
     {trial && !allFree && <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="member-pass-bar h-full rounded-full" style={{ width: `${days / TRIAL_DAYS * 100}%` }} /></div>}
-    {renewing && <div className="mt-6 flex flex-wrap gap-2 border-t border-border pt-5"><button className="member-action secondary" disabled={!online || busy} onClick={() => run(async () => { window.location.assign((await payments.card()).url); })}>Change card</button><button className="member-action secondary" disabled={!online || busy} onClick={() => setAsking(true)}>Stop renewing</button></div>}
+    {renewing && <div className="mt-6 flex flex-wrap gap-2 border-t border-border pt-5">{renewing.status === "attention" && <Link to={`/membership/checkout?plan=${renewing.plan}${renewing.months === 12 ? "&yearly=1" : ""}`} className="member-action">Pay again</Link>}<button className="member-action secondary" disabled={!online || busy} onClick={() => run(async () => { window.location.assign((await payments.card()).url); })}>Change card</button><button className="member-action secondary" disabled={!online || busy} onClick={() => setAsking(true)}>Stop renewing</button></div>}
     <AlertDialog open={asking} onOpenChange={setAsking}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Stop renewing {name}?</AlertDialogTitle><AlertDialogDescription>Your card won't be charged again. You keep {name} until the time you've paid for ends, then you move to Free. Everything you've saved stays.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep {name}</AlertDialogCancel><AlertDialogAction onClick={() => void stop()}>Stop renewing</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </section>;
 }

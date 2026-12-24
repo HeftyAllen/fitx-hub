@@ -30,7 +30,7 @@ export default function Membership() {
   const plans: PlanId[] = allFree && !config.membership.showFuturePlans ? ["free"] : ["free", "plus", "pro"];
 
   const canPay = !!pay?.open && !allFree, cents = (plan: PaidPlan) => parseMonthlyPrice(plan === "plus" ? config.membership.plusPrice : config.membership.proPrice)?.symbol === "R" ? priceFor(config, plan, months) : null;
-  const renewing = sub && sub.status !== "non-renewing" ? sub : null, paysNow = (plan: PlanId) => renewing?.plan === plan && renewing.months === months;
+  const renewing = sub && sub.status !== "non-renewing" ? sub : null, paysNow = (plan: PlanId) => renewing?.status === "active" && renewing.plan === plan && renewing.months === months;
   const free = config.membership.yearMonths < 12 ? 12 - config.membership.yearMonths : 0;
 
   async function saveInterest(plan: "plus" | "pro" | null) {
@@ -55,7 +55,7 @@ export default function Membership() {
     if (future) return <button disabled={!online || saving} onClick={() => saveInterest(plan)} className={`${wide} secondary`} aria-pressed={interest === plan}><BellRing size={16} aria-hidden="true" />{saving ? "Saving…" : interest === plan ? "Interest saved" : `Notify me about ${nameOf(plan)}`}</button>;
     const mine = held === plan && !trial;
     if (paysNow(plan)) return quiet("Your plan");
-    if (canPay && cents(plan)) return <Link to={`/membership/checkout?plan=${plan}${yearly ? "&yearly=1" : ""}`} className={`${wide} ${mine || (plan === "plus" && held === "pro" && !trial) ? "secondary" : ""}`}>{renewing?.plan === plan ? `Pay ${yearly ? "yearly" : "monthly"} instead` : mine ? `Renew ${nameOf(plan)}` : held !== "free" && !trial ? `Switch to ${nameOf(plan)}` : `Get ${nameOf(plan)}`}</Link>;
+    if (canPay && cents(plan)) return <Link to={`/membership/checkout?plan=${plan}${yearly ? "&yearly=1" : ""}`} className={`${wide} ${mine || (plan === "plus" && held === "pro" && !trial) ? "secondary" : ""}`}>{renewing?.plan === plan && renewing.status === "attention" ? `Pay for ${nameOf(plan)} again` : renewing?.plan === plan ? `Pay ${yearly ? "yearly" : "monthly"} instead` : mine ? `Renew ${nameOf(plan)}` : held !== "free" && !trial ? `Switch to ${nameOf(plan)}` : `Get ${nameOf(plan)}`}</Link>;
     if (mine) return quiet("Your plan");
     return config.membership.upgradeUrl ? <a href={config.membership.upgradeUrl} target="_blank" rel="noopener noreferrer" className={wide}>{config.membership.upgradeLabel}<ArrowUpRight size={16} aria-hidden="true" /></a> : <Link to="/support" className={wide}>Ask about {nameOf(plan)}</Link>;
   };

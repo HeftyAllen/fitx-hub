@@ -153,3 +153,9 @@ it("never charges a price other than the one on the screen", async () => {
     for (const plan of ["plus", "pro"] as const) for (const months of [1, 12] as const) expect(priceCents(membership, plan, months), JSON.stringify([membership, plan, months])).toBe(priceFor(normalizeAccessConfig({ membership }), plan, months));
   const old = await w.ask("ann", { ...ORDER, plan: "pro", cents: 14900 }); expect(old).toMatchObject({ status: 409, body: { error: "price-changed" } }); expect(w.pages.size).toBe(2);
 });
+it("someone whose renewal failed can pay again at once, and the failed one stops", async () => {
+  const w = world(), one = await w.start("ann"), old = w.pay(one); await w.tell("charge.success", { reference: one }); expect((await w.ask("ann", ORDER)).body.error).toBe("already");
+  old.status = "attention"; await w.tell("invoice.payment_failed", { subscription: { subscription_code: old.subscription_code } }); expect((await mine("ann")).sub.status).toBe("attention");
+  const two = await w.start("ann"), now = w.pay(two); await w.ask("ann", { action: "confirm", reference: two });
+  expect(old.status).toBe("non-renewing"); expect(now.status).toBe("active"); expect((await mine("ann")).sub.status).toBe("active"); expect(await book()).toHaveLength(2);
+});

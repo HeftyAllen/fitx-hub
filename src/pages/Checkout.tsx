@@ -27,8 +27,8 @@ export default function Checkout() {
   if (!pay?.open || !cents || allAvailableFeaturesFree(config)) return <Navigate to="/membership" replace />;
 
   const name = planName(config, plan), sub = pay.sub && pay.sub.status !== "non-renewing" ? pay.sub : null, ends = expiryMillis(member.expiresAt), trial = trialDaysLeft(member), once = !(way === "card" || renews(way)) || !renew;
-  const same = sub?.plan === plan && sub.months === months, saved = months === 12 ? planPrice(config, plan)! * 12 - cents : 0;
-  const note = same ? "" : sub ? sub.plan === plan ? `Your ${sub.months === 12 ? "yearly" : "monthly"} payment stops. The time you've already paid for is added on.` : `${planName(config, sub.plan)} stops and ${name} starts today. Time left on ${planName(config, sub.plan)} isn't carried over.`
+  const same = sub?.status === "active" && sub.plan === plan && sub.months === months, saved = months === 12 ? planPrice(config, plan)! * 12 - cents : 0;
+  const note = same ? "" : sub?.status === "attention" ? "This replaces the payment that failed. You won't be charged for that one." : sub ? sub.plan === plan ? `Your ${sub.months === 12 ? "yearly" : "monthly"} payment stops. The time you've already paid for is added on.` : `${planName(config, sub.plan)} stops and ${name} starts today. Time left on ${planName(config, sub.plan)} isn't carried over.`
     : member.plan !== "free" && member.plan !== plan && ends && ends > Date.now() ? `${name} replaces the ${planName(config, member.plan)} plan you have until ${shortDay(ends)}.` : member.plan === "free" && trial ? `Your plan starts today. The ${trial} ${trial === 1 ? "day" : "days"} left on your free trial ${trial === 1 ? "isn't" : "aren't"} added on.` : "";
   const below = plan === "pro" ? "plus" : "free", has = new Set(planFeatures(config, below).map(feature => feature.id)), adds = planFeatures(config, plan).filter(feature => !has.has(feature.id));
 

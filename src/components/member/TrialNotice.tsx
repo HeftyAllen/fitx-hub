@@ -8,13 +8,16 @@ import { useMyPayments } from "./CardPayments";
 
 const RECENT = 7 * 86_400_000;
 
-/** Counts a trial or a paid plan down for its last week, and explains the move to Free for a week after. Members whose plan renews by itself never see it. */
+/** Counts a trial or a paid plan down for its last week, and explains the move to Free for a week after. Someone whose renewal failed is told right away. Members whose plan renews without trouble never see it. */
 export default function TrialNotice() {
   const { config, member, loading } = useFeatureAccess(), pay = useMyPayments();
   if (loading || allAvailableFeaturesFree(config)) return null;
   const { proName, plusName } = config.membership, paid = member.plan !== "free", name = member.plan === "plus" ? plusName : proName;
   let title = "", text = "", action = "See plans";
-  if (paid) {
+  if (pay.data?.sub?.status === "attention") {
+    const plan = pay.data.sub.plan === "plus" ? plusName : proName;
+    title = `Your ${plan} payment didn't go through`; text = "Pay again to keep your plan. You weren't charged."; action = "Pay again";
+  } else if (paid) {
     const ends = expiryMillis(member.expiresAt);
     if (!ends || Math.abs(ends - Date.now()) > RECENT || (usingPostgres && !pay.data) || (pay.data?.sub && pay.data.sub.status !== "non-renewing")) return null;
     const over = ends <= Date.now(); action = `Renew ${name}`;
