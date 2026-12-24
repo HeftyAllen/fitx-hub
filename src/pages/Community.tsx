@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import FeatureGate from "@/components/member/FeatureGate";
+import CommunityFeed, { FeedReports } from "@/components/community/CommunityFeed";
+import { usingPostgres } from "@/lib/data/firestore";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, Plus, MessageCircle, Users, CalendarDays, ShieldCheck, LockKeyhole, Sparkles } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
@@ -41,6 +44,9 @@ function CommunityRoom({ group, team }: { group: CommunityGroup; team: boolean }
   </section>;
 }
 
+/** Coach groups follow the plan an admin chose. The feed next to them is open to everyone. */
+function GroupGate({ open, children }: { open: boolean; children: ReactNode }) { return open ? <>{children}</> : <FeatureGate inline feature="community">{children}</FeatureGate>; }
+
 export default function Community({ team = false }: { team?: boolean }) {
   const { user } = useAuth();
   const { role } = useAdmin();
@@ -51,10 +57,15 @@ export default function Community({ team = false }: { team?: boolean }) {
   const canCreate = team && (role === "admin" || role === "coach");
   const selected = groups.find(group => group.id === params.get("group"));
   const visible = groups.filter(group => group.name.toLowerCase().includes(search.toLowerCase())).sort((a, b) => timestampMillis(b.lastMessageAt || b.createdAt) - timestampMillis(a.lastMessageAt || a.createdAt));
-  const select = (id: string) => { const next = new URLSearchParams(params); next.set("group", id); next.delete("tab"); setParams(next); };
+  const select = (id: string) => { const next = new URLSearchParams(params); next.set("group", id); next.set("view", "groups"); next.delete("tab"); setParams(next); };
+  const feed = usingPostgres && !team, view = feed && params.get("view") !== "groups" && !params.get("group") ? "feed" : "groups";
+  const moderates = team && usingPostgres && (role === "admin" || role === "moderator");
+  const access = useFeatureAccess().getAccess("community");
   const body = <div className={`${team ? "community-page space-y-5" : "community-page px-4 md:px-7 max-w-[1500px] mx-auto"} ${selected ? "has-open-room" : ""}`}>
-    <MemberPageHeader eyebrow={team ? "Your coaching community" : "A little more together"} title={team && role === "moderator" ? "Keep the community welcoming." : "Find your people. Keep your momentum."} description={team ? "Coach groups, shared sessions and conversations that keep members connected." : "Talk with your coach, join a class and build your next workout together."} actions={canCreate ? <Button onClick={() => setCreateOpen(true)}><Plus size={16} />Create group</Button> : undefined} />
-    {error && <p className="community-info text-destructive" role="alert">{error}</p>}
+    <MemberPageHeader eyebrow={team ? "Your coaching community" : "Better together"} title="Community" description={team ? "Coach groups, shared sessions and conversations that keep members connected." : feed ? "Share your training, follow friends and cheer each other on." : "Talk with your coach, join a class and build your next workout together."} actions={canCreate ? <Button onClick={() => setCreateOpen(true)}><Plus size={16} />Create group</Button> : undefined} />
+    {feed && <div role="tablist" aria-label="Community" className="mb-6 flex gap-6 border-b border-border">{([["feed", "Feed"], ["groups", "Coach groups"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setParams(id === "groups" ? { view: "groups" } : {})} className={`-mb-px border-b-2 px-1 py-3 text-sm font-semibold ${view === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</button>)}</div>}
+    {moderates && <FeedReports />}
+    {view === "feed" ? <CommunityFeed /> : <GroupGate open={team || access.state === "allowed"}>{error && <p className="community-info text-destructive" role="alert">{error}</p>}
     <div className={`community-layout ${selected ? "has-selected-group" : ""}`}>
       <aside className="community-group-list" aria-label="Your community groups"><div className="flex justify-between items-center mb-4"><h2 className="text-sm font-semibold">{team ? "Coach groups" : "Your groups"}</h2><span className="text-xs text-muted-foreground">{groups.length}</span></div><label className="sr-only" htmlFor="community-search">Search groups</label><input id="community-search" className="community-search" placeholder="Find a group…" value={search} onChange={event => setSearch(event.target.value)} />
         {loading && <p className="text-sm text-muted-foreground py-8" role="status">Loading your groups…</p>}
@@ -63,7 +74,7 @@ export default function Community({ team = false }: { team?: boolean }) {
         <p className="community-privacy-note"><LockKeyhole size={13} />Group conversations are shared with participants and authorised moderators.</p>
       </aside>
       {selected ? <CommunityRoom key={`${user?.uid}:${selected.id}`} group={selected} team={team} /> : <section className="community-welcome"><span className="community-welcome-orbit"><Sparkles size={38} /></span><p className="member-eyebrow mt-7">Small steps. Shared energy.</p><h2>Better with your people.</h2><p>Open a group to catch up, plan a session or celebrate a milestone.</p><div className="community-welcome-chips"><span>💬 Real conversations</span><span>🏋️ Shared workouts</span><span>📅 Coach classes</span></div></section>}
-    </div>
+    </div></GroupGate>}
     {canCreate && <CreateGroupDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={select} />}
   </div>;
   return team ? body : <AppLayout>{body}</AppLayout>;

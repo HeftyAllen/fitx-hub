@@ -53,7 +53,7 @@ test.beforeAll(async () => {
         email: `${role}@fitx.test`,
         goalType: "strength",
         createdAt: Timestamp.now(),
-        consent: { version: "2026-12-23" },
+        consent: { version: "2026-12-24" },
       };
       await setDoc(doc(db, "users", uid), { ...profile, uid });
       await setDoc(doc(db, "users", uid, "profile", "data"), profile);
@@ -506,7 +506,7 @@ test("profile, grocery and nutrition writes survive the UI upgrade", async ({ pa
     return name;
   }).toBe("Alex Active");
   await page.goto("/grocery-list");
-  await page.getByPlaceholder("Item (e.g. Bananas)").fill("Regression bananas");
+  await page.getByRole("combobox", { name: "Add an item" }).fill("Regression bananas");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Regression bananas", { exact: true })).toBeVisible();
   await page.reload();
@@ -586,7 +586,8 @@ test("admins disable Nutrition, restore it behind a paywall and grant or revoke 
   await member.goto("/nutrition");
   await page.locator("#mode-nutrition").selectOption("premium");
   await page.getByRole("button", { name: "Publish feature access" }).click();
-  await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
+  await member.goto("/community"); await expect(member.getByRole("heading", { name: "Train with company", exact: true })).toBeVisible();
+    await member.getByRole("tab", { name: "Coach groups", exact: true }).click(); await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/feature-access.png", fullPage: true });
   await member.screenshot({ path: "test-results/member-paywall.png", fullPage: true });
   await page.getByRole("tab", { name: "Memberships", exact: true }).click();
@@ -612,7 +613,7 @@ test("Nutrition child paywalls cannot be bypassed through embedded tabs", async 
   await page.goto("/nutrition");
   await page.getByRole("button", { name: "Recipes · Premium", exact: true }).click();
   await expect(page.getByRole("region", { name: "Recipes access", exact: true })).toBeVisible();
-  await expect(page.getByPlaceholder("Search recipes, ingredients, cuisine...")).toHaveCount(0);
+  await expect(page.getByLabel("Search recipes", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Meal Plan", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Barcode Scan · Premium", exact: true }).click();
   await expect(page.getByRole("region", { name: "Barcode scanner access", exact: true })).toBeVisible();
@@ -751,7 +752,7 @@ test("community groups sync chat, collaborative workouts, class bookings and mod
   [page, member, second, mod].forEach(surface => surface.on("pageerror", error => errors.push(error.message)));
   try {
     for (const [surface, role] of [[member, "member"], [second, "member2"]] as const) {
-      await login(surface, role); await surface.goto("/community");
+      await login(surface, role); await surface.goto("/community?view=groups");
       await surface.getByRole("button", { name: /Momentum community/ }).click();
       await expect(surface.getByRole("heading", { name: "Momentum community", exact: true })).toBeVisible();
     }
@@ -866,7 +867,7 @@ test("admin Community switch hides menus, blocks links and restores paid access 
     await page.getByRole("tab", { name: "Feature access", exact: true }).click();
     await page.locator("#mode-community").selectOption("free");
     await page.getByRole("button", { name: "Publish feature access", exact: true }).click();
-    await expect(member.getByRole("heading", { name: "Find your people. Keep your momentum.", exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { level: 1, name: "Community", exact: true })).toBeVisible();
     await member.getByRole("button", { name: "More member features", exact: true }).click();
     await expect(member.getByRole("dialog").getByRole("link", { name: "Community", exact: true })).toBeVisible(); await member.keyboard.press("Escape");
     await page.locator("#mode-community").selectOption("premium"); await page.locator("#plan-community").selectOption("pro");
@@ -876,7 +877,7 @@ test("admin Community switch hides menus, blocks links and restores paid access 
     await page.getByRole("button", { name: /member@fitx.test/ }).click();
     await page.getByLabel("Membership plan", { exact: true }).selectOption("pro");
     await page.getByRole("button", { name: "Save membership", exact: true }).click();
-    await expect(member.getByRole("heading", { name: "Find your people. Keep your momentum.", exact: true })).toBeVisible();
+    await expect(member.getByLabel("Search groups", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Revoke premium access", exact: true }).click();
     await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
   } finally { await context.close(); }
@@ -1025,7 +1026,7 @@ test("earlier conversation history stays live and offline drafts survive reconne
     await setDoc(doc(db, "communityMemberships", identities.member, "groups", groupId), { uid: identities.member, groupId, status: "active", joinedAt: Timestamp.now() });
     for (let i = 0; i < 100; i++) await setDoc(doc(db, "communityGroups", groupId, "messages", `history-${i}`), { senderId: identities.coach, senderName: "Coach", senderRole: "coach", text: `History message ${String(i).padStart(3, "0")}`, replyTo: "", reactions: {}, status: "visible", createdAt: Timestamp.fromMillis(Date.now() - 3600000 + i * 1000) });
   });
-  await login(page, "member"); await page.goto("/community");
+  await login(page, "member"); await page.goto("/community?view=groups");
   await page.getByRole("button", { name: /Conversation history/ }).click();
   await expect(page.getByText("History message 099", { exact: true })).toBeVisible();
   await expect(page.getByText("History message 000", { exact: true })).toHaveCount(0);
@@ -1261,4 +1262,67 @@ test("policies are public, older members are asked to agree once, and the team s
       await admin.goto(`/admin/${path}`); await expect(admin.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
     }
   } finally { await team.close(); }
+});
+
+test("community: join, share, cheer, comment, report and hide between accounts", async ({ page, browser }) => {
+  test.setTimeout(120000);
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { community: { mode: "premium", requiredPlan: "pro" } } }));
+  const other = await browser.newContext({ viewport: { width: 375, height: 760 } }), friend = await other.newPage(), team = await browser.newContext(), mod = await team.newPage();
+  try {
+    for (const [surface, role, name] of [[page, "member", "Alex"], [friend, "member2", "Taylor"]] as const) {
+      await login(surface, role); await surface.goto("/community");
+      await expect(surface.getByRole("heading", { name: "Train with company", exact: true })).toBeVisible();
+      await surface.getByLabel("Name others will see").fill(name); await surface.getByRole("button", { name: "Join the community", exact: true }).click();
+      await expect(surface.getByRole("button", { name: "Share something", exact: true }).first()).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Share something", exact: true }).first().click();
+    await page.getByLabel("Your post", { exact: true }).fill("Five kilometres before work"); await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(page.getByRole("article", { name: "Post by Alex" })).toContainText("Five kilometres before work");
+    await friend.reload(); const post = friend.getByRole("article", { name: "Post by Alex" }); await expect(post).toBeVisible();
+    await post.getByRole("button", { name: "Cheer, 0" }).click(); await expect(post.getByRole("button", { name: "Cheer, 1" })).toHaveAttribute("aria-pressed", "true");
+    await post.getByRole("button", { name: "Comment", exact: true }).click(); await post.getByLabel("Write a comment").fill("Strong!"); await post.getByRole("button", { name: "Send comment" }).click(); await expect(post.getByText("Strong!", { exact: true })).toBeVisible();
+    expect(await friend.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await friend.screenshot({ path: "test-results/community-feed-phone.png", fullPage: true });
+    await page.reload(); await page.getByRole("button", { name: "Activity, 2 new" }).click(); await expect(page.getByRole("dialog", { name: "Activity" })).toContainText("Taylor commented"); await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeVisible();
+    await page.screenshot({ path: "test-results/community-feed.png", fullPage: true });
+    await post.getByRole("button", { name: "Post options" }).click(); await friend.getByRole("menuitem", { name: "Report" }).click(); await friend.getByRole("button", { name: "Spam or a scam" }).click(); await expect(friend.getByText("Thanks. A moderator will take a look.")).toBeVisible();
+    await login(mod, "moderator"); await mod.goto("/admin/community"); await expect(mod.getByRole("region", { name: "Reported posts" })).toContainText("Five kilometres before work"); await mod.getByRole("button", { name: "Hide", exact: true }).click(); await expect(mod.getByText("Nothing to review.", { exact: false })).toBeVisible();
+    await friend.reload(); await expect(friend.getByRole("heading", { name: "Be the first to share", exact: true })).toBeVisible();
+  } finally { await other.close(); await team.close(); }
+});
+
+test("groceries: typed, scanned and priced, with a budget and buying again", async ({ page }) => {
+  await page.route("https://world.openfoodfacts.org/**", route => route.request().url().includes("6001275000003") ? route.fulfill({ json: { status: 1, product: { product_name: "Oats", brands: "Jungle", quantity: "1 kg", product_quantity: 1000, serving_quantity: 40, nutriments: { "energy-kcal_100g": 375, proteins_100g: 12, carbohydrates_100g: 60, fat_100g: 7 } } } }) : route.fulfill({ status: 404, json: { status: 0 } }));
+  await page.route("**/functions/v1/fatsecret", route => route.fulfill({ json: { ok: true, data: { found: false } } }));
+  await page.setViewportSize({ width: 390, height: 844 }); await login(page, "member2"); await page.goto("/grocery-list");
+  const add = page.getByRole("combobox", { name: "Add an item" });
+  await add.fill("2 clover milk"); await page.getByRole("option", { name: /Fresh Full Cream Milk/ }).getByRole("button").click();
+  const milk = page.getByRole("button", { name: "Edit Fresh Full Cream Milk" }); await expect(milk).toContainText("2 ×"); await expect(milk).toContainText("~R70.02");
+  await milk.click(); const sheet = page.getByRole("dialog"); await sheet.getByLabel("Price for one (R)").fill("33,50"); await sheet.getByLabel("Shop").fill("Checkers"); await sheet.getByRole("button", { name: "Save", exact: true }).click(); await expect(milk).toContainText("R67.00");
+  await page.getByRole("button", { name: "Set a budget" }).click(); await page.getByLabel("Grocery budget in rand").fill("60"); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(page.getByText(/over your budget/)).toBeVisible();
+  await page.getByRole("button", { name: "Scan a barcode" }).click(); const scan = page.getByRole("dialog", { name: "Scan a product" });
+  await scan.getByLabel("Barcode number").fill("6001275000004"); await scan.getByRole("button", { name: "Look up" }).click(); await expect(scan.getByRole("alert").last()).toContainText("doesn't look right");
+  await scan.getByLabel("Barcode number").fill("6001275000003"); await scan.getByRole("button", { name: "Look up" }).click(); await expect(scan.getByRole("heading", { name: "Oats" })).toBeVisible();
+  await scan.getByRole("button", { name: "Add to grocery list" }).click(); await expect(scan.getByRole("button", { name: "On your list" })).toBeVisible();
+  await scan.getByRole("button", { name: "Log to diary" }).click(); await expect(page.getByText(/Oats logged to/)).toBeVisible();
+  await scan.getByLabel("Barcode number").fill("6009522300371"); await scan.getByRole("button", { name: "Look up" }).click(); await scan.getByLabel("Product name").fill("Corner shop rusks"); await scan.getByRole("button", { name: "Save product" }).click(); await expect(scan.getByRole("heading", { name: "Corner shop rusks" })).toBeVisible();
+  await page.keyboard.press("Escape"); await expect(page.getByRole("button", { name: "Edit Oats" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.screenshot({ path: "test-results/grocery-phone.png", fullPage: true });
+  await page.getByRole("button", { name: "Tick off Fresh Full Cream Milk" }).click(); await page.getByRole("button", { name: "Clear checked" }).click(); await expect(milk).toHaveCount(0);
+  await page.getByRole("region", { name: "Buy again" }).getByRole("button", { name: "Clover Fresh Full Cream Milk" }).click(); await expect(milk).toContainText("R33.50");
+});
+
+test("recipes: search, filter, save for later and shop the ingredients", async ({ page }) => {
+  const asked: any[] = [], recipe = (id: number, title: string) => ({ id, title, servings: 2, readyInMinutes: 20, nutrition: { nutrients: [{ name: "Calories", amount: 420 }, { name: "Protein", amount: 35 }, { name: "Carbohydrates", amount: 30 }, { name: "Fat", amount: 12 }] } });
+  await page.route("**/functions/v1/catalog", route => { const body = route.request().postDataJSON(); asked.push(body); return route.fulfill({ json: { data: body.action === "recipes.get" ? { ...recipe(7, "Peri-peri chicken"), extendedIngredients: [{ name: "chicken breast", original: "400 g chicken breast", amount: 400, unit: "g", aisle: "Meat", measures: { metric: { amount: 400, unitShort: "g" } } }], analyzedInstructions: [{ steps: [{ number: 1, step: "Grill it." }] }] } : { totalResults: 1, results: [recipe(7, "Peri-peri chicken")] } } }); });
+  await login(page, "member2"); await page.goto("/recipes");
+  await page.getByLabel("Search recipes", { exact: true }).fill("chicken"); await page.getByRole("button", { name: "Search", exact: true }).click(); await expect(page.getByText("1 recipes for “chicken”")).toBeVisible();
+  await page.getByRole("button", { name: "Under 30 minutes", exact: true }).click(); await expect.poll(() => asked.at(-1)).toMatchObject({ query: "chicken", maxReadyTime: 30 });
+  await page.getByRole("button", { name: "Save Peri-peri chicken" }).click(); await expect(page.getByRole("button", { name: "Remove Peri-peri chicken" })).toBeVisible();
+  await page.getByRole("heading", { name: "Peri-peri chicken" }).click(); const sheet = page.getByRole("dialog", { name: "Peri-peri chicken" }); await expect(sheet.getByText("Grill it.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Add to grocery list" }).click(); await expect(page.getByText("1 ingredient added to your grocery list")).toBeVisible();
+  await sheet.getByRole("button", { name: "Log 1 serving" }).click(); await expect(page.getByText(/"Peri-peri chicken" logged/)).toBeVisible();
+  await page.reload(); await page.getByRole("button", { name: "Saved 1" }).click(); await expect(page.getByRole("heading", { name: "Peri-peri chicken" })).toBeVisible();
+  await page.goto("/grocery-list"); await expect(page.getByRole("button", { name: "Edit Chicken breast" })).toContainText("~R69.94");
 });

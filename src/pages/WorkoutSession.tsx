@@ -1,3 +1,6 @@
+import { usingPostgres } from "@/lib/data/firestore";
+import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
+import ShareDialog from "@/components/community/ShareDialog";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -5,8 +8,7 @@ import {
   ChevronLeft, ChevronRight, Check, X, Play, Pause, SkipForward,
   Plus, Minus, Trophy, Timer, Dumbbell, Flame, Info, Volume2,
   VolumeX, RotateCcw, Zap, Target, ChevronDown,
-  ListOrdered, Clock, Notebook, ArrowUpRight, ShieldCheck
-} from "lucide-react";
+  ListOrdered, Clock, Notebook, ArrowUpRight, ShieldCheck, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSiteSettings } from "@/contexts/SiteSettingsContext";
@@ -593,6 +595,7 @@ function CompletionScreen({
     })));
   }, [motionEnabled]);
 
+  const [sharing, setSharing] = useState(false), canShare = useFeatureAccess().getAccess("community").state !== "disabled" && usingPostgres;
   const noteEntries = Object.entries(notes).filter(([_, v]) => v.trim());
 
   const stats = [
@@ -656,11 +659,13 @@ function CompletionScreen({
         )}
 
         <motion.div initial={{ opacity: 0, y: motionEnabled ? 10 : 0 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: fadeDuration, delay: motionEnabled ? 0.8 : 0 }}>
+          {canShare && <Button variant="outline" onClick={() => setSharing(true)} className="mb-3 w-full rounded-xl py-3 text-base"><Share2 size={17} />Share with the community</Button>}
           <Button onClick={onDone} className="w-full gradient-bg text-primary-foreground rounded-xl text-base py-3 glow-pulse">
             Back to your training
           </Button>
         </motion.div>
       </motion.div>
+      {sharing && <ShareDialog kind="workout" onClose={() => setSharing(false)} details={{ title: (planName || "Workout").slice(0, 120), minutes: Math.max(1, Math.round(duration / 60)), sets: totalSets, exercises: exerciseCount, ...(totalVolume > 0 ? { volumeKg: Math.round(totalVolume) } : {}) }} />}
     </div>
   );
 }

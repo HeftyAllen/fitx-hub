@@ -1,3 +1,4 @@
+import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { lazy, Suspense, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, HashRouter, Route, Routes, Navigate } from "react-router-dom";
@@ -76,6 +77,7 @@ function ProtectedRoute({
 }) {
   const { user, loading, needsOnboarding, profileError } = useAuth();
   const { pathname, search } = useLocation();
+  const community = useFeatureAccess().getAccess("community");
   // Signing out from a page goes home; opening a page while signed out asks for sign-in, then returns to it.
   const wasSignedIn = useRef(false);
   if (user) wasSignedIn.current = true;
@@ -85,6 +87,8 @@ function ProtectedRoute({
   if (needsOnboarding && !allowOnboarding)
     return <Navigate to="/onboarding" replace />;
   const feature = featureForPath(pathname);
+  // The community feed is open on every plan, so only switching Community off closes the page. Its coach groups check the plan themselves.
+  if (feature === "community" && usingPostgres && community.state !== "disabled" && !community.loading && !community.error) return <>{children}</>;
   return feature ? <FeatureGate feature={feature}>{children}</FeatureGate> : <>{children}</>;
 }
 

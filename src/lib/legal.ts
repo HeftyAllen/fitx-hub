@@ -1,7 +1,7 @@
 import { usingPostgres } from "@/lib/data/firestore";
 
 /** Change this date whenever the wording changes in a way members must agree to again. */
-export const LEGAL_VERSION = "2026-12-23";
+export const LEGAL_VERSION = "2026-12-24";
 export const hasConsented = (profile: { consent?: { version?: string } } | null | undefined) => profile?.consent?.version === LEGAL_VERSION;
 export interface LegalSection { title: string; body?: string; points?: string[] }
 
@@ -13,6 +13,8 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
       "Your body and health details: date of birth, gender, height, weight, measurements, food preferences and progress photos.",
       "What you log: workouts, personal records, meals, water, goals and calendar entries.",
       "Messages you send to support, your coach or a community group.",
+      "What you share in the community, if you join it: your chosen name, bio, photos, posts, comments and cheers.",
+      "Grocery prices you add, with the shop if you name it.",
       "How the app is used: sign-ins, which kinds of things you logged and when, faults, and your browser type.",
     ] },
     { title: "Why we keep it", body: "To run your account, work out your calorie and training targets, show your progress, connect you with a coach if you have one, answer support requests, and find and fix faults. We don't sell your information or use it for advertising." },
@@ -21,15 +23,18 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
       "You, when you are signed in.",
       "Administrators can see your profile details and your activity trail, and can reach your stored records when they need to help you or fix a fault. Moderators see your account summary and activity trail. Analysts see the activity trail.",
       "A coach you are assigned to sees the goal, feedback and check-ins you share with each other.",
-      "Members of a community group you join see your name and what you post there.",
+      "Everyone in the community sees your chosen name, posts and comments, and your weekly workout count if you turn that on. Nobody sees you there until you join.",
+      "Members of a coach group you join see your name and what you post there.",
+      "Prices you add are only shown to others as a typical price, once at least three people have added one.",
     ] },
     { title: "Services we use", points: [
       usingPostgres ? "Google Firebase handles sign-in, photos and notifications. Supabase stores the rest of your app data on servers in London, United Kingdom."
         : "Google Firebase handles sign-in and notifications, and stores your photos and app data.",
       "Spoonacular, ExerciseDB and FatSecret answer recipe, exercise and food searches. They receive the search, not your name or email address.",
+      "Open Food Facts tells us what a barcode belongs to. Your phone asks it directly, so it sees the barcode and your internet address.",
       "These companies may handle information outside South Africa. By agreeing to this policy you agree to that.",
     ] },
-    { title: "How long we keep it", body: "We keep your information while you have an account. When you delete your account in Settings, your profile, logs, photos, tickets and messages are deleted from the app. Copies in backups can last a little longer before they are replaced." },
+    { title: "How long we keep it", body: "We keep your information while you have an account. When you delete your account in Settings, your profile, logs, photos, posts, tickets and messages are deleted from the app. You can also leave only the community, which deletes everything you shared there. Copies in backups can last a little longer before they are replaced." },
     { title: "Your rights", points: [
       "Ask what we hold about you and get a copy.",
       "Correct anything that is wrong. You can change most details in Settings.",
@@ -48,7 +53,7 @@ export function termsOfUse(name: string, app: string, contact: string): LegalSec
     { title: "Not medical advice", body: "The app gives general fitness and food information. Calorie targets, meal plans and workouts are estimates. Speak to a doctor before you start if you are pregnant, injured, have a medical condition, or have a history of difficulty with eating. Stop and get help if you feel pain, dizziness or shortness of breath." },
     { title: "Allergies", body: "Recipe and food details come from other companies and can be wrong. Always check the ingredients yourself." },
     { title: "Your account", points: ["You must be 16 or older.", "Keep your password private, and give correct details.", "One person per account."] },
-    { title: "Fair use", points: ["Don't harass others or post anything unlawful or harmful.", "Don't try to break into the app, copy it or overload it.", "We may suspend an account that breaks these terms. You can ask us to look at it again."] },
+    { title: "Fair use", points: ["Don't harass others or post anything unlawful, sexual or harmful. We can hide posts that break this rule.", "Only share photos you took or may use, and ask people before you post them.", "Don't try to break into the app, copy it or overload it.", "We may suspend an account that breaks these terms. You can ask us to look at it again."] },
     { title: "Free trial and plans", body: "New members may get a free trial of the paid features. When it ends you move to the Free plan. We never charge you without your clear agreement. The price is shown before you pay." },
     { title: "What you add", body: "Your photos, logs and messages stay yours. You allow us to store and show them so the app can work." },
     { title: "Availability", body: "We work to keep the app running and your logs safe, but we can't promise it will never be down or lose something. Nothing in these terms takes away rights you have under South African consumer law." },

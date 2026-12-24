@@ -11,14 +11,14 @@ for (const file of readdirSync("supabase/migrations").filter(file => file.includ
 await pool.query("update fitx.config set value = 'demo-fitx-workspaces' where key = 'firebase_project'");
 const ears = new Set(), listener = new pg.Client({ ...base, database }); await listener.connect(); await listener.query("listen realtime");
 listener.on("notification", message => ears.forEach(res => res.write(`data: ${message.payload}\n\n`)));
-const JSONB = new Set(["filters", "ordering", "after_values", "writes"]);
+const JSONB = new Set(["filters", "ordering", "after_values", "writes", "p_details"]);
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost"); res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Access-Control-Allow-Headers", "*");
   if (req.method === "OPTIONS") return res.end();
   if (url.pathname === "/events") {
     res.writeHead(200, { "Content-Type": "text/event-stream" }); res.write(":ok\n\n"); ears.add(res); req.on("close", () => ears.delete(res)); return;
   }
-  const name = url.pathname.split("/").pop(); if (!/^fitx_(get|query|commit)$/.test(name)) { res.writeHead(404); return res.end("{}"); }
+  const name = url.pathname.split("/").pop(); if (!/^fitx_[a-z_]+$/.test(name)) { res.writeHead(404); return res.end("{}"); }
   let body = ""; for await (const chunk of req) body += chunk;
   // The Auth emulator does not sign its tokens; on the real service Supabase checks the signature first.
   const token = req.headers.authorization?.slice(7), claims = token ? Buffer.from(token.split(".")[1], "base64url").toString() : '{"role":"anon"}';

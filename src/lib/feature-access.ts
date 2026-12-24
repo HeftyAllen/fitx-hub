@@ -13,7 +13,7 @@ export const FEATURES = [
   { id: "calendar", label: "Calendar", description: "Workout scheduling and personal events", paths: ["/calendar"] },
   { id: "rewards", label: "Rewards", description: "Badges and member rewards", paths: ["/rewards"] },
   { id: "library", label: "Coach library", description: "Published plans and private coach programmes", paths: ["/library", "/coaching"] },
-  { id: "community", label: "Community", description: "Coach groups, live conversations, classes and shared challenges", paths: ["/community"] },
+  { id: "community", label: "Community", description: "Private coach groups, classes and shared challenges. The community feed is open on every plan", paths: ["/community"] },
 ] as const;
 export type FeatureId = typeof FEATURES[number]["id"];
 export type PlanId = "free" | "plus" | "pro";
