@@ -123,8 +123,8 @@ function CalorieRing({ consumed, goal }: { consumed: number; goal: number }) {
       </svg>
       <div className="text-center z-10">
         <p className="text-2xl font-black leading-none">{consumed}</p>
-        <p className="text-[10px] text-muted-foreground font-medium mt-0.5">of {goal}</p>
-        <p className="text-[10px] text-muted-foreground">cal</p>
+        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">of {goal}</p>
+        <p className="text-[11px] text-muted-foreground">cal</p>
       </div>
     </div>
   );
@@ -137,7 +137,7 @@ function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
   onCancel: () => void; onConfirm: (food: LoggedFood) => void;
 }) {
   const [qtyStr, setQtyStr] = useState<string>("1");
-  const quantity = Math.max(0, parseFloat(qtyStr) || 0);
+  const quantity = Math.max(0, parseFloat(qtyStr.replace(",", ".")) || 0);
   const [servingIdx, setServingIdx] = useState(0);
 
   const { data: food, isLoading, error } = useQuery({
@@ -177,7 +177,7 @@ function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold capitalize truncate">{hit.food_name}</p>
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             {hit.brand_name || hit.food_type || "Generic"} · pick a serving
           </p>
         </div>
@@ -190,9 +190,9 @@ function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
       ) : (
         <>
           <div className="grid grid-cols-[1fr_1.6fr] gap-2">
-            <input type="number" step="0.25" min={0} inputMode="decimal" value={qtyStr}
+            <input aria-label="How many" inputMode="decimal" value={qtyStr}
               onChange={e => setQtyStr(e.target.value)}
-              onBlur={() => { if (!qtyStr || parseFloat(qtyStr) <= 0) setQtyStr("1"); }}
+              onBlur={() => { if (!(quantity > 0)) setQtyStr("1"); }}
               className="px-3 py-2 rounded-lg bg-card text-sm font-bold focus:outline-none focus:ring-1 focus:ring-primary/50" />
             <select value={servingIdx} onChange={e => setServingIdx(Number(e.target.value))}
               className="px-3 py-2 rounded-lg bg-card text-sm font-medium focus:outline-none focus:ring-1 focus:ring-primary/50">
@@ -212,7 +212,7 @@ function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
                 <p className="text-sm font-black tabular-nums" style={{ color: s.color }}>
                   {s.value}{s.suffix}
                 </p>
-                <p className="text-[9px] text-muted-foreground uppercase">{s.label}</p>
+                <p className="text-[11px] text-muted-foreground uppercase">{s.label}</p>
               </div>
             ))}
           </div>
@@ -339,7 +339,7 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
           <div className="max-h-[50vh] overflow-y-auto border-t border-border">
             {!debouncedQ && recent.length > 0 && (
               <div className="p-2">
-                <p className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <p className="px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <History size={10} /> Recent foods
                 </p>
                 {recent.map(r => (
@@ -350,7 +350,7 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold capitalize truncate">{r.name}</p>
-                      {r.calories ? <p className="text-[10px] text-muted-foreground">{r.calories} cal · used {r.uses}×</p> : null}
+                      {r.calories ? <p className="text-[11px] text-muted-foreground">{r.calories} cal · used {r.uses}×</p> : null}
                     </div>
                     <Plus size={12} className="text-primary flex-shrink-0" />
                   </button>
@@ -386,11 +386,11 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-semibold capitalize">{item.food_name}</span>
                     {item.brand_name && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">{item.brand_name}</span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">{item.brand_name}</span>
                     )}
                   </div>
                   {item.food_description && (
-                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{item.food_description}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">{item.food_description}</p>
                   )}
                 </div>
                 <ArrowRight size={12} className="text-primary flex-shrink-0 mt-2" />
@@ -461,25 +461,25 @@ function MealRow({ meal, target, items, onAdd, onRemove }: {
                 <p className="text-xs text-muted-foreground py-3 text-center">Nothing logged yet</p>
               ) : (
                 items.map((item) => (
-                  <div key={item.id} className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-secondary/40 text-xs hover:bg-secondary/60 transition-colors">
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <div key={item.id} className="group flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2.5 rounded-xl bg-secondary/40 text-xs hover:bg-secondary/60 transition-colors">
+                    <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-0 sm:flex-1">
                       {item.image && <img src={item.image} alt="" className="w-6 h-6 rounded-md object-cover flex-shrink-0" />}
-                      <span className="font-medium capitalize truncate">{item.name}</span>
+                      <span className="min-w-0 break-words text-sm font-medium first-letter:uppercase">{item.name}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-muted-foreground flex-shrink-0">
+                    <div className="flex w-full items-center gap-2 text-muted-foreground sm:w-auto">
                       {item.protein > 0 && <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">{Math.round(item.protein)}g P</span>}
                       {item.carbs   > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 font-bold">{Math.round(item.carbs)}g C</span>}
                       {item.fat     > 0 && <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 font-bold">{Math.round(item.fat)}g F</span>}
-                      <span className="font-bold text-foreground tabular-nums">{Math.round(item.calories)} cal</span>
-                      <button onClick={() => onRemove(item.id)} className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-destructive/10 hover:text-destructive transition-all">
-                        <X size={11} />
+                      <span className="ml-auto font-bold text-foreground tabular-nums sm:ml-0">{Math.round(item.calories)} cal</span>
+                      <button aria-label={`Remove ${item.name}`} onClick={() => onRemove(item.id)} className="hover-tool p-1 rounded hover:bg-destructive/10 hover:text-destructive transition-all">
+                        <X size={14} />
                       </button>
                     </div>
                   </div>
                 ))
               )}
               <button onClick={() => onAdd(meal.id)}
-                className="flex items-center gap-2 text-xs font-semibold text-primary hover:text-primary/80 transition-colors mt-2 py-1">
+                className="flex items-center gap-2 text-xs font-semibold text-primary hover:text-primary/80 transition-colors mt-2 min-h-10">
                 <Plus size={14} /> Add food to {meal.label}
               </button>
             </div>
@@ -706,7 +706,7 @@ function DiaryTab() {
             <button aria-label="Add a glass of water" disabled={loading} onClick={() => setWater(Math.min(WATER_GOAL, dayLog.water + 1))}
               className="flex-1 py-1.5 rounded-lg bg-cyan-500/20 text-xs font-bold text-cyan-400 hover:bg-cyan-500/30">+ Glass</button>
           </div>
-          <p role="status" className={`text-[10px] mt-3 ${saveError ? "text-destructive" : "text-muted-foreground"}`}>{saveError || (pendingSaves ? "Saving diary… Keep this tab open until saving finishes." : diarySaved ? "Diary saved" : loading ? "Loading your diary…" : "Ready to log your day")}</p>
+          <p role="status" className={`text-[11px] mt-3 ${saveError ? "text-destructive" : "text-muted-foreground"}`}>{saveError || (pendingSaves ? "Saving diary… Keep this tab open until saving finishes." : diarySaved ? "Diary saved" : loading ? "Loading your diary…" : "Ready to log your day")}</p>
         </div>
 
 
@@ -940,20 +940,20 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Daily calories</label>
-            <input type="number" value={calories} min={1000} max={6000} step={50} onChange={e => setCalories(parseInt(e.target.value) || null)}
+            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Daily calories</label>
+            <input aria-label="Daily calories" type="number" value={calories} min={1000} max={6000} step={50} onChange={e => setCalories(parseInt(e.target.value) || null)}
               className="mt-1 w-full px-3 py-2 rounded-xl bg-secondary text-sm font-bold border border-border focus:outline-none focus:ring-1 focus:ring-primary/50" />
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Diet</label>
-            <select value={diet} onChange={e => setDiet(e.target.value)}
+            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Diet</label>
+            <select aria-label="Diet" value={diet} onChange={e => setDiet(e.target.value)}
               className="mt-1 w-full px-3 py-2 rounded-xl bg-secondary text-sm font-medium border border-border focus:outline-none focus:ring-1 focus:ring-primary/50">
               {DIETS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Intolerances</label>
-            <input value={intolerances} onChange={e => setIntolerances(e.target.value)} placeholder="e.g. dairy, peanut"
+            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Intolerances</label>
+            <input aria-label="Intolerances" value={intolerances} onChange={e => setIntolerances(e.target.value)} placeholder="e.g. dairy, peanut"
               className="mt-1 w-full px-3 py-2 rounded-xl bg-secondary text-sm font-medium border border-border focus:outline-none focus:ring-1 focus:ring-primary/50 placeholder:text-muted-foreground/50" />
           </div>
         </div>
@@ -977,7 +977,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
           </div>
           <h3 className="font-bold text-base mb-2">No meal plan yet</h3>
           <p className="text-sm text-muted-foreground max-w-xs">
-            Click <strong>Generate Plan</strong> above to get a personalised week of meals based on your goals.
+            Press <strong>Generate Plan</strong> above to get a personalised week of meals based on your goals.
           </p>
         </div>
       ) : !dayData?.meals?.length ? (
@@ -995,7 +995,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
               ].map(s => (
                 <div key={s.label} className="glass-card p-3 text-center">
                   <p className="text-lg font-black" style={{ color: s.color }}>{s.value}</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">{s.label}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">{s.label}</p>
                 </div>
               ))}
             </div>
@@ -1100,10 +1100,10 @@ export default function Nutrition() {
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-6 pb-24 space-y-6">
 
         <MemberPageHeader eyebrow="Food that fits your life" title="Fuel your everyday." description="Keep your meals in one place. Find recipes, build a meal plan and follow your daily targets." actions={getAccess("grocery").state !== "disabled" ? <Link to="/grocery-list" className="member-action secondary"><ShoppingCart size={15} />Grocery list</Link> : undefined}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="member-card p-4"><p className="text-[10px] text-muted-foreground mb-2">Calories logged today</p><p className="text-2xl font-semibold tracking-tight">{Math.round(headerTotals.calories)}<span className="text-xs font-normal text-muted-foreground ml-2">/ {MACRO_GOALS.calories.toLocaleString()} kcal</span></p></div>
-            <div className="member-card p-4"><p className="text-[10px] text-muted-foreground mb-2">Protein logged today</p><p className="text-2xl font-semibold tracking-tight">{Math.round(headerTotals.protein)}<span className="text-xs font-normal text-muted-foreground ml-2">/ {MACRO_GOALS.protein} g</span></p></div>
-            <div className="member-card p-4 col-span-2 sm:col-span-1"><p className="text-[10px] text-muted-foreground mb-2">Food diary streak</p><p className="text-2xl font-semibold tracking-tight">{streak}<span className="text-xs font-normal text-muted-foreground ml-2">{plural(streak, "day")} logged</span></p></div>
+          <div className={`grid-cols-2 gap-3 sm:grid sm:grid-cols-3 ${activeTab === "Diary" ? "grid" : "hidden"}`}>
+            <div className="member-card p-4"><p className="text-[11px] text-muted-foreground mb-2">Calories logged today</p><p className="text-2xl font-semibold tracking-tight">{Math.round(headerTotals.calories)}<span className="text-xs font-normal text-muted-foreground ml-2">/ {MACRO_GOALS.calories.toLocaleString()} kcal</span></p></div>
+            <div className="member-card p-4"><p className="text-[11px] text-muted-foreground mb-2">Protein logged today</p><p className="text-2xl font-semibold tracking-tight">{Math.round(headerTotals.protein)}<span className="text-xs font-normal text-muted-foreground ml-2">/ {MACRO_GOALS.protein} g</span></p></div>
+            <div className="member-card hidden p-4 sm:block"><p className="text-[11px] text-muted-foreground mb-2">Food diary streak</p><p className="text-2xl font-semibold tracking-tight">{streak}<span className="text-xs font-normal text-muted-foreground ml-2">{plural(streak, "day")} logged</span></p></div>
           </div>
         </MemberPageHeader>
 
@@ -1116,12 +1116,12 @@ export default function Nutrition() {
 
                 return (
                   <button key={tab} aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}
-                    className={`relative flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+                    className={`relative flex items-center gap-1.5 px-2.5 sm:px-4 min-h-10 rounded-xl text-[13px] sm:text-sm font-bold transition-all whitespace-nowrap ${
                       activeTab === tab
                         ? "gradient-bg text-primary-foreground shadow-lg shadow-primary/20"
                         : "text-muted-foreground hover:text-foreground"
                     }`}>
-                    <Icon size={14} />
+                    <Icon size={14} className="hidden sm:block" />
                     <span>{config.features[tabFeature[tab]].label || tab}{getAccess(tabFeature[tab]).state === "premium" ? " · Premium" : ""}</span>
 
                   </button>

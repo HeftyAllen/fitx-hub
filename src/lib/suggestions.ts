@@ -1,3 +1,4 @@
+import { planMinutes } from "./workout";
 // Suggestions engine — builds a ranked list of insight cards for the Dashboard.
 // Pure functions on top of already-fetched data so the Dashboard stays the
 // single source of truth for queries.
@@ -79,19 +80,12 @@ function motivationSuggestion(uid: string | null, profile: any): Suggestion {
 }
 
 // MET-based: METs ≈ 5 for moderate resistance training, 8 for vigorous.
-// duration estimated from exercise count × (sets ?? 3) × 1 min when missing.
+// The time is the same estimate Training shows.
 function burnPrediction(profile: any, plan: any): Suggestion | null {
   if (!plan?.exercises?.length) return null;
   const bw = bodyweightKg(profile);
   const exercises = plan.exercises as any[];
-  const totalMinutes = exercises.reduce((acc, ex) => {
-    const sets = Number(ex.sets) || 3;
-    const reps = Number(ex.reps) || 10;
-    const restSec = Number(ex.rest) || 60;
-    const workSec = Math.max(20, reps * 3);
-    return acc + (sets * (workSec + restSec)) / 60;
-  }, 0);
-  const minutes = Math.max(15, Math.round(totalMinutes));
+  const minutes = Math.max(5, planMinutes(exercises));
   const intensity = exercises.length >= 8 ? "vigorous" : exercises.length >= 5 ? "moderate" : "light";
   const met = intensity === "vigorous" ? 8 : intensity === "moderate" ? 5.5 : 4;
   const kcal = Math.round((met * 3.5 * bw / 200) * minutes);

@@ -37,9 +37,9 @@ export function Stats({ kind, details }: { kind: PostKind; details: PostDetails 
 }
 
 /** Writes a post. Opened from the feed, or after a workout with the numbers already in it. */
-export default function ShareDialog({ onClose, kind = "post", details }: { onClose: () => void; kind?: PostKind; details?: PostDetails }) {
+export default function ShareDialog({ onClose, kind = "post", details, text = "" }: { onClose: () => void; kind?: PostKind; details?: PostDetails; text?: string }) {
   const { user } = useAuth(), client = useQueryClient(), { data: me, isLoading, error: meError } = useSocialMe();
-  const [body, setBody] = useState(""), [files, setFiles] = useState<File[]>([]), [busy, setBusy] = useState(false), [error, setError] = useState(""), picker = useRef<HTMLInputElement>(null), id = useRef(crypto.randomUUID()), uploaded = useRef<string[] | null>(null);
+  const [body, setBody] = useState(text), [files, setFiles] = useState<File[]>([]), [busy, setBusy] = useState(false), [error, setError] = useState(""), picker = useRef<HTMLInputElement>(null), id = useRef(crypto.randomUUID()), uploaded = useRef<string[] | null>(null);
   const previews = useMemo(() => files.map(file => URL.createObjectURL(file)), [files]);
   useEffect(() => () => previews.forEach(url => URL.revokeObjectURL(url)), [previews]);
   // Photos already uploaded for a post that never went out.

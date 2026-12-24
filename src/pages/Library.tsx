@@ -124,7 +124,7 @@ export function LibrarySection({ defaultTab = "workouts", showTabs = true }: { d
                     <h3 className="font-bold leading-snug">{p.title}</h3>
                     {p.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-3">{p.description}</p>}
                   </div>
-                  <span className="text-[10px] px-2 py-1 rounded-full bg-primary/10 text-primary font-bold uppercase">
+                  <span className="text-[11px] px-2 py-1 rounded-full bg-primary/10 text-primary font-bold uppercase">
                     {p.type === "workouts" ? "Workout" : "Meal"}
                   </span>
                 </div>

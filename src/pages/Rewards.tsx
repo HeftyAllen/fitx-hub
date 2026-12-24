@@ -126,14 +126,14 @@ export default function Rewards() {
                   <TierIcon size={44} className="text-foreground relative z-10 drop-shadow-lg" />
                 </div>
               </div>
-              <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-background border border-border text-[10px] font-black uppercase tracking-widest">
+              <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-background border border-border text-[11px] font-black uppercase tracking-widest">
                 Lv {level}
               </div>
             </motion.div>
 
             {/* Text + progress */}
             <div className="flex-1 min-w-0 text-center md:text-left">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-1">Current tier</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-1">Current tier</p>
               <h2 className="text-3xl md:text-4xl font-black bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent leading-none">
                 {currentTier.name}
               </h2>
@@ -171,11 +171,11 @@ export default function Rewards() {
                 <p className="text-3xl font-black bg-gradient-to-br from-primary to-accent bg-clip-text text-transparent leading-none">
                   {earnedBadges.length}
                 </p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">Badges</p>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider mt-1">Badges</p>
               </div>
               <div className="flex-1 md:flex-none text-center md:text-right">
                 <p className="text-3xl font-black text-foreground leading-none">{xpIntoLevel}<span className="text-sm text-muted-foreground">/500</span></p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">Level XP</p>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider mt-1">Level XP</p>
               </div>
             </div>
           </div>
@@ -205,8 +205,8 @@ export default function Rewards() {
                   }`}
                 >
                   <Icon size={16} className={`mx-auto mb-1.5 ${isCurrent ? "text-white" : reached ? "text-foreground" : "text-muted-foreground"}`} />
-                  <p className={`text-[10px] font-bold ${isCurrent ? "text-white" : "text-foreground"}`}>{t.name}</p>
-                  <p className={`text-[9px] mt-0.5 ${isCurrent ? "text-white/80" : "text-muted-foreground"}`}>{t.min.toLocaleString()}</p>
+                  <p className={`text-[11px] font-bold ${isCurrent ? "text-white" : "text-foreground"}`}>{t.name}</p>
+                  <p className={`text-[11px] mt-0.5 ${isCurrent ? "text-white/80" : "text-muted-foreground"}`}>{t.min.toLocaleString()}</p>
                 </div>
               );
             })}
@@ -227,7 +227,7 @@ export default function Rewards() {
               <div className="relative z-10">
                 <Icon size={16} className={fg} />
                 <p className="text-xl font-black mt-2 leading-none">{value}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{label}</p>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider mt-1">{label}</p>
               </div>
             </motion.div>
           ))}
@@ -262,10 +262,10 @@ export default function Rewards() {
                           initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 1 }} />
                       </div>
                       <div className="flex items-center justify-between mt-1.5">
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[11px] text-muted-foreground">
                           {c.progress.toLocaleString()} / {c.target.toLocaleString()} {c.targetLabel}
                         </p>
-                        <span className="flex items-center gap-0.5 text-[10px] text-warning font-bold">
+                        <span className="flex items-center gap-0.5 text-[11px] text-warning font-bold">
                           <Zap size={10} /> {c.xpReward}
                         </span>
                       </div>
@@ -335,7 +335,7 @@ export default function Rewards() {
                       {badge.icon}
                     </motion.div>
                     <p className="text-xs font-black relative z-10">{badge.name}</p>
-                    <p className="text-[10px] text-muted-foreground mt-1 relative z-10">{badge.desc}</p>
+                    <p className="text-[11px] text-muted-foreground mt-1 relative z-10">{badge.desc}</p>
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -372,17 +372,17 @@ export default function Rewards() {
                         <Lock size={10} className="text-muted-foreground" />
                       </div>
                       <p className="text-xs font-bold text-muted-foreground">{badge.name}</p>
-                      <p className="text-[10px] text-muted-foreground/70 mt-1 line-clamp-2">{badge.desc}</p>
+                      <p className="text-[11px] text-muted-foreground/70 mt-1 line-clamp-2">{badge.desc}</p>
                       {started ? (
                         <div className="mt-2.5">
                           <div className="h-1 bg-secondary rounded-full overflow-hidden">
                             <motion.div className="h-full bg-gradient-to-r from-primary to-accent rounded-full"
                               initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8 }} />
                           </div>
-                          <p className="text-[9px] text-primary font-bold mt-1">{Math.round(pct)}% there</p>
+                          <p className="text-[11px] text-primary font-bold mt-1">{Math.round(pct)}% there</p>
                         </div>
                       ) : (
-                        <p className="text-[9px] text-muted-foreground/60 mt-2 uppercase tracking-wider">Not started</p>
+                        <p className="text-[11px] text-muted-foreground/60 mt-2 uppercase tracking-wider">Not started</p>
                       )}
                     </motion.div>
                   );

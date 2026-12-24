@@ -1,3 +1,4 @@
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useEffect, useMemo, useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
@@ -77,6 +78,7 @@ export default function MealPlanner() {
     } finally { setSaving(false); }
   };
 
+  const phone = useMediaQuery("(max-width: 767px)"), [day, setDay] = useState<typeof DAYS[number]>(() => DAYS[(new Date().getDay() + 6) % 7]);
   const [clearing, setClearing] = useState(false);
   const clearWeek = async () => {
     const empty = Object.keys(shown).reduce((cells, key) => changeCell(cells, key, null, true), {} as WeekCells);
@@ -87,11 +89,16 @@ export default function MealPlanner() {
   return (
     <AppLayout>
       <div className="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
-        <MemberPageHeader eyebrow="Plan once, eat well all week" title="Your meal planner" description={`Choose meals for the week of ${format(weekStart, "d MMM yyyy")}. Tap a slot to add or change a meal. Meals you generate in Nutrition appear here too.`} actions={<button onClick={() => setClearing(true)} disabled={!Object.keys(shown).length} className="member-action secondary">Clear week</button>} />
+        <MemberPageHeader eyebrow="Plan once, eat well all week" title="Your meal planner" description={`Choose meals for the week of ${format(weekStart, "d MMM yyyy")}. Choose one to add or change it. Meals you generate in Nutrition appear here too.`} actions={<button onClick={() => setClearing(true)} disabled={!Object.keys(shown).length} className="member-action secondary">Clear week</button>} />
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="animate-spin text-primary" />
+          </div>
+        ) : phone ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Day">{DAYS.map((d, i) => <button key={d} type="button" aria-pressed={day === d} onClick={() => setDay(d)} className={`relative rounded-2xl py-2.5 text-center transition-colors ${day === d ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}><span className="block text-xs">{d}</span><strong className="block text-base">{format(addDays(weekStart, i), "d")}</strong>{MEALS.some(meal => shown[cellKey(d, meal)]?.cell) && <i aria-hidden="true" className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-current" />}</button>)}</div>
+            <ul className="member-card divide-y divide-border">{MEALS.map(meal => { const cell = shown[cellKey(day, meal)]?.cell; return <li key={meal}><button type="button" onClick={() => openEditor(day, meal)} className="flex min-h-[72px] w-full items-center gap-3 px-5 py-3 text-left"><span className="min-w-0 flex-1"><span className="block text-sm text-muted-foreground">{meal}</span><strong className={`block break-words text-base ${cell ? "" : "font-medium text-muted-foreground"}`}>{cell ? cell.title : "Add a meal"}</strong></span>{cell?.calories ? <span className="shrink-0 text-sm text-muted-foreground">{cell.calories} kcal</span> : !cell && <Plus size={18} className="shrink-0 text-primary" />}</button></li>; })}</ul>
           </div>
         ) : (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="overflow-x-auto">
@@ -100,7 +107,7 @@ export default function MealPlanner() {
               {DAYS.map((d, i) => (
                 <div key={d} className="text-center text-xs font-heading font-bold text-muted-foreground py-2">
                   <div>{d}</div>
-                  <div className="text-[10px] font-normal text-muted-foreground/70">{format(addDays(weekStart, i), "d MMM")}</div>
+                  <div className="text-[11px] font-normal text-muted-foreground/70">{format(addDays(weekStart, i), "d MMM")}</div>
                 </div>
               ))}
               {MEALS.map((meal) => (
@@ -116,7 +123,7 @@ export default function MealPlanner() {
                         {cell ? (
                           <>
                             <span className="font-semibold text-foreground leading-tight line-clamp-2">{cell.title}</span>
-                            {cell.calories ? <span className="text-[10px] text-amber-400 font-bold">{cell.calories} cal</span> : null}
+                            {cell.calories ? <span className="text-[11px] text-amber-400 font-bold">{cell.calories} cal</span> : null}
                           </>
                         ) : (
                           <span className="flex items-center gap-1 opacity-70"><Plus size={11} /> Add</span>
@@ -140,13 +147,13 @@ export default function MealPlanner() {
           <div className="space-y-3 py-2">
             <div>
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Meal name</label>
-              <input value={title} onChange={e => setTitle(e.target.value)} autoFocus
+              <input aria-label="Meal name" value={title} onChange={e => setTitle(e.target.value)} autoFocus
                 placeholder="e.g. Chicken & rice"
                 className="w-full px-3 py-2.5 rounded-xl bg-secondary text-sm focus:outline-none focus:ring-1 focus:ring-primary/50" />
             </div>
             <div>
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Calories (optional)</label>
-              <input value={cal} onChange={e => setCal(e.target.value)} type="number" min={0}
+              <input aria-label="Calories" value={cal} onChange={e => setCal(e.target.value)} type="number" min={0}
                 placeholder="kcal"
                 className="w-full px-3 py-2.5 rounded-xl bg-secondary text-sm focus:outline-none focus:ring-1 focus:ring-primary/50" />
             </div>

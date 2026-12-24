@@ -135,7 +135,7 @@ export default function Support() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-semibold truncate">{t.subject}</span>
-                            <Badge variant={t.status === "open" ? "default" : t.status === "pending" ? "secondary" : "outline"} className="text-[10px] capitalize">
+                            <Badge variant={t.status === "open" ? "default" : t.status === "pending" ? "secondary" : "outline"} className="text-[11px] capitalize">
                               {t.status}
                             </Badge>
                           </div>
@@ -159,7 +159,7 @@ export default function Support() {
           </Card>
 
           {/* Conversation */}
-          <Card className="flex flex-col min-h-[60vh]">
+          <Card className={`flex-col min-h-[60vh] ${active && activeTicket ? "flex" : "hidden md:flex"}`}>
             {!active || !activeTicket ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
                 <MessageCircle size={40} className="text-muted-foreground/30 mb-3" />
@@ -190,7 +190,7 @@ export default function Support() {
                           </a>
                         )}
                         {m.body && <div className="whitespace-pre-wrap">{m.body}</div>}
-                        <div className="text-[10px] opacity-70 mt-1">
+                        <div className="text-[11px] opacity-70 mt-1">
                           {m.createdAt?.toDate?.()?.toLocaleString?.() ?? "sending…"}
                         </div>
                       </div>

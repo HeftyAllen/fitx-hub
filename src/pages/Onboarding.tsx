@@ -235,7 +235,7 @@ export default function Onboarding() {
                           className={`px-3 py-2 rounded-xl text-left transition-all ${profile.nutritionPreference === np.id ? "gradient-border bg-primary/10" : "bg-secondary hover:bg-secondary/80"}`}
                         >
                           <p className="text-sm font-medium">{np.label}</p>
-                          <p className="text-[10px] text-muted-foreground">{np.sub}</p>
+                          <p className="text-[11px] text-muted-foreground">{np.sub}</p>
                         </button>
                       ))}
                     </div>
@@ -318,7 +318,7 @@ export default function Onboarding() {
                       <div key={m.label} className="rounded-2xl bg-secondary/40 border border-border p-3 text-center">
                         <m.icon size={16} style={{ color: m.color }} className="mx-auto mb-1" />
                         <p className="text-lg font-black tabular-nums" style={{ color: m.color }}>{m.value}g</p>
-                        <p className="text-[10px] text-muted-foreground">{m.label}</p>
+                        <p className="text-[11px] text-muted-foreground">{m.label}</p>
                       </div>
                     ))}
                   </div>

@@ -310,7 +310,7 @@ test("member recovers a workout offline and syncs completion once on reconnect",
     page.getByRole("heading", { name: "Bodyweight squat", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(/saved workout session was restored/),
+    page.getByText(/where you left it/),
   ).toBeVisible();
   // Complete the set, then use the session's finish control.
   await page.getByRole("button", { name: /Complete set 1/ }).click();
@@ -325,67 +325,53 @@ test("member recovers a workout offline and syncs completion once on reconnect",
 
 test("focused workout controls preserve edits, rest, pause and responsive recovery", async ({ page }) => {
   test.setTimeout(90000);
-  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "users", identities.member, "workoutPlans", "focus-plan"), {
-    name: "Focus strength session", createdAt: Timestamp.now(), exercises: [
-      { name: "Bodyweight squat", target: "quads", equipment: "body weight", sets: 2, reps: 10, restSeconds: 60, instructions: ["Keep your movement controlled."] },
-      { name: "Incline push-up", target: "chest", equipment: "body weight", sets: 1, reps: 8, restSeconds: 0 },
-    ],
-  }));
-  await login(page, "member");
-  await page.goto("/workout-planner");
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "users", identities.member, "workoutPlans", "focus-plan"), {
+      name: "Focus strength session", createdAt: Timestamp.now(), exercises: [
+        { name: "Bodyweight squat", target: "quads", equipment: "body weight", sets: 2, reps: 10, restSeconds: 60, instructions: ["Keep your movement controlled."] },
+        { name: "Barbell bench press", target: "pectorals", equipment: "barbell", sets: 2, reps: 8, restSeconds: 0 },
+      ],
+    });
+    await setDoc(doc(ctx.firestore(), "users", identities.member, "workoutLogs", "last-bench"), { date: Timestamp.fromMillis(Date.now() - 3 * 864e5), planName: "Push", duration: 600, totalVolume: 960, exercises: [{ name: "Barbell Bench Press", sets: [{ weight: 60, reps: 8, completed: true }, { weight: 62.5, reps: 6, completed: true }] }] });
+  });
+  await login(page, "member"); await page.goto("/workout-planner");
   await page.locator("div.glass-card").filter({ has: page.getByText("Focus strength session", { exact: true }) }).last().getByRole("button", { name: /Start/ }).click();
   await expect(page.getByRole("heading", { name: "Bodyweight squat", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Turn voice coach off" }).click();
-  await page.getByRole("button", { name: "Track weight" }).click();
-  await page.getByLabel("Reps for set 1", { exact: true }).fill("12");
-  await page.getByLabel("Weight for set 1", { exact: true }).fill("20");
-  await page.screenshot({ path: "test-results/workout-session-desktop.png", fullPage: true });
+  const done = page.getByRole("progressbar", { name: "Sets completed" }), clock = page.getByRole("button", { name: "Pause session timer" }), restLeft = page.getByLabel("Rest time remaining", { exact: true });
+  await page.getByRole("button", { name: "Turn voice coach off" }).click(); await page.getByRole("button", { name: "Add weight" }).click();
+  await page.getByLabel("Reps for set 1", { exact: true }).fill("12"); await page.getByLabel("Weight for set 1", { exact: true }).fill("22,5");
   await page.getByRole("button", { name: "Complete set 1", exact: true }).click();
-  await expect(page.getByLabel("Rest timer", { exact: true })).toBeVisible();
-  await expect(page.getByText("Next: Bodyweight squat · Set 2", { exact: true })).toBeVisible();
-  await expect(page.getByRole("progressbar", { name: "Sets completed" })).toHaveAttribute("aria-valuenow", "1");
-  await page.getByLabel("Weight for set 2", { exact: true }).fill("22.5");
-  await page.getByRole("button", { name: "Edit completed set 1", exact: true }).click();
-  await expect(page.getByLabel("Rest timer", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("progressbar", { name: "Sets completed" })).toHaveAttribute("aria-valuenow", "0");
-  await page.getByLabel("Reps for set 1", { exact: true }).fill("11");
-  await page.getByRole("button", { name: "Complete set 1", exact: true }).click();
-  await page.getByRole("button", { name: "+30s", exact: true }).click();
-  await expect.poll(async () => Number((await page.getByLabel("Rest time remaining", { exact: true }).textContent())?.replace("s", ""))).toBeGreaterThan(75);
-  await page.getByRole("button", { name: "Pause session timer" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  const clock = await page.locator(".workout-session-clock span").textContent();
-  const rest = await page.locator(".workout-rest-ring strong").textContent();
-  await page.waitForTimeout(1200);
-  expect(await page.locator(".workout-session-clock span").textContent()).toBe(clock);
-  expect(await page.locator(".workout-rest-ring strong").textContent()).toBe(rest);
-  await page.getByRole("button", { name: "Resume workout", exact: true }).click();
-  await page.getByRole("button", { name: "Skip rest", exact: true }).click();
-  await page.getByRole("button", { name: "Add set", exact: true }).click();
-  await expect(page.getByLabel("Reps for set 3", { exact: true })).toHaveValue("10");
-  await page.getByRole("button", { name: "Remove last set", exact: true }).click();
-  await expect(page.getByLabel("Reps for set 3", { exact: true })).toHaveCount(0);
-  await page.locator(".workout-notes summary").click();
-  await page.getByLabel("How did this exercise feel?", { exact: true }).fill("Controlled form. Keep this weight next time.");
-  await page.getByRole("button", { name: /View form guide/ }).click();
-  await expect(page.getByRole("dialog").getByText("Keep your movement controlled.", { exact: true })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `set controls fit ${width}px`).toBe(true);
-  }
-  await page.screenshot({ path: "test-results/workout-session-mobile.png", fullPage: true });
-  await page.getByRole("button", { name: "Next exercise", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Incline push-up", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Previous exercise", exact: true }).click();
-  await expect(page.getByLabel("How did this exercise feel?", { exact: true })).toHaveValue("Controlled form. Keep this weight next time.");
-  await page.getByRole("button", { name: "Save draft and leave workout" }).click();
-  await page.getByRole("button", { name: "Switch to light mode" }).click();
-  await page.getByRole("button", { name: "Resume workout", exact: true }).click();
-  await expect(page.getByLabel("Reps for set 1", { exact: true })).toHaveValue("11");
+  await expect(page.getByLabel("Rest timer", { exact: true })).toBeVisible(); await expect(done).toHaveAttribute("aria-valuenow", "1");
   await expect(page.getByLabel("Weight for set 2", { exact: true })).toHaveValue("22.5");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.screenshot({ path: "test-results/workout-session-mobile-light.png", fullPage: true });
+  await page.getByRole("button", { name: "Edit completed set 1", exact: true }).click(); await page.getByLabel("Reps for set 1", { exact: true }).fill("11"); await page.getByRole("button", { name: "Save set 1", exact: true }).click();
+  await expect(done).toHaveAttribute("aria-valuenow", "1"); await expect(page.getByRole("button", { name: "Edit completed set 1", exact: true })).toContainText("22.5 × 11");
+  await page.getByRole("button", { name: "15 seconds more" }).click(); await expect.poll(() => restLeft.textContent()).toMatch(/^1:/);
+  await clock.click(); await expect(page.getByRole("dialog")).toBeVisible();
+  const before = [await page.locator(".session-clock span").textContent(), await page.locator(".session-rest strong").textContent()]; await page.waitForTimeout(1600);
+  expect([await page.locator(".session-clock span").textContent(), await page.locator(".session-rest strong").textContent()]).toEqual(before);
+  await page.getByRole("button", { name: "Resume workout", exact: true }).click(); await page.getByRole("button", { name: "Skip rest", exact: true }).click(); await expect(restLeft).toHaveCount(0);
+  await page.getByRole("button", { name: "Add set", exact: true }).click(); await expect(page.getByRole("button", { name: "Go to set 3", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Remove last set", exact: true }).click(); await expect(page.getByRole("button", { name: "Go to set 3", exact: true })).toHaveCount(0);
+  await page.locator(".session-notes summary").click(); await page.getByLabel("How did this exercise feel?", { exact: true }).fill("Controlled form. Keep this weight next time.");
+  await expect(page.getByText("Keep your movement controlled.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Next exercise", exact: true }).click(); await expect(page.getByRole("heading", { name: "Barbell bench press", exact: true })).toBeVisible();
+  // Starts from last time, with the plates worked out.
+  await expect(page.getByLabel("Weight for set 1", { exact: true })).toHaveValue("60"); await expect(page.getByText("Last time, 3 days ago: 60 kg × 8")).toBeVisible(); await expect(page.locator(".session-bar")).toContainText("20 on each side");
+  await page.screenshot({ path: "test-results/workout-session-desktop.png" });
+  await page.getByRole("button", { name: "Previous exercise", exact: true }).click(); await expect(page.getByLabel("How did this exercise feel?", { exact: true })).toHaveValue("Controlled form. Keep this weight next time.");
+  for (const width of [390, 320]) { await page.setViewportSize({ width, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `fits ${width}px`).toBe(true); }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: /View form guide/ }).click(); await expect(page.getByRole("dialog").getByText("Keep your movement controlled.", { exact: true })).toBeVisible(); await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Complete set 2", exact: true }).click(); await expect(page.getByText("That's this one done.")).toBeVisible(); await page.screenshot({ path: "test-results/workout-session-mobile-rest.png" });
+  await page.getByRole("button", { name: "Next: Barbell bench press" }).click(); await page.screenshot({ path: "test-results/workout-session-mobile.png" });
+  await page.getByRole("button", { name: "Save draft and leave workout" }).click();
+  // Another plan must not quietly throw away what was logged.
+  await page.locator("div.glass-card").filter({ has: page.getByText("Offline strength session", { exact: true }) }).last().getByRole("button", { name: /Start/ }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("2 logged sets"); await page.getByRole("button", { name: "Go back to Focus strength session", exact: true }).click(); await expect(done).toHaveAttribute("aria-valuenow", "2");
+  await page.getByRole("button", { name: "Save draft and leave workout" }).click(); await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await page.getByRole("button", { name: "Resume workout", exact: true }).click(); await expect(page.getByLabel("Weight for set 1", { exact: true })).toHaveValue("60");
+  await page.emulateMedia({ reducedMotion: "reduce" }); await page.screenshot({ path: "test-results/workout-session-mobile-light.png" });
+  await page.getByRole("button", { name: "Save draft and leave workout" }).click(); await page.getByRole("button", { name: "Discard", exact: true }).click(); await page.getByRole("button", { name: "Discard workout", exact: true }).click(); await expect(page.getByRole("region", { name: "Workout in progress" })).toHaveCount(0);
 });
 
 test("coach shares client programmes and group classes with live member feedback", async ({ page, browser }) => {
@@ -940,7 +926,7 @@ test("a workout asks before finishing early, keeps its rest timer, and saves new
   await expect(page.getByRole("heading", { name: "Plank", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Finish workout", exact: true }).click(); await page.getByRole("button", { name: "Finish anyway", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Another session in the books.", exact: true })).toBeVisible();
-  await expect(page.locator(".glass-card").filter({ hasText: /^1Exercises$/ })).toBeVisible();
+  await expect(page.locator(".session-facts")).toContainText("Exercise1"); await page.screenshot({ path: "test-results/workout-finished.png" });
   await expect(page.getByText("New personal record: Barbell row, 60 kg", { exact: true })).toBeVisible();
   await fakeStorage(page); await page.getByRole("button", { name: "Share with the community", exact: true }).click();
   const share = page.getByRole("dialog"); await share.getByLabel("Name others will see").fill("Taylor"); await share.getByRole("button", { name: "Join the community", exact: true }).click();
@@ -1353,4 +1339,22 @@ test("recipes: search, filter, save for later and shop the ingredients", async (
   await sheet.getByRole("button", { name: "Log 1 serving" }).click(); await expect(page.getByText(/"Peri-peri chicken" logged/)).toBeVisible();
   await page.reload(); await page.getByRole("button", { name: "Saved 1" }).click(); await expect(page.getByRole("heading", { name: "Peri-peri chicken" })).toBeVisible();
   await page.goto("/grocery-list"); await expect(page.getByRole("button", { name: "Edit Chicken breast" })).toContainText("~R34.97");
+});
+
+test("training: find an exercise on a phone, build a plan with it, and put it in the calendar", async ({ page }) => {
+  const list = [{ id: "0025", name: "barbell bench press", bodyPart: "chest", target: "pectorals", equipment: "barbell", gifUrl: "https://v2.exercisedb.io/image/today", instructions: ["Lie flat on the bench."], secondaryMuscles: ["triceps"] }], asked: any[] = [];
+  await page.route("**/functions/v1/catalog", route => { asked.push(route.request().postDataJSON()); return route.fulfill({ json: { data: list } }); });
+  await page.route("https://v2.exercisedb.io/**", async route => route.request().url().endsWith("today") ? route.fulfill({ contentType: "image/png", body: await readFile("src/assets/logo-mark.png") }) : route.fulfill({ status: 404 }));
+  await page.setViewportSize({ width: 390, height: 844 }); await login(page, "member2"); await page.goto("/exercise-library"); await expect(page).toHaveURL(/workout-planner\?tab=exercises/);
+  await page.getByRole("button", { name: "Back", exact: true }).click(); await expect.poll(() => asked.at(-1)).toMatchObject({ action: "exercises.bodyPart", value: "back" });
+  await page.getByRole("button", { name: /^barbell bench press/ }).click(); await expect(page.getByRole("dialog").getByText("Lie flat on the bench.")).toBeVisible(); await page.getByRole("button", { name: "Add to plan", exact: true }).click();
+  await page.getByRole("button", { name: "Start a new plan with it" }).click(); await expect(page.getByText("Added to My workout")).toBeVisible();
+  await page.getByRole("tab", { name: "My plans" }).click(); const card = page.locator("div.glass-card").filter({ hasText: "My workout" }).last(); await card.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit plan" }); await editor.getByLabel("Plan name").fill("Chest day"); await editor.getByLabel("Sets for barbell bench press").fill("4"); await editor.getByRole("button", { name: "Mon", exact: true }).click(); await editor.getByLabel("Put it in my calendar").check(); await editor.getByLabel("Weeks").fill("2");
+  await page.screenshot({ path: "test-results/plan-editor-phone.png" }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await editor.getByRole("button", { name: "Save plan", exact: true }).click(); await expect(page.getByText("Plan saved, and 2 sessions added to your calendar")).toBeVisible();
+  // A plan saved on another day has a dead picture link; the workout finds today's.
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "users", identities.member2, "workoutPlans", "old-link"), { name: "Old links", createdAt: Timestamp.now(), exercises: [{ ...list[0], gifUrl: "https://v2.exercisedb.io/image/last-week", instructions: [], sets: 1, reps: 5, restSeconds: 0 }] }));
+  await page.locator("div.glass-card").filter({ hasText: "Old links" }).last().getByRole("button", { name: /Start/ }).click();
+  await expect(page.locator(".session-thumb img")).toHaveAttribute("src", /today$/); await page.getByRole("button", { name: /View form guide/ }).click(); await expect(page.getByRole("dialog").getByText("Lie flat on the bench.")).toBeVisible();
 });

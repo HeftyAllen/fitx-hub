@@ -1,3 +1,4 @@
+import { parseMeasurement } from "@/lib/onboarding";
 import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import AppLayout from "@/components/layout/AppLayout";
@@ -72,7 +73,7 @@ export default function Records() {
 
   const deleteRecord = async (id: string) => {
     if (!user) return;
-    await deleteDoc(doc(db, "users", user.uid, "personalRecords", id));
+    try { await deleteDoc(doc(db, "users", user.uid, "personalRecords", id)); } catch { toast.error("That record couldn't be deleted. Try again."); return; }
     setRecords(prev => prev.filter(r => r.id !== id));
     toast.success("Record deleted");
     fetchChallenges();
@@ -113,7 +114,7 @@ export default function Records() {
               >
                 <div className="absolute inset-1.5 rounded-full bg-background/85 flex items-center justify-center">
                   <div className="text-center">
-                    <p className="text-[9px] uppercase tracking-widest text-muted-foreground">Lvl</p>
+                    <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Lvl</p>
                     <p className="text-2xl md:text-3xl font-heading font-black gradient-text leading-none">{level}</p>
                   </div>
                 </div>
@@ -164,7 +165,7 @@ export default function Records() {
               { label: "Active", value: joinedChallenges.filter(c => !c.completed).length, icon: Zap, color: "text-accent" },
             ].map((s) => (
               <div key={s.label} className="rounded-2xl bg-black/25 border border-white/[0.05] px-4 py-3">
-                <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <s.icon size={11} className={s.color} /> {s.label}
                 </div>
                 <p className="text-xl md:text-2xl font-heading font-bold mt-1">{s.value}</p>
@@ -318,8 +319,8 @@ function RecordsList({ records, category, loading, onDelete, onAdd, label, empty
                 </div>
               </div>
               <button
-                onClick={() => onDelete(record.id)}
-                className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center bg-destructive/10 text-destructive hover:bg-destructive/20 transition-all ml-2 flex-shrink-0">
+                aria-label={`Delete ${record.exerciseName} record`} onClick={() => onDelete(record.id)}
+                className="hover-tool w-7 h-7 rounded-lg flex items-center justify-center bg-destructive/10 text-destructive hover:bg-destructive/20 transition-all ml-2 flex-shrink-0">
                 <Trash2 size={12} />
               </button>
             </div>
@@ -370,7 +371,7 @@ function ChallengeCard({ challenge, index, onJoin, onComplete }: {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-heading font-bold text-sm">{challenge.name}</h3>
-            <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${DIFFICULTY_COLORS[challenge.difficulty]}`}>
+            <span className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${DIFFICULTY_COLORS[challenge.difficulty]}`}>
               {challenge.difficulty}
             </span>
           </div>
@@ -441,11 +442,12 @@ function AddRecordModal({ onClose, onSave, defaultCategory }: {
   };
 
   const handleSubmit = () => {
-    if (!exerciseName.trim() || !value) {
+    const amount = parseMeasurement(value);
+    if (!exerciseName.trim() || amount === null) {
       toast.error("Please fill in the exercise name and value");
       return;
     }
-    onSave({ exerciseName: exerciseName.trim(), category, value: parseFloat(value), unit, notes: notes.trim() });
+    onSave({ exerciseName: exerciseName.trim(), category, value: amount, unit, notes: notes.trim() });
   };
 
   return (
@@ -498,7 +500,7 @@ function AddRecordModal({ onClose, onSave, defaultCategory }: {
             <div>
               <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">Value</label>
               <Input
-                type="number" placeholder="0"
+                inputMode="decimal" aria-label="Value" placeholder="0"
                 value={value}
                 onChange={e => setValue(e.target.value)}
                 className="bg-secondary/60 border-white/[0.08] rounded-xl"

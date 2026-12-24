@@ -1,0 +1,33 @@
+import { addDoc, collection, doc, getDocs, Timestamp, updateDoc } from "@/lib/data/firestore";
+import { db } from "@/lib/firebase";
+import { localDay } from "@/lib/member-metrics";
+export { planMinutes } from "@/lib/workout";
+
+export interface CatalogExercise { id: string; name: string; gifUrl?: string; bodyPart: string; equipment: string; target: string; instructions?: string[]; secondaryMuscles?: string[] }
+export interface PlanExercise extends CatalogExercise { sets: number; reps: number; restSeconds: number }
+export interface WorkoutPlan { id: string; name: string; exercises: PlanExercise[]; createdAt?: { seconds?: number }; days?: string[] }
+export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** The service's names on the left, what people say on the right. */
+export const BODY_PARTS: [string, string][] = [["chest", "Chest"], ["back", "Back"], ["shoulders", "Shoulders"], ["upper arms", "Upper arms"], ["lower arms", "Forearms"], ["waist", "Core"], ["upper legs", "Thighs and glutes"], ["lower legs", "Calves"], ["cardio", "Cardio"], ["neck", "Neck"]];
+export const EQUIPMENT: [string, string][] = [["body weight", "No equipment"], ["barbell", "Barbell"], ["dumbbell", "Dumbbells"], ["kettlebell", "Kettlebell"], ["cable", "Cable"], ["leverage machine", "Machine"], ["smith machine", "Smith machine"], ["band", "Band"]];
+
+/** Keeps the steps with the plan, so the guide also works without a signal. */
+export const toPlanExercise = (exercise: CatalogExercise, sets = 3, reps = 10, restSeconds = 60): PlanExercise => ({
+  id: String(exercise.id), name: exercise.name, bodyPart: exercise.bodyPart ?? "", equipment: exercise.equipment ?? "", target: exercise.target ?? "", sets, reps, restSeconds,
+  ...(exercise.gifUrl ? { gifUrl: exercise.gifUrl } : {}), ...(exercise.instructions?.length ? { instructions: exercise.instructions.slice(0, 12) } : {}), ...(exercise.secondaryMuscles?.length ? { secondaryMuscles: exercise.secondaryMuscles.slice(0, 8) } : {}) });
+/** The coming dates for the chosen weekdays, today included, in the member's own time zone. */
+export function trainingDates(days: string[], weeks: number, from = new Date()) {
+  const wanted = new Set(days.map(day => (DAYS.indexOf(day) + 1) % 7)), dates: string[] = [];
+  for (let i = 0; i < weeks * 7; i++) { const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, 12); if (wanted.has(date.getDay())) dates.push(localDay(date)); }
+  return dates;
+}
+const plans = (uid: string) => collection(db, "users", uid, "workoutPlans");
+export const createPlan = async (uid: string, plan: Omit<WorkoutPlan, "id" | "createdAt">) => (await addDoc(plans(uid), { ...plan, createdAt: Timestamp.now() })).id;
+export const updatePlan = (uid: string, id: string, plan: Partial<Omit<WorkoutPlan, "id">>) => updateDoc(doc(plans(uid), id), plan);
+/** Puts the plan on each coming training day. Days that already have it are left alone, so saving twice never doubles up. */
+export async function scheduleInCalendar(uid: string, planId: string, planName: string, days: string[], weeks: number) {
+  const entries = collection(db, "users", uid, "calendarEntries"), there = new Set((await getDocs(entries)).docs.map(item => item.data()).filter(entry => entry.planId === planId).map(entry => entry.date));
+  const missing = trainingDates(days, weeks).filter(date => !there.has(date));
+  await Promise.all(missing.map(date => addDoc(entries, { date, planId, planName, completed: false, createdAt: Timestamp.now() })));
+  return missing.length;
+}

@@ -10,12 +10,13 @@ const text = (value: unknown, max = 80) => typeof value === "string" ? value.tri
 const whole = (value: unknown, min: number, max: number) => { const n = Math.round(Number(value)); return value !== undefined && value !== "" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : undefined; };
 const RECIPES = "https://api.spoonacular.com", EXERCISES = "https://exercisedb.p.rapidapi.com";
 
-export function upstream(body: Record<string, unknown>): Upstream | null {
+export function upstream(body: Record<string, unknown>, now = Date.now()): Upstream | null {
   const recipes = (path: string, params: Record<string, string>): Upstream => {
     const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== "").sort(([a], [b]) => a < b ? -1 : 1)).toString();
     return { service: "recipes", key: `${path}?${query}`, url: `${RECIPES}${path}?${query}` };
   };
-  const exercises = (path: string): Upstream => ({ service: "exercises", key: path, url: `${EXERCISES}${path}` });
+  // The service changes its picture links once a day, so a shared copy is only used for six hours.
+  const exercises = (path: string): Upstream => ({ service: "exercises", key: `${path}#${Math.floor(now / 216e5)}`, url: `${EXERCISES}${path}` });
   switch (body.action) {
     case "recipes.search": {
       const optional: Record<string, string> = {};
@@ -27,7 +28,7 @@ export function upstream(body: Record<string, unknown>): Upstream | null {
     case "recipes.get": { const id = whole(body.id, 1, 1e9); return id ? recipes(`/recipes/${id}/information`, { includeNutrition: "true" }) : null; }
     case "exercises.name": case "exercises.bodyPart": case "exercises.equipment": {
       const value = text(body.value).toLowerCase();
-      return value ? exercises(`/exercises/${String(body.action).split(".")[1]}/${encodeURIComponent(value)}?limit=20`) : null;
+      return value ? exercises(`/exercises/${String(body.action).split(".")[1]}/${encodeURIComponent(value)}?limit=60`) : null;
     }
     case "exercises.bodyParts": return exercises("/exercises/bodyPartList");
     default: return null;

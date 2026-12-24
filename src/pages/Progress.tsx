@@ -9,7 +9,7 @@ import {
 } from "@/lib/data/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { shrinkPhoto } from "@/lib/shrink-photo";
-import { profileKg, readBodyWeight, showVolume } from "@/lib/units";
+import { countOf, profileKg, readBodyWeight, showVolume } from "@/lib/units";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip,
@@ -21,6 +21,12 @@ import {
   Download, Share2, Loader2, Image, BarChart3, Ruler,
 } from "lucide-react";
 import { toast } from "sonner";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import ShareDialog from "@/components/community/ShareDialog";
+import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
+import { usingPostgres } from "@/lib/data/firestore";
+import { localDay, workoutDate } from "@/lib/member-metrics";
+import { parseMeasurement } from "@/lib/onboarding";
 
 const MEASURE_FIELDS = [
   { key: "chest",   label: "Chest" },
@@ -109,6 +115,8 @@ export default function Progress() {
   const [weightError, setWeightError] = useState("");
 
   // Measurements state
+  const [exporting, setExporting] = useState(false), [sharing, setSharing] = useState(false), [dropping, setDropping] = useState<any>(null);
+  const canShare = useFeatureAccess().getAccess("community").state !== "disabled" && usingPostgres;
   const [measurements, setMeasurements] = useState<any[]>([]);
   const [newMeasure, setNewMeasure] = useState<Record<string, string>>({});
   const [showMeasureForm, setShowMeasureForm] = useState(false);
@@ -210,6 +218,22 @@ export default function Progress() {
     });
   }
 
+  async function exportAll() {
+    setExporting(true);
+    try {
+      const { unparse } = await import("papaparse"), day = (value: any) => { const date = workoutDate(value); return date ? localDay(date) : ""; };
+      const logs = (await getDocs(collection(db, "users", user!.uid, "workoutLogs"))).docs.map(d => d.data() as any);
+      const rows = [
+        ...weightLogs.map(w => ({ Date: day(w.date), Type: "Weight", What: w.note ?? "", Value: w.weight, Unit: "kg", Reps: "" })),
+        ...measurements.flatMap(m => MEASURE_FIELDS.filter(f => m[f.key]).map(f => ({ Date: day(m.date), Type: "Measurement", What: f.label, Value: m[f.key], Unit: m.unit ?? (isImperial ? "in" : "cm"), Reps: "" }))),
+        ...logs.flatMap(log => (log.exercises ?? []).flatMap((ex: any) => (ex.sets ?? []).map((set: any) => ({ Date: day(log.date), Type: "Workout set", What: ex.name, Value: set.weight || "", Unit: set.weight ? "kg" : "", Reps: set.reps })))),
+      ].sort((a, b) => a.Date.localeCompare(b.Date));
+      if (!rows.length) { toast("There's nothing to download yet."); return; }
+      const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\ufeff" + unparse(rows, { escapeFormulae: true })], { type: "text/csv" })); link.download = `fitx-progress-${localDay(new Date())}.csv`; link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    } catch { toast.error("Your data couldn't be downloaded. Try again."); } finally { setExporting(false); }
+  }
+
   /* ──────────────── WEIGHT ──────────────── */
   async function logWeight() {
     if (!newWeight || !user) return;
@@ -237,18 +261,27 @@ export default function Progress() {
   }
 
   async function deleteWeight(id: string) {
-    await deleteDoc(doc(db, "users", user!.uid, "weightLogs", id));
-    setWeightLogs(p => p.filter(w => w.id !== id));
-    toast.success("Entry deleted");
+    try {
+      await deleteDoc(doc(db, "users", user!.uid, "weightLogs", id));
+      setWeightLogs(p => p.filter(w => w.id !== id));
+      toast.success("Entry deleted");
+    } catch { toast.error("That entry couldn't be deleted. Try again."); }
   }
 
   /* ──────────────── MEASUREMENTS ──────────────── */
   async function saveMeasurement() {
-    if (!user || Object.keys(newMeasure).length === 0) return;
+    if (!user) return;
+    const typed = MEASURE_FIELDS.filter(f => newMeasure[f.key]?.trim());
+    if (!typed.length) { toast.error("Fill in at least one measurement."); return; }
+    // Kept in centimetres, so switching units later never changes what was measured.
+    const data: any = { date: Timestamp.now(), unit: "cm" };
+    for (const f of typed) {
+      const value = parseMeasurement(newMeasure[f.key]), cm = value === null ? 0 : value * (isImperial ? 2.54 : 1);
+      if (cm < 10 || cm > 300) { toast.error(`Check your ${f.label.toLowerCase()} measurement.`); return; }
+      data[f.key] = Math.round(cm * 100) / 100;
+    }
     setSavingMeasure(true);
     try {
-      const data: any = { date: Timestamp.now() };
-      MEASURE_FIELDS.forEach(f => { if (newMeasure[f.key]) data[f.key] = parseFloat(newMeasure[f.key]); });
       await addDoc(collection(db, "users", user.uid, "measurements"), data);
       setNewMeasure({});
       setShowMeasureForm(false);
@@ -331,6 +364,8 @@ export default function Progress() {
   const units = isImperial ? "lbs" : "kg";
   const chartData = getFilteredWeightData();
 
+  // Entries from before units were kept show as they were typed.
+  const measured = (row: any, key: string): number | null => !row?.[key] ? null : row.unit === "cm" && isImperial ? +(row[key] / 2.54).toFixed(1) : +Number(row[key]).toFixed(1);
   const latestMeasure = measurements[0];
 
   if (loadingAll) {
@@ -465,7 +500,7 @@ export default function Progress() {
                           <Scale size={13} className="text-primary" />
                         </div>
                         <div>
-                          <span className="text-sm font-bold">{log.weight} {units}</span>
+                          <span className="text-sm font-bold">{toDisplay(log.weight)} {units}</span>
                           {log.note && <span className="text-xs text-muted-foreground ml-2">· {log.note}</span>}
                         </div>
                       </div>
@@ -473,8 +508,8 @@ export default function Progress() {
                         <span className="text-xs text-muted-foreground">
                           {new Date(log.date?.toMillis?.() ?? Date.now()).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" })}
                         </span>
-                        <button onClick={() => deleteWeight(log.id)}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-muted-foreground hover:text-destructive">
+                        <button aria-label="Delete this weight" onClick={() => deleteWeight(log.id)}
+                          className="hover-tool transition-opacity p-1 text-muted-foreground hover:text-destructive">
                           <Trash2 size={13} />
                         </button>
                       </div>
@@ -506,7 +541,7 @@ export default function Progress() {
                       {MEASURE_FIELDS.map(f => (
                         <div key={f.key}>
                           <label className="text-xs text-muted-foreground font-medium block mb-1">{f.label}</label>
-                          <input type="number" step="0.1" placeholder={units === "kg" ? "cm" : "in"}
+                          <input aria-label={f.label} inputMode="decimal" placeholder={units === "kg" ? "cm" : "in"}
                             value={newMeasure[f.key] || ""}
                             onChange={e => setNewMeasure(p => ({ ...p, [f.key]: e.target.value }))}
                             className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50" />
@@ -530,13 +565,13 @@ export default function Progress() {
                 {MEASURE_FIELDS.map(f => latestMeasure[f.key] ? (
                   <div key={f.key} className="px-4 py-3 rounded-xl bg-secondary/50 border border-border/50">
                     <p className="text-xs text-muted-foreground mb-1">{f.label}</p>
-                    <p className="font-bold text-lg">{latestMeasure[f.key]}
+                    <p className="font-bold text-lg">{measured(latestMeasure, f.key)}
                       <span className="text-xs font-normal text-muted-foreground ml-1">{units === "kg" ? "cm" : "in"}</span>
                     </p>
                     {measurements[1]?.[f.key] && (
-                      <p className={`text-xs mt-0.5 font-medium ${latestMeasure[f.key] < measurements[1][f.key] ? "text-green-400" : "text-muted-foreground"}`}>
-                        {latestMeasure[f.key] < measurements[1][f.key] ? "↓ " : latestMeasure[f.key] > measurements[1][f.key] ? "↑ " : ""}
-                        {Math.abs(latestMeasure[f.key] - measurements[1][f.key]).toFixed(1)} from last
+                      <p className={`text-xs mt-0.5 font-medium ${measured(latestMeasure, f.key)! < measured(measurements[1], f.key)! ? "text-green-400" : "text-muted-foreground"}`}>
+                        {measured(latestMeasure, f.key)! < measured(measurements[1], f.key)! ? "↓ " : measured(latestMeasure, f.key)! > measured(measurements[1], f.key)! ? "↑ " : ""}
+                        {Math.abs(measured(latestMeasure, f.key)! - measured(measurements[1], f.key)!).toFixed(1)} from last
                       </p>
                     )}
                   </div>
@@ -649,17 +684,17 @@ export default function Progress() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                     <div className="absolute bottom-2 left-2 right-2">
                       <p className="text-xs font-bold text-white">{photo.pose}</p>
-                      <p className="text-[10px] text-white/70">
+                      <p className="text-[11px] text-white/70">
                         {new Date(photo.date?.toMillis?.() ?? Date.now()).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" })}
                       </p>
                     </div>
-                    <button onClick={e => { e.stopPropagation(); deletePhoto(photo); }}
-                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/80">
+                    <button aria-label={`Delete ${photo.pose} photo`} onClick={e => { e.stopPropagation(); setDropping(photo); }}
+                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 flex items-center justify-center text-white hover-tool transition-opacity hover:bg-destructive/80">
                       <Trash2 size={12} />
                     </button>
                     {(compareA?.id === photo.id || compareB?.id === photo.id) && (
                       <div className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-black ${compareA?.id === photo.id ? "bg-blue-600" : "bg-cyan-500"}`}>
-                        {compareA?.id === photo.id ? "B" : "A"}
+                        {compareA?.id === photo.id ? "Before" : "After"}
                       </div>
                     )}
                   </motion.div>
@@ -712,34 +747,16 @@ export default function Progress() {
           </motion.section>
         )}
 
-        {/* ── EXPORT / SHARE ── */}
-        <motion.section initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
-          <div className="glass-card p-6 flex flex-col sm:flex-row items-center gap-5 relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-cyan-500/5 pointer-events-none" />
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-600/20">
-              <Share2 size={22} className="text-white" />
-            </div>
-            <div className="flex-1 text-center sm:text-left">
-              <p className="font-bold text-base mb-0.5">Share Your Progress</p>
-              <p className="text-xs text-muted-foreground">Save or share your stats. Coming soon: auto-generated progress cards you can post anywhere.</p>
-            </div>
-            <div className="flex gap-2 flex-shrink-0">
-              <button
-                onClick={() => toast.info("Export feature coming soon!")}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-secondary border border-border hover:bg-secondary/80 transition-colors">
-                <Download size={15} /> Export
-              </button>
-              <button
-                onClick={() => toast.info("Share cards coming soon!")}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold gradient-bg text-primary-foreground shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">
-                <Share2 size={15} /> Share
-              </button>
-            </div>
-          </div>
-        </motion.section>
+        <section aria-label="Share your progress" className="member-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+          <div><h2 className="text-lg font-bold">Take it with you</h2><p className="mt-1 text-sm text-muted-foreground">Download everything you've logged as a spreadsheet, or tell the community how it's going.</p></div>
+          <div className="flex flex-wrap gap-2"><button type="button" className="member-action secondary" disabled={exporting} onClick={() => void exportAll()}><Download size={16} />{exporting ? "Preparing…" : "Download"}</button>
+            {canShare && <button type="button" className="member-action" onClick={() => setSharing(true)}><Share2 size={16} />Share</button>}</div>
+        </section>
 
       </div>
 
+      {sharing && <ShareDialog onClose={() => setSharing(false)} text={workoutStats.total ? `${countOf(workoutStats.total, "workout")} done so far${workoutStats.volume ? `, and ${showVolume(workoutStats.volume, userProfile?.units)} lifted` : ""}.` : ""} />}
+      <ConfirmDialog open={!!dropping} onOpenChange={open => { if (!open) setDropping(null); }} danger title="Delete this photo?" description="It's removed for good, and can't be brought back." confirm="Delete photo" cancel="Keep it" onConfirm={() => void deletePhoto(dropping)} />
       {/* ── LIGHTBOX ── */}
       <AnimatePresence>
         {selectedPhoto && (
@@ -758,7 +775,7 @@ export default function Progress() {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => deletePhoto(selectedPhoto)}
+                  <button aria-label="Delete this photo" onClick={() => setDropping(selectedPhoto)}
                     className="p-2 rounded-xl bg-destructive/20 text-destructive hover:bg-destructive/30 transition-colors">
                     <Trash2 size={16} />
                   </button>

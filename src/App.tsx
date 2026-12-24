@@ -26,7 +26,6 @@ const Landing = lazy(() => import("./pages/Landing"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
-const ExerciseLibrary = lazy(() => import("./pages/ExerciseLibrary"));
 const Nutrition = lazy(() => import("./pages/Nutrition"));
 const Recipes = lazy(() => import("./pages/Recipes"));
 const Progress = lazy(() => import("./pages/Progress"));
@@ -165,14 +164,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/exercise-library"
-          element={
-            <ProtectedRoute>
-              <ExerciseLibrary />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/exercise-library" element={<Navigate to="/workout-planner?tab=exercises" replace />} />
         <Route path="/coaching" element={<ProtectedRoute><MyCoach /></ProtectedRoute>} />
         <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
         <Route

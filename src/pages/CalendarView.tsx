@@ -40,6 +40,8 @@ interface CalendarEntry {
   kind?: "class";
   startsAt?: string;
   communityGroupId?: string;
+  /** A finished workout that was never on the calendar. Shown as history, so there is nothing to tick or remove. */
+  past?: boolean;
 }
 
 const DAY_COLORS = [
@@ -78,7 +80,7 @@ export default function CalendarView() {
   // The same streak as Today: days with a finished workout.
   const [streak, setStreak] = useState(0);
   const [typedMeals, setTypedMeals] = useState<Record<string, WeekCells>>({});
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(() => new Date());
   const [showAddModal, setShowAddModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const { challenges } = useChallenges(recordsAllowed);
@@ -98,10 +100,17 @@ export default function CalendarView() {
       if (cancelled) return;
       setPlans(plansSnap?.docs.map(d => ({ id: d.id, ...d.data() } as WorkoutPlan)) || []);
       const done = new Set(logsSnap?.docs.map(d => d.data() as { planId?: string; date?: Timestamp }).filter(log => log.planId && log.date?.toDate).map(log => `${log.planId}|${format(log.date!.toDate(), "yyyy-MM-dd")}`));
-      setEntries(entriesSnap.docs.map(d => {
+      const planned = entriesSnap.docs.map(d => {
         const entry = { id: d.id, ...d.data() } as CalendarEntry, logged = done.has(`${entry.planId}|${entry.date}`);
         return { ...entry, logged, completed: entry.completed || logged };
-      }));
+      });
+      const onCalendar = new Set(planned.map(entry => `${entry.planId}|${entry.date}`));
+      const history = (logsSnap?.docs ?? []).flatMap(d => {
+        const log = d.data() as { planId?: string; planName?: string; date?: Timestamp }; if (!log.date?.toDate) return [];
+        const date = format(log.date.toDate(), "yyyy-MM-dd"); if (log.planId && onCalendar.has(`${log.planId}|${date}`)) return [];
+        return [{ id: `log-${d.id}`, date, planId: log.planId ?? "", planName: log.planName || "Workout", completed: true, logged: true, past: true }];
+      });
+      setEntries([...planned, ...history]);
       setStreak(trainingStreak(logsSnap?.docs.map(d => ({ id: d.id, date: d.data().date })) ?? []));
       setTypedMeals(Object.fromEntries(typedSnap?.docs.map(d => [d.id, (d.data().cells || {}) as WeekCells]) || []));
       setMealEntries(mealSnap?.docs.map(d => ({ id: d.id, ...d.data() } as MealPlanEntry)) || []);
@@ -123,7 +132,7 @@ export default function CalendarView() {
 
   const removeEntry = async (entryId: string) => {
     if (!user) return;
-    await deleteDoc(doc(db, "users", user.uid, "calendarEntries", entryId));
+    try { await deleteDoc(doc(db, "users", user.uid, "calendarEntries", entryId)); } catch { toast.error("That couldn't be removed. Try again."); return; }
     setEntries(prev => prev.filter(e => e.id !== entryId));
     toast.success("Removed from calendar");
   };
@@ -171,13 +180,13 @@ export default function CalendarView() {
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-5 rounded-2xl">
             {/* Month nav */}
             <div className="flex items-center justify-between mb-5">
-              <Button size="icon" variant="ghost" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="rounded-xl h-9 w-9">
+              <Button aria-label="Previous month" size="icon" variant="ghost" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="rounded-xl h-9 w-9">
                 <ChevronLeft size={18} />
               </Button>
               <h3 className="font-heading font-bold text-lg">
                 {format(currentMonth, "MMMM yyyy")}
               </h3>
-              <Button size="icon" variant="ghost" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="rounded-xl h-9 w-9">
+              <Button aria-label="Next month" size="icon" variant="ghost" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="rounded-xl h-9 w-9">
                 <ChevronRight size={18} />
               </Button>
             </div>
@@ -264,12 +273,12 @@ export default function CalendarView() {
               {!selectedDate ? (
                 <div className="text-center py-6">
                   <CalendarDays size={32} className="mx-auto text-muted-foreground/30 mb-2" />
-                  <p className="text-xs text-muted-foreground">Click a day to see details</p>
+                  <p className="text-xs text-muted-foreground">Choose a day to see what's on it</p>
                 </div>
               ) : selectedEntries.length === 0 ? (
                 <div className="text-center py-6">
                   <Dumbbell size={28} className="mx-auto text-muted-foreground/30 mb-2" />
-                  <p className="text-xs text-muted-foreground mb-3">Rest day — no workouts scheduled</p>
+                  <p className="text-xs text-muted-foreground mb-3">Nothing planned for this day</p>
                   {trainingAllowed && <Button size="sm" variant="outline" onClick={() => setShowAddModal(true)}
                     className="rounded-xl text-xs border-white/10 gap-1">
                     <Plus size={12} /> Schedule Workout
@@ -290,24 +299,24 @@ export default function CalendarView() {
                         <div className="flex items-start justify-between mb-2">
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium truncate">{entry.planName}</p>
-                            <p className="text-[10px] text-muted-foreground">
+                            <p className="text-[11px] text-muted-foreground">
                               {entry.kind === "class" ? `Community class${entry.startsAt ? ` · ${new Date(entry.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}` : plan ? `${plan.exercises?.length || 0} exercises` : "Plan"}
                             </p>
                           </div>
-                          <div className="flex items-center gap-1">
+                          {entry.past ? <span className="text-xs font-semibold text-green-400">Done</span> : <div className="flex items-center gap-1">
                             <button onClick={() => toggleComplete(entry)} aria-pressed={!!entry.completed} aria-label={`${entry.completed ? "Completed" : "Mark as done"}: ${entry.planName}`}
-                              className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs transition-all ${
+                              className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm transition-all ${
                                 entry.completed
                                   ? "bg-green-500/20 text-green-400"
                                   : "bg-secondary hover:bg-primary/20 text-muted-foreground hover:text-primary"
                               }`}>
                               ✓
                             </button>
-                            <button onClick={() => removeEntry(entry.id)}
-                              className="w-6 h-6 rounded-lg flex items-center justify-center bg-secondary hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-all">
-                              <X size={12} />
+                            <button aria-label={`Remove ${entry.planName}`} onClick={() => removeEntry(entry.id)}
+                              className="w-9 h-9 rounded-lg flex items-center justify-center bg-secondary hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-all">
+                              <X size={14} />
                             </button>
-                          </div>
+                          </div>}
                         </div>
                         {entry.kind === "class" && entry.communityGroupId && <Link className="text-xs text-primary block mt-2" to={`/community?group=${encodeURIComponent(entry.communityGroupId)}&tab=activities`}>View class details</Link>}
                         {trainingAllowed && plan && !entry.completed && (
@@ -343,13 +352,13 @@ export default function CalendarView() {
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold truncate">{m.title}</p>
                           {m.readyInMinutes && (
-                            <p className="text-[10px] text-muted-foreground">{m.readyInMinutes} min · meal {i + 1}</p>
+                            <p className="text-[11px] text-muted-foreground">{m.readyInMinutes} min · meal {i + 1}</p>
                           )}
                         </div>
                       </div>
                     ))}
                     {me.nutrients && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground pt-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground pt-1">
                         <span><strong className="text-foreground">{Math.round(me.nutrients.calories || 0)}</strong> cal</span>
                         <span><strong className="text-foreground">{Math.round(me.nutrients.protein || 0)}g</strong> P</span>
                         <span><strong className="text-foreground">{Math.round(me.nutrients.carbohydrates || 0)}g</strong> C</span>
@@ -366,7 +375,7 @@ export default function CalendarView() {
               <div className="glass-card p-4 rounded-2xl text-center">
                 <Dumbbell size={16} className="mx-auto mb-1 text-primary" />
                 <p className="text-lg font-bold">{entries.filter(e => e.completed).length}</p>
-                <p className="text-[10px] text-muted-foreground">Completed</p>
+                <p className="text-[11px] text-muted-foreground">Completed</p>
               </div>
               <div className="glass-card p-4 rounded-2xl text-center">
                 <CalendarDays size={16} className="mx-auto mb-1 text-accent" />
@@ -374,7 +383,7 @@ export default function CalendarView() {
                   const d = new Date(e.date);
                   return d.getMonth() === currentMonth.getMonth() && d.getFullYear() === currentMonth.getFullYear();
                 }).length}</p>
-                <p className="text-[10px] text-muted-foreground">This Month</p>
+                <p className="text-[11px] text-muted-foreground">This Month</p>
               </div>
             </div>
 

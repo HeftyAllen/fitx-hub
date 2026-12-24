@@ -299,7 +299,7 @@ export default function Settings() {
     <AppLayout>
       <div className="max-w-5xl mx-auto px-4 md:px-6 py-6 pb-24">
         <div className="mb-6"><MemberPageHeader eyebrow="Made for you" title="Your journey, your way." description="Keep your profile up to date and make your training, nutrition and app preferences fit your life.">
-          <div className="member-card p-4 flex items-center gap-3"><span className="member-avatar !w-12 !h-12">{userProfile?.photoURL ? <img src={userProfile.photoURL} alt="" /> : (userProfile?.name || "A")[0].toUpperCase()}</span><div className="min-w-0 flex-1"><p className="font-semibold text-sm truncate">{userProfile?.name || user?.displayName || "Your profile"}</p><p className="text-xs text-muted-foreground truncate mt-1">{user?.email}</p></div><span className="hidden sm:inline-flex text-[10px] text-primary rounded-full bg-primary/10 px-3 py-1.5">Personal workspace</span></div>
+          <div className="member-card p-4 flex items-center gap-3"><span className="member-avatar !w-12 !h-12">{userProfile?.photoURL ? <img src={userProfile.photoURL} alt="" /> : (userProfile?.name || "A")[0].toUpperCase()}</span><div className="min-w-0 flex-1"><p className="font-semibold text-sm truncate">{userProfile?.name || user?.displayName || "Your profile"}</p><p className="text-xs text-muted-foreground truncate mt-1">{user?.email}</p></div><span className="hidden sm:inline-flex text-[11px] text-primary rounded-full bg-primary/10 px-3 py-1.5">Personal workspace</span></div>
         </MemberPageHeader></div>
 
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] md:grid-cols-[220px_minmax(0,1fr)] gap-5 md:gap-8 items-start">
@@ -357,7 +357,7 @@ export default function Settings() {
                       <button
                         onClick={handlePhotoClick}
                         disabled={photoUploading}
-                        className="text-sm font-semibold text-primary hover:text-primary/80 transition-colors disabled:opacity-50"
+                        className="min-h-10 text-sm font-semibold text-primary hover:text-primary/80 transition-colors disabled:opacity-50"
                       >
                         {photoUploading ? "Uploading..." : "Change photo"}
                       </button>
