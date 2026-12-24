@@ -16,6 +16,9 @@ export function planHeld(member: MemberAccess, sub: Subscription | null) {
   return { plan: (paid ?? (trialDaysLeft(member) ? "pro" : "free")) as PlanId, trial: !paid && trialDaysLeft(member) > 0, ends: open ? ends : sub?.next ? Date.parse(sub.next) : null };
 }
 
+/** Moving down to Pro would throw away the Premium time someone has paid for, so it waits until that ends. Answers when that is, or null when they can buy now. */
+export const waitsUntil = (member: MemberAccess, plan: PlanId) => { const ends = expiryMillis(member.expiresAt); return plan === "plus" && member.plan === "pro" && ends && ends > Date.now() ? ends : null; };
+
 /** One card that answers "what do I have, until when, and what will I pay", with the buttons to change it. */
 export default function PlanStatus({ config, member, sub, allFree, test }: { config: AccessConfig; member: MemberAccess; sub: Subscription | null; allFree: boolean; test: boolean }) {
   const client = useQueryClient(), online = useOnline(), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);

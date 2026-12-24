@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CalendarClock, Check, CreditCard, Landmark, Lock, QrCode, Smartphone, Wallet, type LucideIcon } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useMyPayments } from "@/components/member/CardPayments";
+import { waitsUntil } from "@/components/member/PlanStatus";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { useOnline } from "@/hooks/useOnline";
 import { logActivity } from "@/lib/activity";
@@ -14,7 +15,7 @@ import { parseMonthlyPrice } from "@/lib/plan-pricing";
 type Choice = Way | "card";
 const LOOK: Record<Choice, { name: string; hint: string; icon: LucideIcon }> = {
   card: { name: "Card", hint: "Visa, Mastercard or Amex", icon: CreditCard }, apple_pay: { name: WAYS.apple_pay, hint: "Confirm with Face ID or Touch ID", icon: Smartphone }, google_pay: { name: WAYS.google_pay, hint: "A card saved in your Google Wallet", icon: Wallet },
-  capitec_pay: { name: WAYS.capitec_pay, hint: "Approve it in your Capitec app", icon: Smartphone }, eft: { name: WAYS.eft, hint: "Pay straight from your bank account", icon: Landmark }, qr: { name: WAYS.qr, hint: "Scan a code with your banking app", icon: QrCode },
+  capitec_pay: { name: WAYS.capitec_pay, hint: "Approve it in your Capitec app", icon: Smartphone }, eft: { name: WAYS.eft, hint: "Pay straight from your bank account", icon: Landmark }, qr: { name: WAYS.qr, hint: "Scan a code with SnapScan or your banking app", icon: QrCode },
 };
 
 /** FitX's own checkout: what they get, how they pay and whether it renews. Paystack's secure window opens on top for the card or bank details. */
@@ -24,7 +25,7 @@ export default function Checkout() {
   const plan = params.get("plan") as PaidPlan, months = params.get("yearly") ? 12 : 1, each = months === 12 ? "year" : "month", valid = plan === "plus" || plan === "pro";
   if (loading || isLoading) return <AppLayout><p role="status" className="p-7 text-sm text-muted-foreground">Opening checkout…</p></AppLayout>;
   const cents = valid && parseMonthlyPrice(plan === "plus" ? config.membership.plusPrice : config.membership.proPrice)?.symbol === "R" ? priceFor(config, plan, months) : null;
-  if (!pay?.open || !cents || allAvailableFeaturesFree(config)) return <Navigate to="/membership" replace />;
+  if (!pay?.open || !cents || allAvailableFeaturesFree(config) || waitsUntil(member, plan)) return <Navigate to="/membership" replace />;
 
   const name = planName(config, plan), sub = pay.sub && pay.sub.status !== "non-renewing" ? pay.sub : null, ends = expiryMillis(member.expiresAt), trial = trialDaysLeft(member), once = !(way === "card" || renews(way)) || !renew;
   const same = sub?.status === "active" && sub.plan === plan && sub.months === months, saved = months === 12 ? planPrice(config, plan)! * 12 - cents : 0;
