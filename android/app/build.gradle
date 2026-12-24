@@ -1,0 +1,30 @@
+plugins { id "com.android.application" }
+
+def host = project.property("fitxHost"), path = project.property("fitxPath")
+// Made once and kept private. See docs/ANDROID-APP.md.
+def keyFile = rootProject.file("keystore.properties"), key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace "com.fitxjourney.app"
+    compileSdk 36
+    defaultConfig {
+        // This can never change once the app is on Google Play.
+        applicationId "com.fitxjourney.app"
+        minSdk 26
+        targetSdk 36
+        versionCode project.property("fitxVersionCode").toInteger()
+        versionName project.property("fitxVersionName")
+        manifestPlaceholders = [host: host, path: path, startUrl: "https://${host}${path}"]
+        resValue "string", "asset_statements", "\"[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": { \\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\" } }]\""
+    }
+    signingConfigs {
+        if (keyFile.exists()) release { storeFile rootProject.file(key.storeFile); storePassword key.storePassword; keyAlias key.keyAlias; keyPassword key.keyPassword }
+    }
+    buildTypes {
+        release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"); if (keyFile.exists()) signingConfig signingConfigs.release }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0" }

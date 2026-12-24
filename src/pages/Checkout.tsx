@@ -8,7 +8,7 @@ import { useOnline } from "@/hooks/useOnline";
 import { logActivity } from "@/lib/activity";
 import { allAvailableFeaturesFree, expiryMillis, planFeatures, trialDaysLeft } from "@/lib/feature-access";
 import { addMonths, paidUntil, planName, planPrice, priceFor, rand, shortDay, type PaidPlan } from "@/lib/money";
-import { openPaystack, payments, renews, WAYS, type Opened, type Order, type Way } from "@/lib/payments";
+import { fits, openPaystack, payments, renews, WAYS, type Opened, type Order, type Way } from "@/lib/payments";
 import { parseMonthlyPrice } from "@/lib/plan-pricing";
 
 type Choice = Way | "card";
@@ -16,8 +16,6 @@ const LOOK: Record<Choice, { name: string; hint: string; icon: LucideIcon }> = {
   card: { name: "Card", hint: "Visa, Mastercard or Amex", icon: CreditCard }, apple_pay: { name: WAYS.apple_pay, hint: "Confirm with Face ID or Touch ID", icon: Smartphone }, google_pay: { name: WAYS.google_pay, hint: "A card saved in your Google Wallet", icon: Wallet },
   capitec_pay: { name: WAYS.capitec_pay, hint: "Approve it in your Capitec app", icon: Smartphone }, eft: { name: WAYS.eft, hint: "Pay straight from your bank account", icon: Landmark }, qr: { name: WAYS.qr, hint: "Scan a code with your banking app", icon: QrCode },
 };
-/** Apple Pay only shows where Apple offers it. */
-const fits = (way: Way) => way !== "apple_pay" || "ApplePaySession" in window;
 
 /** FitX's own checkout: what they get, how they pay and whether it renews. Paystack's secure window opens on top for the card or bank details. */
 export default function Checkout() {

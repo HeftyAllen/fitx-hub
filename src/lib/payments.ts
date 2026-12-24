@@ -9,8 +9,8 @@ export interface Subscription { plan: PaidPlan; months: 1 | 12; cents: number; s
 export const WAYS = { apple_pay: "Apple Pay", google_pay: "Google Pay", capitec_pay: "Capitec Pay", eft: "Instant EFT", qr: "Scan to Pay" } as const;
 export type Way = keyof typeof WAYS;
 export const renews = (way: Way) => way === "apple_pay" || way === "google_pay";
-/** "Card, Apple Pay or Capitec Pay" */
-export const wayList = (ways: Way[], once: boolean) => { const names = ["Card", ...(Object.keys(WAYS) as Way[]).filter(way => ways.includes(way) && (once || renews(way))).map(way => WAYS[way])]; return names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]; };
+/** Apple Pay only shows where Apple offers it. */
+export const fits = (way: Way) => way !== "apple_pay" || "ApplePaySession" in window;
 export interface MyPayments { open: boolean; test: boolean; ways: Way[]; sub: Subscription | null }
 export interface Order { plan: PaidPlan; months: 1 | 12; once: boolean; way: Way | "card"; cents: number }
 export interface Opened { url: string; code: string; reference: string }

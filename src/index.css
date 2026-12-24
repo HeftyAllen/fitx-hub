@@ -398,11 +398,12 @@ body, h1, h2, h3, h4, h5, h6 { font-family: var(--brand-font, Inter, sans-serif)
 .member-checkin-count { align-self: center; font-size: 11px; font-weight: 650; color: hsl(var(--primary-ink)); background: hsl(var(--primary) / .1); border-radius: 999px; padding: 7px 12px; }
 .member-checkin-step { display: flex; align-items: center; gap: 11px; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius, 1.25rem) * 0.7); padding: 14px; background: hsl(var(--tone) / .035); transition: border-color .2s, background .2s, transform .2s; }
 .member-checkin-step:hover, .member-checkin-step.is-done { background: hsl(var(--tone) / .09); border-color: hsl(var(--tone) / .3); }
-.member-membership-banner { border-radius: var(--radius); border: 1px solid hsl(var(--tone-mint) / .25); background: linear-gradient(105deg, hsl(var(--tone-mint) / .12), hsl(var(--accent) / .055)); }
+.member-pass { border-radius: var(--radius); border: 1px solid hsl(var(--tone) / .3); background: linear-gradient(105deg, hsl(var(--tone) / .16), transparent 60%), hsl(var(--card)); }
+.member-pass-bar { background: hsl(var(--tone)); }
 .member-plan-card { position: relative; border-top-width: 3px; overflow: hidden; min-width: 0; }
-.member-plan-card[data-plan="free"] { --tone: var(--tone-mint); }
-.member-plan-card[data-plan="plus"] { --tone: var(--tone-violet); }
-.member-plan-card[data-plan="pro"] { --tone: var(--tone-amber); }
+:is(.member-plan-card, .member-pass)[data-plan="free"] { --tone: var(--tone-mint); }
+:is(.member-plan-card, .member-pass)[data-plan="plus"] { --tone: var(--tone-violet); }
+:is(.member-plan-card, .member-pass)[data-plan="pro"] { --tone: var(--tone-amber); }
 .member-plan-card { background: linear-gradient(160deg, hsl(var(--tone) / .12), transparent 48%), hsl(var(--card)); border-color: hsl(var(--tone) / .28); border-top-color: hsl(var(--tone)); transition: transform .25s, box-shadow .25s; }
 .member-plan-card.is-current { box-shadow: 0 0 0 1px hsl(var(--tone) / .3), 0 10px 28px -20px hsl(var(--tone) / .4); }
 .member-plan-badge { font-size: 11px; font-weight: 650; padding: 6px 9px; border-radius: 999px; color: hsl(var(--tone)); background: hsl(var(--tone) / .1); }

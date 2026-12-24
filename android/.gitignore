@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+# The signing key is private. Losing it or sharing it means someone else could publish as FitX, or nobody can.
+keystore.properties
+*.jks
+*.keystore

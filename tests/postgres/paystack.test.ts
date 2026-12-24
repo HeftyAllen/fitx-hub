@@ -138,7 +138,7 @@ it("paying once stops renewals from before it, never one started after", async (
   const three = await w.start("ann", "pro"), later = w.pay(three); later.createdAt = new Date(Date.now() + 1000).toISOString(); await w.tell("charge.success", { reference: three }); await w.tell("charge.success", { reference: two }); await w.ask("ann", { action: "confirm", reference: two }); expect(later.status).toBe("active"); expect((await mine("ann")).sub).toMatchObject({ plan: "pro", status: "active" });
 });
 it("offers only the ways that are turned on, and only renews with the ones that can", async () => {
-  await expect(db.call("ann", "fitx_pay_ways", { p_ways: ["eft"] })).rejects.toBeTruthy(); await expect(db.call("boss", "fitx_pay_ways", { p_ways: ["bitcoin"] })).rejects.toBeTruthy(); await db.call("boss", "fitx_pay_ways", { p_ways: ["eft", "apple_pay", "capitec_pay", "eft"] });
+  await expect(db.call("ann", "fitx_pay_ways", { p_ways: ["eft"] })).rejects.toBeTruthy(); await expect(db.call("boss", "fitx_pay_ways", { p_ways: ["bitcoin"] })).rejects.toBeTruthy(); expect((await mine("ann")).ways).toHaveLength(5); await db.call("boss", "fitx_pay_ways", { p_ways: ["eft", "apple_pay", "capitec_pay", "eft"] });
   expect((await mine("ann")).ways).toEqual(["apple_pay", "capitec_pay", "eft"]); expect((await db.call("boss", "fitx_pay_admin", {}) as any).ways).toHaveLength(3);
   const w = world(), channels = async (way: string, once: boolean) => w.pages.get(await w.start("ann", "plus", 1, once, way)).channels;
   expect(await channels("card", false)).toEqual(["card"]); expect(await channels("apple_pay", false)).toEqual(["apple_pay", "card"]); expect(await channels("capitec_pay", true)).toEqual(["capitec_pay"]); expect(await channels("eft", true)).toEqual(["eft"]);

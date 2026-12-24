@@ -109,6 +109,8 @@ function DashboardGate() {
 function RootRedirect() {
   const { user, loading, needsOnboarding, profileError } = useAuth();
   if (loading) return <Spinner />;
+  // Opened from a phone's home screen it behaves like an app, so nobody lands on the marketing page.
+  if (!user && !previewing && window.matchMedia("(display-mode: standalone)").matches) return <Navigate to="/auth" replace />;
   if (!user || previewing) return <Landing />;
   if (profileError) return <ProfileRecovery />;
   if (needsOnboarding) return <Navigate to="/onboarding" replace />;
