@@ -25,7 +25,10 @@ createServer(async (req, res) => {
   const args = JSON.parse(body), keys = Object.keys(args), db = await pool.connect(); res.setHeader("Content-Type", "application/json");
   try {
     await db.query("begin"); await db.query("set local role anon"); await db.query("select set_config('request.jwt.claims', $1, true)", [claims]);
-    const { rows } = await db.query(`select public.${name}(${keys.map((key, i) => `${key} => $${i + 1}${JSONB.has(key) ? "::jsonb" : ""}`)}) as value`, keys.map(key => JSONB.has(key) && args[key] !== null ? JSON.stringify(args[key]) : args[key]));
-    await db.query("commit"); res.end(JSON.stringify(rows[0].value));
+    const { rows, fields } = await db.query(`select public.${name}(${keys.map((key, i) => `${key} => $${i + 1}${JSONB.has(key) ? "::jsonb" : ""}`)}) as value`, keys.map(key => JSONB.has(key) && args[key] !== null ? JSON.stringify(args[key]) : args[key]));
+    await db.query("commit");
+    // Like the real service: a function that returns nothing answers 204 with no body.
+    if (fields[0].dataTypeID === 2278) { res.writeHead(204); return res.end(); }
+    res.end(JSON.stringify(rows[0].value));
   } catch (error) { await db.query("rollback").catch(() => {}); if (!/^FX/.test(error.code)) console.error(name, error.message); res.writeHead(400); res.end(JSON.stringify({ code: error.code, message: error.message })); } finally { db.release(); }
 }).listen(55433, "127.0.0.1", () => console.log("ready"));

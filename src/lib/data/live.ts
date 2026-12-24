@@ -22,7 +22,8 @@ export function databaseCall(auth: Auth, url = URL, key = KEY) {
   return async (name: string, args: Record<string, unknown>): Promise<unknown> => {
     let response = await send(name, args, false);
     if (response.status === 401) response = await send(name, args, true);
-    if (response.ok) return response.json();
+    // Functions with nothing to say answer 204 with an empty body, which isn't JSON.
+    if (response.ok) return response.status === 204 ? null : response.json();
     const body = await response.json().catch(() => ({})) as { code?: string; message?: string };
     if (body.code && CODES[body.code]) throw new DataError(CODES[body.code], body.code === "FX403" ? "Missing or insufficient permissions." : body.message ?? "The change could not be saved.");
     if (response.status === 401) throw new DataError("unauthenticated", "Your session could not be verified. Sign in again.");
