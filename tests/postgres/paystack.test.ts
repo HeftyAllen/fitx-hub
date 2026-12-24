@@ -16,7 +16,7 @@ beforeEach(async () => {
 });
 
 /** The real server function and database against a pretend Paystack that behaves like theirs. */
-function world({ slow = false } = {}) {
+function world({ slow = false, refuses = [] as string[] } = {}) {
   const plans: any[] = [], pages = new Map<string, any>(), payments = new Map<string, any>(), subs: any[] = [], calls: string[] = [];
   let clock = Date.now() - 1e6; const customer = (email: string) => ({ id: email.length * 1000 + email.charCodeAt(0), customer_code: `CUS_${email.split("@")[0]}`, email });
   const api = (method: string, path: string, body: any, auth: string): [number, any] => {
@@ -24,8 +24,8 @@ function world({ slow = false } = {}) {
     const ok = (data: any): [number, any] => [200, { status: true, data }], [route, query] = path.split("?");
     if (method === "POST" && route === "/plan") { plans.push({ ...body, plan_code: `PLN_${plans.length}` }); return ok(plans.at(-1)); }
     if (route === "/plan") return ok(plans);
-    if (route === "/transaction/initialize") { pages.set(body.reference, body); return ok({ authorization_url: `https://checkout.paystack.com/${body.reference}` }); }
-    if (route.startsWith("/transaction/verify/")) { const found = payments.get(route.split("/").pop()!) ?? (pages.has(route.split("/").pop()!) ? { status: "abandoned" } : null); return found ? ok(found) : [404, { status: false }]; }
+    if (route === "/transaction/initialize") { if (body.channels.some((way: string) => refuses.includes(way))) return [400, { status: false }]; pages.set(body.reference, body); return ok({ authorization_url: `https://checkout.paystack.com/${body.reference}` }); }
+    if (route.startsWith("/transaction/verify/")) { const found = payments.get(route.split("/").pop()!) ?? (pages.has(route.split("/").pop()!) ? { status: "abandoned", plan: pages.get(route.split("/").pop()!).plan ?? null } : null); return found ? ok(found) : [404, { status: false }]; }
     if (route === "/subscription") return ok(subs.filter(sub => String(sub.customer.id) === new URLSearchParams(query).get("customer") && !sub.hidden));
     if (route === "/subscription/disable") { const sub = subs.find(item => item.subscription_code === body.code && item.email_token === body.token); if (!sub || sub.status === "non-renewing") return [400, { status: false }]; sub.status = "non-renewing"; return ok({}); }
     if (route.endsWith("/manage/link")) return ok({ link: "https://paystack.com/manage" });
@@ -44,9 +44,11 @@ function world({ slow = false } = {}) {
   const tell = async (event: string, data: unknown, secret = KEY) => { const raw = JSON.stringify({ event, data }); return (await handle(new Request("http://fn", { method: "POST", headers: { "x-paystack-signature": await signature(secret, raw) }, body: raw }), env)).status; };
   const pay = (reference: string, change: object = {}) => { const page = pages.get(reference), plan = plans.find(item => item.plan_code === page.plan), who = customer(page.email); payments.set(reference, { status: "success", reference, amount: plan.amount, currency: "ZAR", channel: "card", plan: page.plan, customer: who, ...change });
     subs.push({ subscription_code: `SUB_${subs.length}`, email_token: `tok${subs.length}`, status: "active", customer: who, plan, authorization: { brand: "visa", last4: "4081" }, next_payment_date: new Date(Date.now() + 30 * 864e5).toISOString(), createdAt: new Date(clock += 1000).toISOString(), hidden: slow }); return subs.at(-1); };
-  const start = async (who: string, plan = "plus", months = 1) => { const answer = await ask(who, { action: "checkout", plan, months, back: "http://localhost:8080/" }); return String(answer.body.url).split("/").pop()!; };
+  /** A payment with no plan behind it, so Paystack makes no subscription. */
+  const payOnce = (reference: string, channel = "capitec_pay") => { const page = pages.get(reference); payments.set(reference, { status: "success", reference, amount: Number(page.amount), currency: "ZAR", channel, plan: null, customer: customer(page.email) }); };
+  const start = async (who: string, plan = "plus", months = 1, once = false) => { const answer = await ask(who, { action: "checkout", plan, months, once, back: "http://localhost:8080/" }); return String(answer.body.url).split("/").pop()!; };
   const renew = (sub: any, reference: string) => { payments.set(reference, { status: "success", reference, amount: sub.plan.amount, currency: "ZAR", channel: "card", plan: sub.plan.plan_code, customer: sub.customer }); return tell("charge.success", { reference }); };
-  return { ask, tell, pay, start, renew, plans, pages, payments, subs, calls };
+  return { ask, tell, pay, payOnce, start, renew, plans, pages, payments, subs, calls };
 }
 const mine = (who: string) => db.call(who, "fitx_pay_mine", {}) as Promise<any>;
 const book = () => db.call("boss", "fitx_money_list", {}) as Promise<any[]>;
@@ -113,7 +115,26 @@ it("a test key only lets testers pay, and test money leaves the totals when the 
 it("says what is missing, and refuses odd requests", async () => {
   await useKey(null); expect(await db.call("boss", "fitx_pay_admin", {})).toMatchObject({ key: "none" }); expect((await world().ask("boss", { action: "check" })).body.error).toBe("not-configured"); await useKey("pk_live_public"); expect(await db.call("boss", "fitx_pay_admin", {})).toMatchObject({ key: "wrong" });
   await useKey(" \"sk_live_fine\" "); KEY = "sk_live_fine"; const w = world(); expect((await w.ask("boss", { action: "check" })).body).toEqual({ live: true }); expect((await w.ask("ann", { action: "check" })).status).toBe(403); KEY = "sk_live_other"; expect((await w.ask("boss", { action: "check" })).body.error).toBe("wrong-key"); KEY = "sk_live_fine";
-  for (const change of [{ plan: "gold" }, { months: 3 }, { back: "https://evil.test/" }, { back: "https://heftyallen.github.io.evil.test/fitx-hub/" }]) expect((await w.ask("ann", { action: "checkout", plan: "plus", months: 1, back: "http://localhost:8080/", ...change })).status).toBe(400);
+  for (const change of [{ plan: "gold" }, { once: "yes" }, { months: 3 }, { back: "https://evil.test/" }, { back: "https://heftyallen.github.io.evil.test/fitx-hub/" }]) expect((await w.ask("ann", { action: "checkout", plan: "plus", months: 1, back: "http://localhost:8080/", ...change })).status).toBe(400);
   for (let i = 0; i < 10; i++) await w.start("ben"); expect((await w.ask("ben", { action: "checkout", plan: "plus", months: 1, back: "http://localhost:8080/" })).status).toBe(429);
-  const { rows } = await db.pool.query("select proname from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname = 'public' and proname like 'fitx\\_pay\\_%' and has_function_privilege('anon', p.oid, 'execute') order by 1"); expect(rows.map(row => row.proname)).toEqual(["fitx_pay_admin", "fitx_pay_mine", "fitx_pay_start", "fitx_pay_testers", "fitx_pay_who"]);
+  const { rows } = await db.pool.query("select proname from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname = 'public' and proname like 'fitx\\_pay\\_%' and has_function_privilege('anon', p.oid, 'execute') order by 1"); expect(rows.map(row => row.proname)).toEqual(["fitx_pay_admin", "fitx_pay_mine", "fitx_pay_start", "fitx_pay_testers", "fitx_pay_ways", "fitx_pay_who"]);
+});
+it("paying once opens the plan for exactly that long, with no renewal", async () => {
+  const w = world(), ref = await w.start("ann", "plus", 1, true); expect(w.pages.get(ref)).toMatchObject({ amount: "12000", currency: "ZAR", channels: ["card"] }); expect(w.pages.get(ref).plan).toBeUndefined(); expect(w.plans).toEqual([]);
+  expect((await w.ask("ann", { action: "confirm", reference: ref })).body).toEqual({ status: "pending" });
+  w.payOnce(ref); expect((await w.ask("ann", { action: "confirm", reference: ref })).body).toEqual({ status: "paid" }); await w.tell("charge.success", { reference: ref });
+  expect(await daysLeft()).toBeGreaterThan(27); expect(await daysLeft()).toBeLessThan(31.1); expect((await mine("ann")).sub).toBeNull(); expect(await book()).toMatchObject([{ cents: 12000, method: "capitec_pay", plan: "plus" }]); expect(await book()).toHaveLength(1);
+  const first = await daysLeft(), again = await w.start("ann", "plus", 1, true); w.payOnce(again, "eft"); await w.tell("charge.success", { reference: again }); expect(await daysLeft() - first).toBeGreaterThan(27);
+});
+it("paying once stops renewals from before it, never one started after", async () => {
+  const w = world(), one = await w.start("ann"), old = w.pay(one); await w.tell("charge.success", { reference: one }); expect((await mine("ann")).sub.status).toBe("active");
+  const two = await w.start("ann", "pro", 1, true); w.payOnce(two); await w.tell("charge.success", { reference: two }); expect(old.status).toBe("non-renewing"); expect((await access()).plan).toBe("pro");
+  const three = await w.start("ann", "pro"), later = w.pay(three); later.createdAt = new Date(Date.now() + 1000).toISOString(); await w.tell("charge.success", { reference: three }); await w.tell("charge.success", { reference: two }); await w.ask("ann", { action: "confirm", reference: two }); expect(later.status).toBe("active"); expect((await mine("ann")).sub).toMatchObject({ plan: "pro", status: "active" });
+});
+it("offers only the ways that are turned on, and only renews with the ones that can", async () => {
+  await expect(db.call("ann", "fitx_pay_ways", { p_ways: ["eft"] })).rejects.toBeTruthy(); await expect(db.call("boss", "fitx_pay_ways", { p_ways: ["bitcoin"] })).rejects.toBeTruthy(); await db.call("boss", "fitx_pay_ways", { p_ways: ["eft", "apple_pay", "capitec_pay", "eft"] });
+  expect((await mine("ann")).ways).toEqual(["apple_pay", "capitec_pay", "eft"]); expect((await db.call("boss", "fitx_pay_admin", {}) as any).ways).toHaveLength(3);
+  const w = world(); expect(w.pages.get(await w.start("ann")).channels).toEqual(["card", "apple_pay"]); expect(w.pages.get(await w.start("ann", "plus", 1, true)).channels).toEqual(["card", "apple_pay", "capitec_pay", "eft"]);
+  const shut = world({ refuses: ["eft"] }); expect(shut.pages.get(await shut.start("ann", "plus", 1, true)).channels).toEqual(["card"]);
+  await db.call("boss", "fitx_pay_ways", { p_ways: [] }); expect((await mine("ann")).ways).toEqual([]);
 });

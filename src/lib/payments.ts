@@ -5,11 +5,17 @@ import type { PaidPlan } from "./money";
 
 const URL_BASE = import.meta.env.VITE_FITX_DB_URL as string | undefined, KEY = import.meta.env.VITE_FITX_DB_KEY as string | undefined;
 export interface Subscription { plan: PaidPlan; months: 1 | 12; cents: number; status: "active" | "attention" | "non-renewing"; next: string | null; card: string }
-export interface MyPayments { open: boolean; test: boolean; sub: Subscription | null }
-export interface PayAdmin { key: "live" | "test" | "wrong" | "none"; heard: string | null; testers: string[]; subs: (Subscription & { uid: string })[] }
+/** Every way to pay besides a card. Only the first two can renew by themselves, which is Paystack's rule. */
+export const WAYS = { apple_pay: "Apple Pay", google_pay: "Google Pay", capitec_pay: "Capitec Pay", eft: "Instant EFT", qr: "Scan to Pay" } as const;
+export type Way = keyof typeof WAYS;
+export const renews = (way: Way) => way === "apple_pay" || way === "google_pay";
+/** "Card, Apple Pay or Capitec Pay" */
+export const wayList = (ways: Way[], once: boolean) => { const names = ["Card", ...(Object.keys(WAYS) as Way[]).filter(way => ways.includes(way) && (once || renews(way))).map(way => WAYS[way])]; return names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]; };
+export interface MyPayments { open: boolean; test: boolean; ways: Way[]; sub: Subscription | null }
+export interface PayAdmin { key: "live" | "test" | "wrong" | "none"; heard: string | null; testers: string[]; ways: Way[]; subs: (Subscription & { uid: string })[] }
 
 const SAYS: Record<string, string> = {
-  "signed-out": "Your sign-in has expired. Sign in again and try once more.", closed: "Card payments aren't open for your account yet.", already: "You already pay for this plan.", limit: "You've opened the payment page many times. Wait an hour and try again.",
+  "signed-out": "Your sign-in has expired. Sign in again and try once more.", closed: "Payments aren't open for your account yet.", already: "You already pay for this plan.", limit: "You've opened the payment page many times. Wait an hour and try again.",
   "no-price": "This plan doesn't have a price yet. Ask support for help.", "not-configured": "The Paystack key hasn't been added yet.", "wrong-key": "Paystack didn't accept the key. Copy the secret key again and replace the one that's saved.", none: "There's no card payment to change.", denied: "Only an administrator can do that.",
 };
 export class PaymentError extends Error { constructor(public code: string) { super(SAYS[code] ?? "We couldn't reach Paystack. Nothing was changed. Try again in a moment."); } }
@@ -27,7 +33,8 @@ export const payments = {
   mine: () => ask<MyPayments | null>("fitx_pay_mine"),
   admin: () => ask<PayAdmin>("fitx_pay_admin"),
   testers: (uids: string[]) => ask<null>("fitx_pay_testers", { p_uids: uids }),
-  checkout: (plan: PaidPlan, months: 1 | 12) => send<{ url: string }>({ action: "checkout", plan, months, back: `${window.location.origin}${APP_BASE}` }),
+  ways: (ways: Way[]) => ask<null>("fitx_pay_ways", { p_ways: ways }),
+  checkout: (plan: PaidPlan, months: 1 | 12, once: boolean) => send<{ url: string }>({ action: "checkout", plan, months, once, back: `${window.location.origin}${APP_BASE}` }),
   confirm: (reference: string) => send<{ status: "paid" | "pending" | "failed" }>({ action: "confirm", reference }),
   cancel: (uid?: string) => send<{ stopped: number }>({ action: "cancel", ...(uid ? { uid } : {}) }),
   card: () => send<{ url: string }>({ action: "card" }),

@@ -1,24 +1,37 @@
 import { Link } from "react-router-dom";
 import { Crown } from "lucide-react";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
-import { allAvailableFeaturesFree, trialDaysLeft, trialEndsAt } from "@/lib/feature-access";
+import { allAvailableFeaturesFree, expiryMillis, trialDaysLeft, trialEndsAt } from "@/lib/feature-access";
+import { shortDay } from "@/lib/money";
+import { usingPostgres } from "@/lib/data/firestore";
+import { useMyPayments } from "./CardPayments";
 
 const RECENT = 7 * 86_400_000;
 
-/** Counts the trial down, then explains the move to Free for a week. Paying members never see it. */
+/** Counts a trial or a paid plan down for its last week, and explains the move to Free for a week after. Members whose plan renews by itself never see it. */
 export default function TrialNotice() {
-  const { config, member, loading } = useFeatureAccess();
-  const ends = trialEndsAt(member);
-  if (loading || ends === null || member.plan !== "free" || allAvailableFeaturesFree(config)) return null;
-  const days = trialDaysLeft(member);
-  if (!days && Date.now() - ends > RECENT) return null;
-  const { proName } = config.membership;
+  const { config, member, loading } = useFeatureAccess(), pay = useMyPayments();
+  if (loading || allAvailableFeaturesFree(config)) return null;
+  const { proName, plusName } = config.membership, paid = member.plan !== "free", name = member.plan === "plus" ? plusName : proName;
+  let title = "", text = "", action = "See plans";
+  if (paid) {
+    const ends = expiryMillis(member.expiresAt);
+    if (!ends || Math.abs(ends - Date.now()) > RECENT || (usingPostgres && !pay.data) || (pay.data?.sub && pay.data.sub.status !== "non-renewing")) return null;
+    const over = ends <= Date.now(); action = `Renew ${name}`;
+    title = over ? `Your ${name} plan has ended` : `Your ${name} plan ends on ${shortDay(ends)}`;
+    text = over ? "You're on Free now. Everything you saved is still on your account." : "It won't renew by itself. After that you move to Free.";
+  } else {
+    const ends = trialEndsAt(member), days = trialDaysLeft(member);
+    if (ends === null || (!days && Date.now() - ends > RECENT)) return null;
+    title = days ? `${days} ${days === 1 ? "day" : "days"} of ${proName} left` : `Your ${proName} trial has ended`;
+    text = days ? "After that you move to Free. You won't be charged." : "You're on Free now. Everything you saved is still on your account.";
+  }
   return (
     <div className="member-card flex flex-wrap items-center gap-x-4 gap-y-3 p-4" role="status">
       <span className="member-tone-icon" data-tone="amber"><Crown size={20} aria-hidden="true" /></span>
-      <p className="min-w-0 flex-1 basis-52 text-sm"><strong className="font-semibold">{days ? `${days} ${days === 1 ? "day" : "days"} of ${proName} left` : `Your ${proName} trial has ended`}</strong>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{days ? "After that you move to Free. You won't be charged." : "You're on Free now. Everything you saved is still on your account."}</span></p>
-      <Link to="/membership" className="member-action secondary">See plans</Link>
+      <p className="min-w-0 flex-1 basis-52 text-sm"><strong className="font-semibold">{title}</strong>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{text}</span></p>
+      <Link to="/membership" className="member-action secondary">{action}</Link>
     </div>
   );
 }

@@ -8,12 +8,13 @@ import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { teamError } from "@/hooks/useRows";
 import { localDay } from "@/lib/coach-day";
 import { KIND, METHOD, money, planName, rand, shortDay, type Entry, type EntryKind, type Method } from "@/lib/money";
+import { WAYS, type Way } from "@/lib/payments";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import Choice from "../Choice";
 import type { Money } from "./useMoney";
 
-const PAGE = 50, how = (entry: Entry) => entry.provider === "manual" ? METHOD[entry.method as Method] ?? entry.method : entry.provider === "paystack-test" ? "Paystack test" : "Paystack";
+const PAGE = 50, how = (entry: Entry) => entry.provider === "manual" ? METHOD[entry.method as Method] ?? entry.method : `${WAYS[entry.method as Way] ?? "Card"} by Paystack${entry.provider === "paystack-test" ? ", test" : ""}`;
 export default function MoneyBook({ data, onRecord }: { data: Money; onRecord: () => void }) {
   const { user } = useAuth(), { config } = useFeatureAccess(), [kind, setKind] = useState<EntryKind | "all">("all"), [cancel, setCancel] = useState<Entry | null>(null), [exporting, setExporting] = useState(false);
   const book = useInfiniteQuery({ queryKey: ["money", user?.uid, "book", kind], queryFn: ({ pageParam }) => money.list({ kind: kind === "all" ? undefined : kind, skip: pageParam, limit: PAGE }), initialPageParam: 0, getNextPageParam: (last, pages) => last.length === PAGE ? pages.length * PAGE : undefined });

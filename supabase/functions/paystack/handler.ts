@@ -9,6 +9,8 @@ const API = "https://api.paystack.co";
 const HOMES = /^(https:\/\/heftyallen\.github\.io\/fitx-hub\/|http:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/)$/;
 const HEADERS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+/** Paystack can charge these again by itself. The others are paid once, by hand. */
+const RENEWS = ["apple_pay", "google_pay"];
 class Refused extends Error { constructor(public status: number, public code: string) { super(code); } }
 
 /** The price in cents, read the same way the app reads "R99 / month". Null when it isn't a price. */
@@ -71,6 +73,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const theirs = async (paid: Json): Promise<Json[]> => { const list = await paystack("GET", `/subscription?perPage=50&customer=${encodeURIComponent(String(paid.customer?.id ?? ""))}`); return Array.isArray(list) ? list : []; };
   /** After a payment: picks up the subscription Paystack made for it, and ends the ones it replaced. */
   const follow = async (done: Json & { paid: Json }) => {
+    if (done.once) { await stop(await server("fitx_pay_older", { p_ref: done.paid.reference, p_live: live })); return true; }
     if (!done.paid.customer?.id) return;
     const subs = await theirs(done.paid);
     if (done.result === "gone") { await stop(subs.filter(item => item.status === "active" || item.status === "attention").map(item => ({ code: item.subscription_code, token: item.email_token }))); return; }
@@ -95,21 +98,23 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const body = (() => { try { return JSON.parse(raw) as Json; } catch { return null; } })();
     if (!body || typeof body !== "object") return reply(400, { error: "invalid" });
     if (body.action === "checkout") {
-      if (!["plus", "pro"].includes(body.plan) || ![1, 12].includes(body.months) || !HOMES.test(String(body.back))) return reply(400, { error: "invalid" });
+      if (!["plus", "pro"].includes(body.plan) || ![1, 12].includes(body.months) || ![undefined, true, false].includes(body.once) || !HOMES.test(String(body.back))) return reply(400, { error: "invalid" });
       const who = await member("fitx_pay_start", { p_plan: body.plan, p_months: body.months }) as Json;
       if (who.status !== "ok") return reply(({ "signed-out": 401, closed: 403, already: 409, limit: 429 } as Record<string, number>)[who.status] ?? 400, { error: who.status });
       const cents = priceCents(who.membership, body.plan, body.months); if (!cents) return reply(409, { error: "no-price" });
       await unlock();
-      const price = { p_live: live, p_plan: body.plan, p_months: body.months, p_cents: cents };
-      let code = await server("fitx_pay_plan", price) as string | null;
-      if (!code) {
+      const once = body.once === true, price = { p_live: live, p_plan: body.plan, p_months: body.months, p_cents: cents };
+      let code = once ? null : await server("fitx_pay_plan", price) as string | null;
+      if (!once && !code) {
         const name = `${String(who.membership[body.plan === "plus" ? "plusName" : "proName"] ?? (body.plan === "plus" ? "Pro" : "Premium")).slice(0, 40)} ${body.months === 12 ? "yearly" : "monthly"}`;
         const made = await paystack("POST", "/plan", { name, amount: cents, interval: body.months === 12 ? "annually" : "monthly", currency: "ZAR" });
         code = await server("fitx_pay_plan", { ...price, p_code: made.plan_code });
       }
-      const reference = `fitx-${crypto.randomUUID()}`;
-      await server("fitx_pay_checkout", { p_ref: reference, p_live: live, p_uid: who.uid, p_plan: body.plan, p_months: body.months, p_cents: cents });
-      const page = await paystack("POST", "/transaction/initialize", { email: who.email, amount: String(cents), currency: "ZAR", plan: code, reference, callback_url: body.back, channels: ["card"] });
+      const reference = `fitx-${crypto.randomUUID()}`, ways = (who.ways as string[] ?? []).filter(way => once || RENEWS.includes(way));
+      await server("fitx_pay_checkout", { p_ref: reference, p_live: live, p_uid: who.uid, p_plan: body.plan, p_months: body.months, p_cents: cents, p_once: once });
+      const open = (channels: string[]) => paystack("POST", "/transaction/initialize", { email: who.email, amount: String(cents), currency: "ZAR", ...(code ? { plan: code } : {}), reference, callback_url: body.back, channels });
+      // If Paystack turns down a way that isn't ready on its side, people can still pay by card.
+      const page = await open(["card", ...ways]).catch(error => { if (!ways.length || !(error as { missing?: boolean }).missing) throw error; return open(["card"]); });
       return reply(200, { url: page.authorization_url });
     }
     const who = await member("fitx_pay_who") as { uid: string; admin: boolean } | null;
@@ -118,7 +123,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (body.action === "confirm") {
       if (!/^fitx-[0-9a-f-]{36}$/.test(String(body.reference))) return reply(400, { error: "invalid" });
       await unlock(); const done = await settle(body.reference);
-      if (!["paid", "again"].includes(done.result)) return reply(200, { status: ["failed", "abandoned", "reversed"].includes(done.result) ? "failed" : "pending" });
+      // A bank payment can still be on its way while Paystack calls it abandoned, so nobody is told it failed.
+      if (!["paid", "again"].includes(done.result)) return reply(200, { status: ["failed", "reversed"].includes(done.result) || (done.result === "abandoned" && planCode(done.paid)) ? "failed" : "pending" });
       // Paystack makes the subscription a moment after the payment. If it takes longer, its own message brings it.
       for (let turn = 0; turn < 3; turn++) { if (await follow(done).catch(() => false)) break; await (env.wait ?? (ms => new Promise(done => setTimeout(done, ms))))(1200); }
       return reply(200, { status: "paid" });

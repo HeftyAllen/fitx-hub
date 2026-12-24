@@ -273,26 +273,32 @@ test("money: record a payment, open the plan, spend, cancel and change prices", 
   } finally { await other.close(); }
 });
 test("members pay by card, come back to an open plan, and can stop it", async ({ page }) => {
-  const ref = "fitx-0a1b2c3d-1111-4222-8333-444455556666", asked: Record<string, unknown>[] = []; let mine: Record<string, unknown> = { open: true, test: true, sub: null };
+  const ref = "fitx-0a1b2c3d-1111-4222-8333-444455556666", asked: Record<string, unknown>[] = []; let mine: Record<string, unknown> = { open: true, test: true, ways: ["capitec_pay", "apple_pay"], sub: null };
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { recipes: { mode: "premium", requiredPlan: "plus" } } }));
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "memberAccess", identities.member), { plan: "free", features: [], expiresAt: null, trialStartedAt: null, updatedAt: Timestamp.now(), updatedBy: identities.admin }));
   await page.route("**/rpc/fitx_pay_mine", route => route.fulfill({ json: mine }));
   await page.route("**/functions/v1/paystack", route => { const body = route.request().postDataJSON(); asked.push(body); if (body.action === "checkout") return route.fulfill({ json: { url: `${new URL(page.url()).origin}/?trxref=${ref}&reference=${ref}` } }); if (body.action === "confirm") { mine = { ...mine, sub: { plan: "plus", months: 12, cents: 99000, status: "active", next: "2027-12-24T10:00:00Z", card: "visa ending 4081" } }; return route.fulfill({ json: { status: "paid" } }); } mine = { ...mine, sub: { ...(mine.sub as object), status: "non-renewing" } }; return route.fulfill({ json: { stopped: 1 } }); });
   await login(page, "member"); await page.goto("/membership");
   await page.getByRole("radio", { name: /^Yearly, 2 months free/ }).click(); const pro = page.getByRole("region", { name: "Pro plan" }); await expect(pro).toContainText("R990 / year"); await expect(pro).toContainText("R82.50 a month");
-  await pro.getByRole("button", { name: "Get Pro" }).click(); const dialog = page.getByRole("alertdialog"); await expect(dialog).toContainText("You pay R990 today, then the same every year until you stop."); await expect(dialog).toContainText("Test mode");
+  await pro.getByRole("button", { name: "Get Pro" }).click(); const dialog = page.getByRole("alertdialog"); await expect(dialog).toContainText("You pay R990 today, then the same every year until you stop."); await expect(dialog).toContainText("Test mode"); await dialog.getByRole("radio", { name: /^Pay once/ }).click(); await expect(dialog).toContainText("Nothing renews"); await expect(dialog.getByRole("radio", { name: /^Pay once/ })).toContainText("Card, Apple Pay or Capitec Pay"); await page.screenshot({ path: "test-results/pay-dialog.png" }); await dialog.getByRole("radio", { name: /^Renew every year/ }).click(); await expect(dialog.getByRole("radio", { name: /^Renew every year/ })).toContainText("Card or Apple Pay");
   await dialog.getByRole("button", { name: "Continue to payment" }).click();
-  await expect(page.getByText("Payment received. Your plan is open.")).toBeVisible(); expect(asked[0]).toMatchObject({ action: "checkout", plan: "plus", months: 12, back: `${new URL(page.url()).origin}/` }); expect(asked[1]).toEqual({ action: "confirm", reference: ref });
+  await expect(page.getByText("Payment received. Your plan is open.")).toBeVisible(); expect(asked[0]).toMatchObject({ action: "checkout", plan: "plus", months: 12, once: false, back: `${new URL(page.url()).origin}/` }); expect(asked[1]).toEqual({ action: "confirm", reference: ref });
   const card = page.getByRole("region", { name: "Your card payment" }); await expect(card).toContainText("R990 every year"); await expect(card).toContainText("visa ending 4081"); await expect(pro.getByRole("button", { name: "Pay yearly instead" })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.screenshot({ path: "test-results/membership-card-phone.png", fullPage: true });
   await card.getByRole("button", { name: "Stop renewing" }).click(); await page.getByRole("alertdialog").getByRole("button", { name: "Stop renewing" }).click(); await expect(card).toContainText("Pro won't renew");
-  mine = { open: false, test: true, sub: null }; await page.goto("/membership"); await expect(page.getByRole("region", { name: "Pro plan" }).getByRole("link", { name: "Ask about Pro" })).toBeVisible();
+  mine = { open: false, test: true, ways: [], sub: null }; await page.goto("/membership"); await expect(page.getByRole("region", { name: "Pro plan" }).getByRole("link", { name: "Ask about Pro" })).toBeVisible();
 });
 test("an administrator picks who can try test payments", async ({ page }) => {
   await page.route("**/rpc/fitx_pay_admin", async route => { const response = await route.fetch(); return route.fulfill({ json: { ...await response.json(), key: "test" } }); });
   await login(page, "admin"); await page.goto("/admin/money?tab=connect"); const testers = page.getByRole("region", { name: "Testers" });
   await testers.getByLabel("Add a tester").selectOption(identities.member); await expect(testers.getByRole("button", { name: /^Remove/ })).toBeVisible(); await expect(page.getByText("The list could not be saved", { exact: false })).toHaveCount(0);
   await testers.getByRole("button", { name: /^Remove/ }).click(); await expect(testers.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  const ways = page.getByRole("region", { name: "Ways to pay" }); await expect(ways.getByRole("switch", { name: "Card" })).toBeDisabled(); await ways.getByRole("switch", { name: "Capitec Pay" }).click(); await expect(ways.getByRole("switch", { name: "Capitec Pay" })).toBeChecked(); await page.screenshot({ path: "test-results/ways.png", fullPage: true }); await page.reload(); await expect(ways.getByRole("switch", { name: "Capitec Pay" })).toBeChecked(); await expect(ways.getByRole("switch", { name: "Google Pay" })).not.toBeChecked();
+});
+test("a plan that won't renew is counted down on Today", async ({ page }) => {
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { recipes: { mode: "premium", requiredPlan: "plus" } } }));
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "memberAccess", identities.member), { plan: "plus", features: [], expiresAt: Timestamp.fromMillis(Date.now() + 3 * 864e5), trialStartedAt: null, updatedAt: Timestamp.now(), updatedBy: identities.admin }));
+  await login(page, "member"); await expect(page.getByText(/^Your Pro plan ends on/)).toBeVisible(); await page.getByRole("link", { name: "Renew Pro" }).click(); await expect(page).toHaveURL(/membership/);
 });
 test("the team page adds, changes and removes people, and opens one member", async ({ page, browser }) => {
   test.setTimeout(90000); await login(page, "admin"); await page.goto("/admin/users"); const other = await browser.newContext(), member = await other.newPage();
