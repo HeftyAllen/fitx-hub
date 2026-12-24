@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { memberGreetingName } from "@/lib/member-identity";
-import { postStats, social, socialError, uploadPostPhotos, type Me, type PostDetails, type PostKind } from "@/lib/social";
+import { deletePostPhotos, postStats, social, socialError, uploadPostPhotos, type Me, type PostDetails, type PostKind } from "@/lib/social";
 
 const field = "w-full rounded-xl border border-border bg-secondary px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50";
 export const useSocialMe = () => { const { user } = useAuth(); return useQuery({ queryKey: ["social", user?.uid, "me"], queryFn: social.me, enabled: !!user, staleTime: 30_000, retry: 1 }); };
@@ -42,7 +42,9 @@ export default function ShareDialog({ onClose, kind = "post", details }: { onClo
   const [body, setBody] = useState(""), [files, setFiles] = useState<File[]>([]), [busy, setBusy] = useState(false), [error, setError] = useState(""), picker = useRef<HTMLInputElement>(null), id = useRef(crypto.randomUUID()), uploaded = useRef<string[] | null>(null);
   const previews = useMemo(() => files.map(file => URL.createObjectURL(file)), [files]);
   useEffect(() => () => previews.forEach(url => URL.revokeObjectURL(url)), [previews]);
-  const pick = (event: React.ChangeEvent<HTMLInputElement>) => { const chosen = [...event.target.files ?? []].filter(file => file.type.startsWith("image/")); event.target.value = ""; uploaded.current = null; setFiles(list => [...list, ...chosen].slice(0, 4)); if (files.length + chosen.length > 4) setError("You can add up to 4 photos."); else setError(""); };
+  // Photos already uploaded for a post that never went out.
+  const discard = () => { if (uploaded.current?.length) void deletePostPhotos(uploaded.current); uploaded.current = null; };
+  const pick = (event: React.ChangeEvent<HTMLInputElement>) => { const chosen = [...event.target.files ?? []].filter(file => file.type.startsWith("image/")); event.target.value = ""; discard(); setFiles(list => [...list, ...chosen].slice(0, 4)); if (files.length + chosen.length > 4) setError("You can add up to 4 photos."); else setError(""); };
   const send = async () => {
     if (!user) return;
     setBusy(true); setError("");
@@ -54,12 +56,12 @@ export default function ShareDialog({ onClose, kind = "post", details }: { onClo
     } catch (failure) { setError(socialError(failure)); } finally { setBusy(false); }
   };
   const open = me?.open && me.joined;
-  return <Dialog open onOpenChange={value => { if (!value && !busy) onClose(); }}><DialogContent className="member-shell !min-h-0 max-h-[92vh] max-w-lg overflow-y-auto rounded-3xl">
+  return <Dialog open onOpenChange={value => { if (!value && !busy) { discard(); onClose(); } }}><DialogContent className="member-shell !min-h-0 max-h-[92vh] max-w-lg overflow-y-auto rounded-3xl">
     <DialogHeader><DialogTitle className="text-xl">{open ? kind === "post" ? "Share something" : "Share this" : "Join the community"}</DialogTitle><DialogDescription>{open ? "Everyone in the community can see your posts." : "Choose how you want to appear first."}</DialogDescription></DialogHeader>
     {isLoading ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : meError || !me?.open ? <p role="alert" className="py-4 text-sm">The community can't be reached right now. Please try again later.</p> : !me.joined ? <JoinForm me={me} /> : <div className="space-y-4">
       <textarea aria-label="Your post" autoFocus value={body} maxLength={1000} rows={4} onChange={event => setBody(event.target.value)} placeholder={kind === "workout" ? "How did it go?" : "What's on your mind?"} className={`${field} resize-none`} />
       {details && <Stats kind={kind} details={details} />}
-      {previews.length > 0 && <div className="grid grid-cols-4 gap-2">{previews.map((url, index) => <div key={url} className="relative aspect-square overflow-hidden rounded-xl"><img src={url} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" /><button type="button" disabled={busy} aria-label={`Remove photo ${index + 1}`} onClick={() => { uploaded.current = null; setFiles(list => list.filter((_, at) => at !== index)); }} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white"><X size={14} /></button></div>)}</div>}
+      {previews.length > 0 && <div className="grid grid-cols-4 gap-2">{previews.map((url, index) => <div key={url} className="relative aspect-square overflow-hidden rounded-xl"><img src={url} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" /><button type="button" disabled={busy} aria-label={`Remove photo ${index + 1}`} onClick={() => { discard(); setFiles(list => list.filter((_, at) => at !== index)); }} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white"><X size={14} /></button></div>)}</div>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex gap-2"><input ref={picker} type="file" accept="image/*" multiple hidden onChange={pick} aria-label="Choose photos" /><button type="button" className="member-action secondary" disabled={busy || files.length >= 4} onClick={() => picker.current?.click()}><ImagePlus size={17} />Photos</button><button type="button" className="member-action flex-1" disabled={busy || (kind === "post" && !body.trim() && !files.length)} onClick={send}>{busy ? <><Loader2 size={16} className="animate-spin" />Sharing…</> : "Share"}</button></div>
     </div>}

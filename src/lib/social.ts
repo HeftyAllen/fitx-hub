@@ -1,6 +1,7 @@
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { auth, storage } from "@/lib/firebase";
 import { databaseCall } from "@/lib/data/live";
+import { eraseFiles } from "@/lib/erase-member";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 
 export interface Person { uid: string; name: string; photo: string }
@@ -49,6 +50,9 @@ export async function uploadPostPhotos(uid: string, post: string, files: File[])
 }
 /** The post is already gone by now, so a photo that can't be removed must not look like a failure. */
 export const deletePostPhotos = (photos: string[]) => Promise.allSettled(photos.map(url => deleteObject(ref(storage, url))));
+
+/** Photos first: if they can't be removed the profile stays, so "leave and delete" never leaves pictures behind unseen. */
+export async function leaveCommunity(uid: string) { await eraseFiles(ref(storage, `users/${uid}/community`)); await social.leave(); }
 
 export function ago(at: string, now = Date.now()) {
   const minutes = Math.floor((now - new Date(at).getTime()) / 60000);

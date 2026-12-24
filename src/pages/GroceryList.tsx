@@ -33,7 +33,7 @@ function AddBox({ onAdd, onScan, canScan }: { onAdd: (item: Omit<GroceryItem, "i
     <form onSubmit={event => { event.preventDefault(); if (list && picked >= 0 && matches[picked]) choose(matches[picked]); else typed(); }} className="flex gap-2">
       <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <input ref={input} value={text} role="combobox" aria-expanded={list && matches.length > 0} aria-controls="grocery-matches" aria-autocomplete="list" aria-activedescendant={list && picked >= 0 ? `grocery-match-${picked}` : undefined} aria-label="Add an item" autoComplete="off" enterKeyHint="done" maxLength={140}
-          placeholder="Add milk, 2 bread, 500g mince…" className={`${field} !py-3.5 !pl-11`}
+          placeholder="Milk, 2 bread…" className={`${field} !py-3.5 !pl-11`}
           onChange={event => { setText(event.target.value); setPicked(-1); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={event => { if (event.key === "ArrowDown" && matches.length) { event.preventDefault(); setPicked(value => (value + 1) % matches.length); } else if (event.key === "ArrowUp" && matches.length) { event.preventDefault(); setPicked(value => value <= 0 ? matches.length - 1 : value - 1); } else if (event.key === "Escape") setOpen(false); }} /></div>
       <button type="submit" disabled={!entry.name} aria-label="Add" className="member-action !px-4"><Plus size={18} /></button>

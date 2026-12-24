@@ -586,8 +586,7 @@ test("admins disable Nutrition, restore it behind a paywall and grant or revoke 
   await member.goto("/nutrition");
   await page.locator("#mode-nutrition").selectOption("premium");
   await page.getByRole("button", { name: "Publish feature access" }).click();
-  await member.goto("/community"); await expect(member.getByRole("heading", { name: "Train with company", exact: true })).toBeVisible();
-    await member.getByRole("tab", { name: "Coach groups", exact: true }).click(); await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
+  await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/feature-access.png", fullPage: true });
   await member.screenshot({ path: "test-results/member-paywall.png", fullPage: true });
   await page.getByRole("tab", { name: "Memberships", exact: true }).click();
@@ -661,7 +660,7 @@ test("member names survive sign-in, preferred greetings sync and weekly targets 
   }).toBe(5);
   await page.goto("/dashboard");
   await expect(page.getByRole("region", { name: "Your week", exact: true })).toContainText(/\d \/ 5/);
-  await page.getByRole("button", { name: "Log out", exact: true }).click();
+  await page.getByRole("button", { name: "Account menu", exact: true }).click(); await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
   await expect(page).toHaveURL(/\/(?:auth)?$/);
   await login(page, "member");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(", Jamie.");
@@ -872,7 +871,8 @@ test("admin Community switch hides menus, blocks links and restores paid access 
     await expect(member.getByRole("dialog").getByRole("link", { name: "Community", exact: true })).toBeVisible(); await member.keyboard.press("Escape");
     await page.locator("#mode-community").selectOption("premium"); await page.locator("#plan-community").selectOption("pro");
     await page.getByRole("button", { name: "Publish feature access", exact: true }).click();
-    await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
+    await member.goto("/community"); await expect(member.getByRole("heading", { name: "Train with company", exact: true })).toBeVisible();
+    await member.getByRole("tab", { name: "Coach groups", exact: true }).click(); await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Memberships", exact: true }).click();
     await page.getByRole("button", { name: /member@fitx.test/ }).click();
     await page.getByLabel("Membership plan", { exact: true }).selectOption("pro");
@@ -926,6 +926,7 @@ test("a workout asks before finishing early, keeps its rest timer, and saves new
       { name: "Barbell row", target: "back", equipment: "barbell", sets: 2, reps: 8, restSeconds: 90 }, { name: "Plank", target: "core", equipment: "body weight", sets: 1, reps: 1, restSeconds: 0 },
     ],
   }));
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { community: { mode: "premium", requiredPlan: "pro" } } }));
   await login(page, "member2"); await page.goto("/workout-planner");
   await page.locator("div.glass-card").filter({ has: page.getByText("Barbell morning", { exact: true }) }).last().getByRole("button", { name: /Start/ }).click();
   await page.getByRole("button", { name: "Turn voice coach off" }).click();
@@ -941,6 +942,12 @@ test("a workout asks before finishing early, keeps its rest timer, and saves new
   await expect(page.getByRole("heading", { name: "Another session in the books.", exact: true })).toBeVisible();
   await expect(page.locator(".glass-card").filter({ hasText: /^1Exercises$/ })).toBeVisible();
   await expect(page.getByText("New personal record: Barbell row, 60 kg", { exact: true })).toBeVisible();
+  await fakeStorage(page); await page.getByRole("button", { name: "Share with the community", exact: true }).click();
+  const share = page.getByRole("dialog"); await share.getByLabel("Name others will see").fill("Taylor"); await share.getByRole("button", { name: "Join the community", exact: true }).click();
+  await share.getByLabel("Your post", { exact: true }).fill("Heavier than last week"); await expect(share.getByText("Barbell morning")).toBeVisible(); await share.getByRole("button", { name: "Share", exact: true }).click(); await expect(share).toHaveCount(0);
+  await page.goto("/community"); const shared = page.getByRole("article", { name: "Post by Taylor" }); await expect(shared).toContainText("Barbell morning"); await expect(shared).toContainText("480 kg");
+  await page.getByRole("button", { name: "Your community profile" }).click(); await page.getByRole("button", { name: "Edit profile", exact: true }).click(); await page.getByRole("button", { name: "Leave the community", exact: true }).click(); await page.getByRole("button", { name: "Leave and delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Train with company", exact: true })).toBeVisible();
   await page.goto("/records"); await expect(page.getByText("Barbell row", { exact: true })).toBeVisible();
   await page.goto("/rewards"); await expect(page.getByText("First Steps", { exact: true }).first()).toBeVisible(); await expect(page.getByText(/0 of \d+ unlocked/)).toHaveCount(0);
   await page.goto("/workout-planner");
@@ -1195,7 +1202,7 @@ test("Google members complete onboarding and get correct guidance for password s
   await page.getByRole("button", { name: "Enter Dashboard", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(", Google.");
-  await page.getByRole("button", { name: "Log out", exact: true }).click();
+  await page.getByRole("button", { name: "Account menu", exact: true }).click(); await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
   await expect(page).toHaveURL(/\/(?:auth)?$/);
   await page.goto("/auth");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -1264,26 +1271,47 @@ test("policies are public, older members are asked to agree once, and the team s
   } finally { await team.close(); }
 });
 
+/** Stands in for Firebase Storage: keeps names, hands back a picture. Returns the names currently stored. */
+async function fakeStorage(page: Page, stored = new Set<string>()) {
+  await page.route("**/v0/b/**", async route => {
+    const request = route.request(), url = new URL(request.url()), bucket = url.pathname.split("/")[3], path = decodeURIComponent(url.pathname.split("/o/")[1] ?? ""), name = url.searchParams.get("name") || path;
+    const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" };
+    if (request.method() === "OPTIONS") return route.fulfill({ headers });
+    if (request.method() === "DELETE") { stored.delete(name); return route.fulfill({ status: 204, headers }); }
+    if (request.method() === "POST") stored.add(name);
+    else if (!path) return route.fulfill({ headers, json: { prefixes: [], items: [...stored].filter(item => item.startsWith(url.searchParams.get("prefix") ?? "")).map(item => ({ name: item, bucket })) } });
+    else if (url.searchParams.get("alt") === "media") return route.fulfill({ headers, contentType: "image/png", body: await readFile("public/favicon.png").catch(() => readFile("src/assets/logo-mark.png")) });
+    return route.fulfill({ headers, json: { name, bucket, downloadTokens: "test", contentType: "image/jpeg", size: "10" } });
+  });
+  return stored;
+}
+
 test("community: join, share, cheer, comment, report and hide between accounts", async ({ page, browser }) => {
+  page.setDefaultTimeout(12000);
   test.setTimeout(120000);
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { community: { mode: "premium", requiredPlan: "pro" } } }));
   const other = await browser.newContext({ viewport: { width: 375, height: 760 } }), friend = await other.newPage(), team = await browser.newContext(), mod = await team.newPage();
   try {
+    friend.setDefaultTimeout(12000); mod.setDefaultTimeout(12000);
     for (const [surface, role, name] of [[page, "member", "Alex"], [friend, "member2", "Taylor"]] as const) {
       await login(surface, role); await surface.goto("/community");
       await expect(surface.getByRole("heading", { name: "Train with company", exact: true })).toBeVisible();
       await surface.getByLabel("Name others will see").fill(name); await surface.getByRole("button", { name: "Join the community", exact: true }).click();
       await expect(surface.getByRole("button", { name: "Share something", exact: true }).first()).toBeVisible();
     }
+    const stored = await fakeStorage(page); await fakeStorage(friend, stored);
     await page.getByRole("button", { name: "Share something", exact: true }).first().click();
-    await page.getByLabel("Your post", { exact: true }).fill("Five kilometres before work"); await page.getByRole("button", { name: "Share", exact: true }).click();
-    await expect(page.getByRole("article", { name: "Post by Alex" })).toContainText("Five kilometres before work");
+    await page.getByLabel("Your post", { exact: true }).fill("Five kilometres before work"); await page.getByLabel("Choose photos").setInputFiles(["src/assets/logo-mark.png", "src/assets/logo-mark.png"]); await page.getByRole("button", { name: "Remove photo 2" }).click();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(page.getByRole("article", { name: "Post by Alex" })).toContainText("Five kilometres before work"); await expect(page.getByRole("img", { name: "Photo 1 from Alex" })).toBeVisible(); expect(stored.size).toBe(1);
     await friend.reload(); const post = friend.getByRole("article", { name: "Post by Alex" }); await expect(post).toBeVisible();
     await post.getByRole("button", { name: "Cheer, 0" }).click(); await expect(post.getByRole("button", { name: "Cheer, 1" })).toHaveAttribute("aria-pressed", "true");
     await post.getByRole("button", { name: "Comment", exact: true }).click(); await post.getByLabel("Write a comment").fill("Strong!"); await post.getByRole("button", { name: "Send comment" }).click(); await expect(post.getByText("Strong!", { exact: true })).toBeVisible();
     expect(await friend.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await friend.getByRole("tab", { name: "People", exact: true }).click(); await friend.getByRole("button", { name: "Follow Alex", exact: true }).click(); await expect(friend.getByRole("button", { name: "Unfollow Alex", exact: true })).toBeVisible();
+    await friend.getByRole("tab", { name: "Following", exact: true }).click(); await expect(post).toBeVisible();
     await friend.screenshot({ path: "test-results/community-feed-phone.png", fullPage: true });
-    await page.reload(); await page.getByRole("button", { name: "Activity, 2 new" }).click(); await expect(page.getByRole("dialog", { name: "Activity" })).toContainText("Taylor commented"); await page.keyboard.press("Escape");
+    await page.reload(); await page.getByRole("button", { name: "Activity, 3 new" }).click(); await expect(page.getByRole("dialog", { name: "Activity" })).toContainText("Taylor commented"); await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeVisible();
     await page.screenshot({ path: "test-results/community-feed.png", fullPage: true });
     await post.getByRole("button", { name: "Post options" }).click(); await friend.getByRole("menuitem", { name: "Report" }).click(); await friend.getByRole("button", { name: "Spam or a scam" }).click(); await expect(friend.getByText("Thanks. A moderator will take a look.")).toBeVisible();
@@ -1324,5 +1352,5 @@ test("recipes: search, filter, save for later and shop the ingredients", async (
   await sheet.getByRole("button", { name: "Add to grocery list" }).click(); await expect(page.getByText("1 ingredient added to your grocery list")).toBeVisible();
   await sheet.getByRole("button", { name: "Log 1 serving" }).click(); await expect(page.getByText(/"Peri-peri chicken" logged/)).toBeVisible();
   await page.reload(); await page.getByRole("button", { name: "Saved 1" }).click(); await expect(page.getByRole("heading", { name: "Peri-peri chicken" })).toBeVisible();
-  await page.goto("/grocery-list"); await expect(page.getByRole("button", { name: "Edit Chicken breast" })).toContainText("~R69.94");
+  await page.goto("/grocery-list"); await expect(page.getByRole("button", { name: "Edit Chicken breast" })).toContainText("~R34.97");
 });

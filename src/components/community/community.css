@@ -123,7 +123,7 @@
   .community-welcome { padding: 28px 20px; }
 }
 @media (max-width: 540px) {
-  .community-page.has-open-room > .member-page-header { display: none; }
+  .community-page.has-open-room > .member-page-header, .community-page.has-open-room > .community-sections { display: none; }
   .community-page.has-open-room { padding-top: 10px; }
   .community-room.is-chat-tab { display: flex; flex-direction: column; height: calc(100dvh - 170px); min-height: 350px; }
   .community-room.is-chat-tab > :not(.community-chat) { flex-shrink: 0; }

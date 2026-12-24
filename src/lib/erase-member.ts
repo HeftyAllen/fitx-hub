@@ -8,7 +8,7 @@ import { databaseCall } from "@/lib/data/live";
 const COLLECTIONS = ["adminInvites", "calendarEntries", "foodLogs", "nutritionLogs", "groceryList", "joinedChallenges", "libraryOptIns", "mealPlan", "mealPlanEntries", "mealPlans", "groceryUsual", "myProducts", "savedRecipes",
   "measurements", "personalRecords", "progressPhotos", "streaks", "weightLogs", "workoutLogs", "workoutPlans", "xp", "profile"];
 
-async function eraseFiles(folder: StorageReference): Promise<void> {
+export async function eraseFiles(folder: StorageReference): Promise<void> {
   const { items, prefixes } = await listAll(folder);
   await Promise.all([...items.map(item => deleteObject(item).catch(error => { if (error?.code !== "storage/object-not-found") throw error; })), ...prefixes.map(eraseFiles)]);
 }
