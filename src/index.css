@@ -34,9 +34,10 @@
 .member-brand { display: flex; align-items: center; gap: 10px; }
 .member-brand strong { overflow-wrap: anywhere; font-size: 17px; font-weight: 800; letter-spacing: -.04em; display: block; }
 .member-brand small { display: block; margin-top: 3px; font-size: 10px; color: hsl(var(--muted-foreground)); }
-.member-brand-mark { height: 40px; width: 40px; display: grid; place-items: center; flex-shrink: 0; border-radius: 13px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.member-brand-mark { height: 42px; width: 42px; display: grid; place-items: center; flex-shrink: 0; }
+.member-brand-mark img { max-height: 100%; max-width: 100%; object-fit: contain; }
 .member-nav-label { font-size: 9px; text-transform: uppercase; letter-spacing: .17em; font-weight: 600; color: hsl(var(--muted-foreground)); margin: 0 12px 10px; }
-.member-nav-link { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 11px 12px; border-radius: 12px; transition: background .15s, color .15s; }
+.member-nav-link { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 10px 12px; border-radius: 12px; transition: background .15s, color .15s; }
 .member-nav-link:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
 .member-nav-link.is-active { background: hsl(var(--primary) / .1); color: hsl(var(--primary)); font-weight: 650; }
 .member-sidebar-note { background: hsl(var(--secondary) / .6); border: 1px solid hsl(var(--border)); border-radius: 15px; padding: 14px; }
@@ -400,7 +401,6 @@ body, h1, h2, h3, h4, h5, h6 { font-family: var(--brand-font, Inter, sans-serif)
 .member-nav-link[data-section="records"] > svg:first-child, .member-nav-link[data-section="rewards"] > svg:first-child { color: hsl(var(--tone-amber)); }
 .member-nav-link.is-active { background: linear-gradient(95deg, hsl(var(--primary) / .16), hsl(var(--accent) / .07)); box-shadow: inset 3px 0 hsl(var(--primary)); }
 .member-sidebar-note { background: linear-gradient(120deg, hsl(var(--primary) / .1), hsl(var(--accent) / .08)); border-color: hsl(var(--primary) / .18); }
-.member-brand-mark { box-shadow: 0 5px 17px hsl(var(--primary) / .23); }
 .member-topbar::after { content: ""; position: absolute; bottom: -1px; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, hsl(var(--primary) / .55), hsl(var(--accent) / .35), transparent); pointer-events: none; }
 .member-today-hero { box-shadow: 0 12px 36px -18px hsl(var(--primary) / .6); background: radial-gradient(ellipse at 0 0, hsl(var(--brand-primary, 165 43% 17%)), transparent 80%), linear-gradient(120deg, hsl(var(--brand-primary, 165 43% 17%)), hsl(var(--brand-accent, 160 35% 22%))); }
 .member-today-hero::before { content: ""; position: absolute; right: -45px; bottom: -150px; width: 350px; height: 350px; border-radius: 50%; border: 1px solid currentColor; opacity: .13; pointer-events: none; }

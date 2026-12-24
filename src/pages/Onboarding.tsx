@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useBrand } from "@/contexts/SiteSettingsContext";
-import logo from "@/assets/logo.png";
+import logo from "@/assets/logo-mark.png";
 import { ChevronRight, ChevronLeft, Check, Flame, Beef, Wheat, Droplets } from "lucide-react";
 import { computeTargets, PACE_OPTIONS } from "@/lib/nutrition";
 import { basicProfileErrors, firstIncompleteStep, onboardingDraftKey, onboardingSaveError, parseMeasurement, readOnboardingDraft, type OnboardingProfile } from "@/lib/onboarding";

@@ -8,23 +8,17 @@ import MemberPageHeader from "@/components/member/MemberPageHeader";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import {
-  searchRecipes, getRecipeById,
-  generateMealPlan, canGenerateMealPlan, countMealPlan,
+    generateMealPlan, canGenerateMealPlan, countMealPlan,
   getRecentFoods, pushRecentFood,
   type RecentFood,
 } from "@/lib/spoonacular";
 import {
-  searchFoods, autocompleteFoods, getFood, lookupBarcode as fsLookupBarcode,
-  scaleServing, type FsFood, type FsServing, type FsSearchHit,
+  searchFoods, autocompleteFoods, getFood,   scaleServing, type FsServing, type FsSearchHit,
 } from "@/lib/fatsecret";
-import { addGrocery } from "@/lib/grocery";
 import {
-  Search, Plus, X, Clock, ChevronDown, ChevronUp, Flame,
-  Filter, Bookmark, BookmarkCheck, UtensilsCrossed, Loader2,
-  Apple, Beef, Wheat, Droplets, CalendarDays, Target, Info,
-  ChefHat, Leaf, Zap, TrendingUp, ArrowRight,
-  CheckCircle2, ScanBarcode, History, Copy, Sparkles, RefreshCw,
-  Lock, AlertCircle, Camera, ShoppingCart, Tag,
+  Search, Plus, X, Clock, ChevronDown, ChevronUp,   UtensilsCrossed, Loader2,
+  Apple, Beef, Wheat, Droplets, CalendarDays, Target,   ChefHat, Zap, ArrowRight,
+  ScanBarcode, History, Copy, Sparkles,   AlertCircle, ShoppingCart, Tag,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,7 +34,10 @@ import { computeTargets, distributeMealTargets } from "@/lib/nutrition";
 import { toDayLog } from "@/lib/food-log";
 import { countOf, plural } from "@/lib/units";
 import { weekKey, type WeekCells } from "@/lib/meal-plan";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import ProductScan from "@/components/nutrition/ProductScan";
+import RecipeFinder, { RecipeDetail } from "@/components/nutrition/RecipeFinder";
+import { logRecipe, type LoggedFood } from "@/lib/diary";
 
 /* ────────────────── CONSTANTS ────────────────── */
 const TABS = ["Diary", "Recipes", "Meal Plan", "Barcode Scan"] as const;
@@ -67,46 +64,13 @@ const DIETS = [
   { value: "low fodmap",  label: "Low FODMAP" },
 ];
 
-const CUISINES = [
-  "", "italian", "mexican", "chinese", "indian", "japanese", "thai", "mediterranean",
-  "american", "french", "greek", "korean", "middle eastern", "spanish", "vietnamese", "caribbean",
-];
-
-const MEAL_TYPES = [
-  { value: "",          label: "Any meal" },
-  { value: "breakfast", label: "Breakfast" },
-  { value: "lunch",     label: "Lunch" },
-  { value: "main course", label: "Main" },
-  { value: "side dish", label: "Side" },
-  { value: "snack",     label: "Snack" },
-  { value: "dessert",   label: "Dessert" },
-  { value: "appetizer", label: "Appetizer" },
-  { value: "salad",     label: "Salad" },
-  { value: "soup",      label: "Soup" },
-];
-
 const DEFAULT_MACRO_GOALS = { calories: 2200, protein: 150, carbs: 250, fat: 70, fiber: 30 };
 // Mutable per-user goals — overwritten by Nutrition() from the user's profile on mount.
 let MACRO_GOALS = { ...DEFAULT_MACRO_GOALS };
 const WATER_GOAL  = 8;
 
-const fadeUp  = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0 } };
-const stagger = { visible: { transition: { staggerChildren: 0.05 } } };
 
 /* ────────────────── SHARED TYPES ────────────────── */
-interface LoggedFood {
-  id: string;
-  name: string;
-  meal: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  amount?: number;
-  unit?: string;
-  image?: string;
-}
-
 interface DayLog {
   date: string;                    // yyyy-MM-dd
   foods: LoggedFood[];
@@ -114,9 +78,6 @@ interface DayLog {
 }
 
 /* ────────────────── HELPERS ────────────────── */
-function getNutrient(nutrients: any[], name: string) {
-  return Math.round(nutrients?.find((n: any) => n.name === name)?.amount || 0);
-}
 
 function MacroBar({ label, value, max, color, icon: Icon }: {
   label: string; value: number; max: number; color: string; icon?: any;
@@ -170,192 +131,6 @@ function CalorieRing({ consumed, goal }: { consumed: number; goal: number }) {
 }
 
 /* ────────────────── RECIPE CARD ────────────────── */
-function RecipeCard({ recipe, onSelect, onSave, saved }: {
-  recipe: any; onSelect: (r: any) => void; onSave: (r: any) => void; saved: boolean;
-}) {
-  const nutrients = recipe.nutrition?.nutrients || [];
-  const cals    = getNutrient(nutrients, "Calories");
-  const protein = getNutrient(nutrients, "Protein");
-
-  return (
-    <motion.div variants={fadeUp}
-      className="glass-card overflow-hidden group cursor-pointer hover:border-primary/30 transition-all duration-300 flex flex-col"
-      onClick={() => onSelect(recipe)}>
-      <div className="relative aspect-[4/3] bg-secondary overflow-hidden flex-shrink-0">
-        {recipe.image
-          ? <img src={recipe.image} alt={recipe.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-          : <div className="w-full h-full flex items-center justify-center"><ChefHat size={32} className="text-muted-foreground/30" /></div>}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-        <button onClick={e => { e.stopPropagation(); onSave(recipe); }}
-          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:scale-110 transition-transform">
-          {saved
-            ? <BookmarkCheck size={15} className="text-primary fill-primary" />
-            : <Bookmark size={15} className="text-white" />}
-        </button>
-        {recipe.readyInMinutes && (
-          <div className="absolute bottom-3 left-3 flex items-center gap-1 px-2 py-1 rounded-full bg-black/50 backdrop-blur-sm text-white text-xs font-medium">
-            <Clock size={11} /> {recipe.readyInMinutes}m
-          </div>
-        )}
-        {cals > 0 && (
-          <div className="absolute bottom-3 right-3 flex items-center gap-1 px-2 py-1 rounded-full bg-black/50 backdrop-blur-sm text-white text-xs font-bold">
-            <Flame size={11} className="text-amber-400" /> {cals}
-          </div>
-        )}
-      </div>
-      <div className="p-4 flex flex-col flex-1">
-        <h3 className="font-bold text-sm leading-snug line-clamp-2 mb-2 flex-1">{recipe.title}</h3>
-        {protein > 0 && (
-          <p className="text-xs text-muted-foreground">
-            <span className="font-bold text-primary">{protein}g</span> protein
-          </p>
-        )}
-      </div>
-    </motion.div>
-  );
-}
-
-/* ────────────────── RECIPE DETAIL MODAL ────────────────── */
-function RecipeDetailModal({ recipe: initialRecipe, onClose, onLogMeal }: {
-  recipe: any; onClose: () => void; onLogMeal: (r: any, meal: string) => Promise<boolean>;
-}) {
-  const [chosenMeal, setChosenMeal] = useState("lunch");
-  const [logging, setLogging] = useState(false);
-  const logMeal = async () => {
-    setLogging(true);
-    const saved = await onLogMeal(recipe, chosenMeal);
-    setLogging(false);
-    if (saved) onClose();
-  };
-  const { data: full, isLoading } = useQuery({
-    queryKey: ["recipe", initialRecipe.id],
-    queryFn: () => getRecipeById(initialRecipe.id),
-    staleTime: 24 * 60 * 60 * 1000,
-  });
-
-  const recipe = full || initialRecipe;
-  const nutrients = recipe.nutrition?.nutrients || [];
-  const cals    = getNutrient(nutrients, "Calories");
-  const protein = getNutrient(nutrients, "Protein");
-  const carbs   = getNutrient(nutrients, "Carbohydrates");
-  const fat     = getNutrient(nutrients, "Fat");
-
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-xl"
-      onClick={onClose}>
-      <motion.div initial={{ y: "100%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: "100%", opacity: 0 }}
-        transition={{ type: "spring", damping: 30, stiffness: 300 }}
-        className="relative w-full sm:max-w-2xl max-h-[92vh] sm:max-h-[88vh] bg-card rounded-t-3xl sm:rounded-3xl border border-border overflow-hidden flex flex-col"
-        onClick={e => e.stopPropagation()}>
-
-        <div className="relative h-48 sm:h-56 flex-shrink-0 bg-secondary">
-          {recipe.image
-            ? <img src={recipe.image} alt={recipe.title} className="w-full h-full object-cover" />
-            : <div className="w-full h-full flex items-center justify-center"><ChefHat size={40} className="text-muted-foreground/30" /></div>}
-          <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent" />
-          <button onClick={onClose}
-            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/60 transition-colors">
-            <X size={18} />
-          </button>
-          {isLoading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-              <Loader2 size={24} className="animate-spin text-white" />
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 overflow-y-auto">
-          <div className="p-5 space-y-5">
-            <div>
-              <h2 className="text-xl font-black leading-snug mb-2">{recipe.title}</h2>
-              <div className="flex items-center gap-3 flex-wrap text-xs text-muted-foreground">
-                {recipe.readyInMinutes && (
-                  <span className="flex items-center gap-1"><Clock size={12} /> {recipe.readyInMinutes} min</span>
-                )}
-                {recipe.servings && (
-                  <span className="flex items-center gap-1"><UtensilsCrossed size={12} /> {recipe.servings} servings</span>
-                )}
-                {recipe.diets?.slice(0, 3).map((d: string) => (
-                  <span key={d} className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold capitalize">{d}</span>
-                ))}
-              </div>
-            </div>
-
-            {cals > 0 && (
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  { label: "Calories", value: cals,    unit: "",  color: "#2563eb" },
-                  { label: "Protein",  value: protein, unit: "g", color: "#06b6d4" },
-                  { label: "Carbs",    value: carbs,   unit: "g", color: "#f59e0b" },
-                  { label: "Fat",      value: fat,     unit: "g", color: "#8b5cf6" },
-                ].map(m => (
-                  <div key={m.label} className="text-center py-3 rounded-xl bg-secondary/50 border border-border/50">
-                    <p className="text-lg font-black" style={{ color: m.color }}>{m.value}{m.unit}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">{m.label}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {recipe.extendedIngredients?.length > 0 && (
-              <div>
-                <h3 className="font-bold text-sm mb-3 flex items-center gap-2">
-                  <Leaf size={15} className="text-green-400" /> Ingredients
-                  <span className="text-xs font-normal text-muted-foreground">({recipe.extendedIngredients.length} items)</span>
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {recipe.extendedIngredients.map((ing: any, i: number) => (
-                    <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-secondary/40 text-xs">
-                      <CheckCircle2 size={12} className="text-primary/60 flex-shrink-0" />
-                      <span className="text-muted-foreground">{ing.original}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {recipe.analyzedInstructions?.[0]?.steps?.length > 0 && (
-              <div>
-                <h3 className="font-bold text-sm mb-3 flex items-center gap-2">
-                  <ChefHat size={15} className="text-amber-400" /> Instructions
-                </h3>
-                <div className="space-y-3">
-                  {recipe.analyzedInstructions[0].steps.map((step: any) => (
-                    <div key={step.number} className="flex gap-3">
-                      <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary flex-shrink-0 mt-0.5">
-                        {step.number}
-                      </div>
-                      <p className="text-sm text-muted-foreground leading-relaxed">{step.step}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="h-4" />
-          </div>
-        </div>
-
-        <div className="p-4 border-t border-border flex flex-col sm:flex-row gap-3 flex-shrink-0 bg-card/80 backdrop-blur-sm">
-          <select value={chosenMeal} onChange={e => setChosenMeal(e.target.value)}
-            className="px-4 py-3 rounded-2xl bg-secondary text-sm font-semibold border border-border focus:outline-none focus:ring-2 focus:ring-primary/50">
-            {MEALS.map(m => <option key={m.id} value={m.id}>{m.icon} {m.label}</option>)}
-          </select>
-          <button onClick={onClose}
-            className="flex-1 py-3 rounded-2xl bg-secondary text-foreground text-sm font-semibold hover:bg-secondary/80 transition-colors">
-            Close
-          </button>
-          <button onClick={logMeal} disabled={logging}
-            className="disabled:opacity-60 flex-1 py-3 rounded-2xl gradient-bg text-primary-foreground text-sm font-bold shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
-            <Plus size={16} /> {logging ? "Saving…" : "Log This Meal"}
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
 /* ────────────────── FATSECRET PORTION EDITOR ────────────────── */
 function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
   hit: FsSearchHit; mealId: string; uid: string | null;
@@ -456,12 +231,31 @@ function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
 }
 
 /* ────────────────── FOOD SEARCH PANEL (FatSecret) ────────────────── */
+/** For home cooking and brands no database knows. Only a name and calories are needed. */
+function OwnFood({ name: first, mealId, onBack, onAdd }: { name: string; mealId: string; onBack: () => void; onAdd: (food: LoggedFood) => void }) {
+  const [form, setForm] = useState({ name: first, calories: "", protein: "", carbs: "", fat: "" }), [error, setError] = useState("");
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault(); event.stopPropagation();
+    const read = (text: string) => { const value = Number(text.replace(",", ".") || 0); return Number.isFinite(value) && value >= 0 ? value : NaN; }, [calories, protein, carbs, fat] = [form.calories, form.protein, form.carbs, form.fat].map(read);
+    if (!form.name.trim() || !form.calories.trim() || [calories, protein, carbs, fat].some(Number.isNaN) || calories > 5000 || Math.max(protein, carbs, fat) > 1000) { setError("Give it a name and its calories. Check that the numbers look right."); return; }
+    onAdd({ id: `own_${Date.now()}`, name: form.name.trim().slice(0, 120), meal: mealId, calories: Math.round(calories), protein, carbs, fat, amount: 1, unit: "portion" });
+  };
+  const box = "w-full rounded-xl border border-border bg-secondary px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary/50";
+  return <form onSubmit={submit} className="space-y-4 border-t border-border p-5">
+    <label className="block space-y-1.5 text-sm font-medium">Food name<input autoFocus className={box} value={form.name} maxLength={120} onChange={event => setForm(value => ({ ...value, name: event.target.value }))} /></label>
+    <div className="grid grid-cols-4 gap-2">{([["calories", "Calories"], ["protein", "Protein g"], ["carbs", "Carbs g"], ["fat", "Fat g"]] as const).map(([key, label]) => <label key={key} className="space-y-1.5 text-xs font-medium">{label}<input className={box} inputMode="decimal" value={form[key]} onChange={event => setForm(value => ({ ...value, [key]: event.target.value }))} /></label>)}</div>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <div className="flex gap-2"><button type="button" onClick={onBack} className="member-action secondary">Back</button><button type="submit" className="member-action flex-1">Add food</button></div>
+  </form>;
+}
+
 function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
   meal: string; mealId: string; uid: string | null; onClose: () => void; onAdd: (item: LoggedFood) => void;
 }) {
   const [query, setQuery] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [pending, setPending] = useState<FsSearchHit | null>(null);
+  const [own, setOwn] = useState(false), canScan = useFeatureAccess().getAccess("barcode").state === "allowed";
   const inputRef = useRef<HTMLInputElement>(null);
   const recent = useMemo(() => getRecentFoods(uid, 8), [uid]);
 
@@ -507,7 +301,7 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
             <Search size={16} className="text-primary" /> Add food to {meal}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Search 1.9M+ foods, brands and restaurants powered by FatSecret.
+            Search for a food, or add your own.
           </DialogDescription>
         </DialogHeader>
 
@@ -515,7 +309,7 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input ref={inputRef} type="text"
-              placeholder="e.g. banana, Chipotle bowl, Quest bar..." value={query}
+              placeholder="Banana, chicken breast, pap…" value={query}
               onChange={e => setQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-secondary text-sm focus:outline-none focus:ring-1 focus:ring-primary/50" />
           </div>
@@ -539,8 +333,10 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
             onCancel={() => setPending(null)}
             onConfirm={(food) => { onAdd(food); setPending(null); onClose(); }}
           />
-        ) : (
-          <div className="max-h-[55vh] overflow-y-auto border-t border-border">
+        ) : own ? (
+          <OwnFood name={query} mealId={mealId} onBack={() => setOwn(false)} onAdd={food => { onAdd(food); onClose(); }} />
+        ) : (<>
+          <div className="max-h-[50vh] overflow-y-auto border-t border-border">
             {!debouncedQ && recent.length > 0 && (
               <div className="p-2">
                 <p className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
@@ -576,7 +372,7 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
               <div className="px-4 py-6 text-center">
                 <AlertCircle size={20} className="mx-auto text-destructive mb-2" />
                 <p className="text-xs font-bold text-destructive">Food search failed</p>
-                <p className="text-[10px] text-muted-foreground mt-1">{(error as Error).message}</p>
+                <p className="text-xs text-muted-foreground mt-1">Check your connection, or add the food yourself below.</p>
               </div>
             )}
 
@@ -602,9 +398,13 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
             ))}
 
             {debouncedQ && !isLoading && !error && hits?.length === 0 && (
-              <div className="py-10 text-center text-muted-foreground text-xs">No results found</div>
+              <div className="py-8 text-center text-muted-foreground text-sm">Nothing found for “{debouncedQ}”. Add it yourself below.</div>
             )}
           </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-border p-4">
+            <button type="button" onClick={() => setOwn(true)} className="member-action secondary flex-1"><Plus size={15} />Add my own food</button>
+            {canScan && <Link to="/nutrition?tab=barcode-scan" onClick={onClose} className="member-action secondary flex-1"><ScanBarcode size={15} />Scan a pack</Link>}
+          </div></>
         )}
       </DialogContent>
     </Dialog>
@@ -1036,176 +836,10 @@ function AdjustGoalsButton() {
 }
 
 /* ────────────────── RECIPES TAB ────────────────── */
-function RecipesTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<boolean> }) {
-  const [search, setSearch]     = useState("");
-  const [query, setQuery]       = useState("");
-  const [diet, setDiet]         = useState("");
-  const [cuisine, setCuisine]   = useState("");
-  const [mealType, setMealType] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
-  const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
-  const [selected, setSelected] = useState<any | null>(null);
-
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["recipes", query, diet, cuisine, mealType],
-    queryFn:  () => searchRecipes(query, {
-      diet: diet || undefined,
-      cuisine: cuisine || undefined,
-      type: mealType || undefined,
-      number: 24,
-    }),
-    staleTime: 24 * 60 * 60 * 1000,
-    retry: false,
-  });
-
-
-  const limitReached = (error as any)?.message === "DAILY_LIMIT_REACHED";
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (search.trim()) setQuery(search.trim());
-  };
-
-  const toggleSave = (recipe: any) => {
-    setSavedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(recipe.id)) { next.delete(recipe.id); toast.success("Removed from saved"); }
-      else { next.add(recipe.id); toast.success("Recipe saved"); }
-      return next;
-    });
-  };
-
-  return (
-    <div className="space-y-4">
-      <form onSubmit={handleSearch} className="relative">
-        <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input placeholder="Search recipes, ingredients, cuisine..."
-          value={search} onChange={e => setSearch(e.target.value)}
-          className="w-full pl-11 pr-24 py-3.5 rounded-2xl bg-secondary border border-border text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm transition-all" />
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-          <button type="button" onClick={() => setShowFilters(!showFilters)}
-            className={`p-2 rounded-xl transition-all ${showFilters ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}>
-            <Filter size={15} />
-          </button>
-          <button type="submit"
-            className="px-4 py-2 rounded-xl gradient-bg text-primary-foreground text-xs font-bold shadow-md shadow-primary/20">
-            Search
-          </button>
-        </div>
-      </form>
-
-      <AnimatePresence>
-        {showFilters && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden">
-            <div className="p-4 rounded-2xl bg-secondary/50 border border-border space-y-3">
-              <div>
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Diet</p>
-                <div className="flex gap-1.5 flex-wrap">
-                  {DIETS.map(d => (
-                    <button key={d.value} onClick={() => setDiet(d.value)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${diet === d.value ? "gradient-bg text-primary-foreground shadow-md shadow-primary/20" : "bg-secondary text-muted-foreground hover:text-foreground border border-border"}`}>
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Meal Type</p>
-                <div className="flex gap-1.5 flex-wrap">
-                  {MEAL_TYPES.map(t => (
-                    <button key={t.value} onClick={() => setMealType(t.value)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${mealType === t.value ? "gradient-bg text-primary-foreground shadow-md shadow-primary/20" : "bg-secondary text-muted-foreground hover:text-foreground border border-border"}`}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Cuisine</p>
-                <div className="flex gap-1.5 flex-wrap">
-                  {CUISINES.map(c => (
-                    <button key={c || "all"} onClick={() => setCuisine(c)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize transition-all ${cuisine === c ? "gradient-bg text-primary-foreground shadow-md shadow-primary/20" : "bg-secondary text-muted-foreground hover:text-foreground border border-border"}`}>
-                      {c || "Any"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-
-
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-        {DIETS.map(d => (
-          <button key={d.value} onClick={() => setDiet(d.value)}
-            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${diet === d.value ? "gradient-bg text-primary-foreground shadow-md shadow-primary/20" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
-            {d.label}
-          </button>
-        ))}
-      </div>
-
-      {limitReached ? (
-        <div className="glass-card p-12 text-center">
-          <Lock size={32} className="mx-auto text-destructive mb-3" />
-          <h3 className="font-bold text-base mb-2">Daily recipe limit reached</h3>
-          <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-            Recipe search has reached today's limit. Recipes you opened today still work, and search is back tomorrow.
-          </p>
-        </div>
-      ) : isLoading ? (
-        <motion.div variants={stagger} initial="hidden" animate="visible"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <motion.div key={i} variants={fadeUp} className="glass-card overflow-hidden">
-              <div className="aspect-[4/3] bg-secondary animate-pulse" />
-              <div className="p-4 space-y-2">
-                <div className="h-4 bg-secondary rounded animate-pulse w-3/4" />
-                <div className="h-3 bg-secondary rounded animate-pulse w-1/2" />
-              </div>
-            </motion.div>
-          ))}
-        </motion.div>
-      ) : (
-        <>
-          {data?.results?.length > 0 && (
-            <p className="text-xs text-muted-foreground">{data.results.length} recipes found</p>
-          )}
-          <motion.div variants={stagger} initial="hidden" animate="visible"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {(data?.results || []).map((r: any) => (
-              <RecipeCard key={r.id} recipe={r}
-                onSelect={setSelected}
-                onSave={toggleSave}
-                saved={savedIds.has(r.id)} />
-            ))}
-          </motion.div>
-          {data?.results?.length === 0 && (
-            <div className="text-center py-16 text-muted-foreground">
-              <ChefHat size={40} className="mx-auto mb-3 opacity-30" />
-              <p className="text-sm font-medium">No recipes found</p>
-              <p className="text-xs mt-1">Try different keywords or filters</p>
-            </div>
-          )}
-        </>
-      )}
-
-      <AnimatePresence>
-        {selected && (
-          <RecipeDetailModal recipe={selected} onClose={() => setSelected(null)} onLogMeal={onLog} />
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/* ────────────────── MEAL PLAN TAB ────────────────── */
 const PLAN_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 
 function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<boolean> }) {
+  const [opened, setOpened] = useState<any | null>(null);
   const { user, userProfile } = useAuth();
   const uid = user?.uid ?? null;
   const targets = useMemo(() => { const own = computeTargets((userProfile as any) || {}); return { ...own, calorieTarget: Number((userProfile as any)?.calorieTarget) || own.calorieTarget }; }, [userProfile]);
@@ -1350,13 +984,14 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
         <div className="glass-card p-8 text-center text-muted-foreground text-sm">No meals planned for this day</div>
       ) : (
         <>
+          {dayData.meals.some((meal: any) => !meal.portions) && <p role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">This plan was made before FitX could match your protein and fat, so it only follows your calories. Press <strong>Regenerate</strong> for one built around all your targets.</p>}
           {dayData.nutrients && (
             <div className="grid grid-cols-4 gap-2">
               {[
                 { label: "Calories", value: Math.round(dayData.nutrients.calories || 0), color: "#2563eb" },
-                { label: "Protein",  value: `${Math.round(dayData.nutrients.protein || 0)}g`, color: "#06b6d4" },
+                { label: `Protein, goal ${MACRO_GOALS.protein}g`,  value: `${Math.round(dayData.nutrients.protein || 0)}g`, color: "#06b6d4" },
                 { label: "Carbs",    value: `${Math.round(dayData.nutrients.carbohydrates || 0)}g`, color: "#f59e0b" },
-                { label: "Fat",      value: `${Math.round(dayData.nutrients.fat || 0)}g`, color: "#8b5cf6" },
+                { label: `Fat, goal ${MACRO_GOALS.fat}g`, value: `${Math.round(dayData.nutrients.fat || 0)}g`, color: "#8b5cf6" },
               ].map(s => (
                 <div key={s.label} className="glass-card p-3 text-center">
                   <p className="text-lg font-black" style={{ color: s.color }}>{s.value}</p>
@@ -1370,11 +1005,11 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
             {dayData.meals.map((meal: any, idx: number) => (
               <motion.div key={meal.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}
                 className="glass-card overflow-hidden">
-                <div className="aspect-video bg-secondary overflow-hidden">
+                <button type="button" onClick={() => setOpened(meal)} aria-label={`Open ${meal.title}`} className="block w-full aspect-video bg-secondary overflow-hidden">
                   {meal.image
                     ? <img src={`https://spoonacular.com/recipeImages/${meal.id}-636x393.${meal.imageType || 'jpg'}`} alt={meal.title} className="w-full h-full object-cover" />
                     : <div className="w-full h-full flex items-center justify-center"><ChefHat size={28} className="text-muted-foreground/30" /></div>}
-                </div>
+                </button>
                 <div className="p-3 space-y-2">
                   <p className="font-bold text-sm line-clamp-2 leading-snug min-h-[2.5rem]">{meal.title}</p>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1388,257 +1023,20 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
               </motion.div>
             ))}
           </div>
+          {opened && <RecipeDetail recipe={opened} onClose={() => setOpened(null)} onLog={onLog} />}
         </>
       )}
     </div>
   );
 }
 
-/* ────────────────── BARCODE SCAN TAB (FatSecret) ────────────────── */
-function BarcodeTab({ onLog }: { onLog: (food: LoggedFood) => Promise<boolean> }) {
-  const { getAccess } = useFeatureAccess();
-  const groceryAccess = getAccess("grocery");
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
-
-  const [upc, setUpc] = useState("");
-  const [scanning, setScanning] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [product, setProduct] = useState<FsFood | null>(null);
-  const [servingIdx, setServingIdx] = useState(0);
-  const [qtyStr, setQtyStr] = useState("1");
-  const quantity = Math.max(0, parseFloat(qtyStr) || 0);
-  const [error, setError] = useState<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<any>(null);
-
-  const stopCamera = () => {
-    try { controlsRef.current?.stop?.(); } catch {}
-    controlsRef.current = null;
-    const stream = videoRef.current?.srcObject as MediaStream | null;
-    stream?.getTracks().forEach(t => t.stop());
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setScanning(false);
-  };
-
-  useEffect(() => () => stopCamera(), []);
-
-  const startCamera = async () => {
-    setError(null);
-    try {
-      const { BrowserMultiFormatReader } = await import("@zxing/browser");
-      const reader = new BrowserMultiFormatReader();
-      setScanning(true);
-      const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current!, (result) => {
-        if (result) {
-          const code = result.getText();
-          setUpc(code);
-          toast.success(`Detected: ${code}`);
-          stopCamera();
-          setTimeout(() => doLookup(code), 100);
-        }
-      });
-      controlsRef.current = controls;
-    } catch (e: any) {
-      setError(e?.message?.includes("Permission") ? "Camera permission denied" : "Camera unavailable. You can still type a UPC manually.");
-      setScanning(false);
-    }
-  };
-
-  const doLookup = async (code: string) => {
-    setError(null);
-    setProduct(null);
-    setServingIdx(0);
-    setQtyStr("1");
-    setLoading(true);
-    try {
-      const data = await fsLookupBarcode(code.trim());
-      if (!data) { setError("Product not found in FatSecret database"); return; }
-      setProduct(data);
-    } catch (e: any) {
-      setError(e?.message || "Lookup failed");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const lookup = () => upc.trim() && doLookup(upc.trim());
-
-  const serving = product?.servings[servingIdx];
-  const macros = serving ? scaleServing(serving, quantity) : null;
-
-  const logProduct = async (mealId: string) => {
-    if (!product || !serving || !macros) return;
-    const food: LoggedFood = {
-      id: `fs_${product.food_id}_${serving.serving_id}_${Date.now()}`,
-      name: product.brand_name ? `${product.food_name} (${product.brand_name})` : product.food_name,
-      meal: mealId,
-      amount: quantity,
-      unit: serving.serving_description,
-      calories: macros.calories,
-      protein: macros.protein,
-      carbs: macros.carbs,
-      fat: macros.fat,
-    };
-    if (!(await onLog(food))) return;
-    toast.success(`${food.name} logged to ${MEALS.find(m => m.id === mealId)?.label}`);
-    setProduct(null);
-    setUpc("");
-  };
-
-  const addToGrocery = async () => {
-    if (!product || !uid) return;
-    if (groceryAccess.state !== "allowed" || groceryAccess.loading || groceryAccess.error) { toast.error("Grocery access is unavailable. Check your membership."); return; }
-    try {
-      await addGrocery(uid, {
-        name: product.food_name,
-        brand: product.brand_name,
-        qty: serving?.serving_description,
-        category: "pantry",
-        checked: false,
-        source: "barcode",
-      });
-      toast.success("Added to grocery list");
-    } catch {
-      toast.error("Failed to add");
-    }
-  };
-
-  return (
-    <div className="grid lg:grid-cols-2 gap-5 items-start">
-      <div className="glass-card p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ScanBarcode size={18} className="text-primary" />
-            <h3 className="font-bold text-base">Scan a barcode</h3>
-          </div>
-          {groceryAccess.state !== "disabled" && <Link to="/grocery"
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-bold text-emerald-400 hover:bg-emerald-500/20 transition-colors">
-            <ShoppingCart size={11} /> Grocery list
-          </Link>}
-        </div>
-
-        <div className="aspect-video bg-secondary rounded-xl overflow-hidden relative flex items-center justify-center">
-          {scanning ? (
-            <>
-              <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
-              <div className="absolute inset-x-8 inset-y-12 border-2 border-primary/60 rounded-xl pointer-events-none" />
-            </>
-          ) : (
-            <div className="text-center p-6">
-              <Camera size={36} className="mx-auto text-muted-foreground/40 mb-2" />
-              <p className="text-xs text-muted-foreground">Camera off — start to scan</p>
-            </div>
-          )}
-        </div>
-
-        <div className="flex gap-2">
-          {!scanning ? (
-            <button onClick={startCamera}
-              className="flex-1 py-2.5 rounded-xl gradient-bg text-primary-foreground text-sm font-bold flex items-center justify-center gap-2">
-              <Camera size={14} /> Start Camera
-            </button>
-          ) : (
-            <button onClick={stopCamera}
-              className="flex-1 py-2.5 rounded-xl bg-secondary text-foreground text-sm font-bold">Stop</button>
-          )}
-        </div>
-
-        <div className="flex gap-2">
-          <input value={upc} onChange={e => setUpc(e.target.value)} placeholder="Type UPC/EAN (e.g. 028400064057)"
-            className="flex-1 px-4 py-2.5 rounded-xl bg-secondary text-sm font-medium border border-border focus:outline-none focus:ring-1 focus:ring-primary/50 placeholder:text-muted-foreground/50" />
-          <button onClick={lookup} disabled={loading}
-            className="px-5 py-2.5 rounded-xl gradient-bg text-primary-foreground text-sm font-bold disabled:opacity-50">
-            {loading ? <Loader2 size={14} className="animate-spin" /> : "Look up"}
-          </button>
-        </div>
-
-        {error && (
-          <div className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-xs text-destructive">
-            <AlertCircle size={14} className="flex-shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Product result */}
-      <div className="glass-card p-5 min-h-[300px]">
-        {!product ? (
-          <div className="h-full flex flex-col items-center justify-center text-center py-10">
-            <ScanBarcode size={32} className="text-muted-foreground/30 mb-3" />
-            <p className="text-sm font-bold text-muted-foreground">Scan or type a UPC</p>
-            <p className="text-xs text-muted-foreground/70 mt-1">Powered by FatSecret — 1.9M+ branded foods</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex gap-3">
-              <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                <Tag size={22} className="text-primary" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="font-bold text-sm leading-snug">{product.food_name}</h4>
-                {product.brand_name && <p className="text-xs text-muted-foreground mt-1">{product.brand_name}</p>}
-              </div>
-            </div>
-
-            {product.servings.length > 0 && (
-              <div className="grid grid-cols-[1fr_2fr] gap-2">
-                <input type="number" step="0.25" min={0} inputMode="decimal" value={qtyStr}
-                  onChange={e => setQtyStr(e.target.value)}
-                  onBlur={() => { if (!qtyStr || parseFloat(qtyStr) <= 0) setQtyStr("1"); }}
-                  className="px-3 py-2 rounded-lg bg-secondary text-sm font-bold focus:outline-none focus:ring-1 focus:ring-primary/50" />
-                <select value={servingIdx} onChange={e => setServingIdx(Number(e.target.value))}
-                  disabled={product.servings.length < 2}
-                  className="px-3 py-2 rounded-lg bg-secondary text-sm focus:outline-none focus:ring-1 focus:ring-primary/50 disabled:opacity-70">
-                  {product.servings.map((s, i) => (
-                    <option key={s.serving_id} value={i}>{s.serving_description}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {macros && (
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  { label: "Cal", value: macros.calories, color: "#2563eb" },
-                  { label: "Pro", value: macros.protein, color: "#06b6d4" },
-                  { label: "Carb", value: macros.carbs, color: "#f59e0b" },
-                  { label: "Fat", value: macros.fat, color: "#8b5cf6" },
-                ].map(m => (
-                  <div key={m.label} className="text-center py-2 rounded-xl bg-secondary/50">
-                    <p className="text-base font-black" style={{ color: m.color }}>{m.value}</p>
-                    <p className="text-[10px] text-muted-foreground">{m.label}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-2">
-              {MEALS.map(m => (
-                <button key={m.id} onClick={() => logProduct(m.id)}
-                  className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-secondary hover:bg-primary/20 hover:text-primary text-xs font-bold transition-colors">
-                  {m.icon} {m.label}
-                </button>
-              ))}
-            </div>
-
-            {groceryAccess.state !== "disabled" && <button onClick={addToGrocery} disabled={groceryAccess.state !== "allowed" || groceryAccess.loading || !!groceryAccess.error}
-              className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 transition-colors">
-              <ShoppingCart size={13} /> Add to grocery list
-            </button>}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-
 /* ────────────────── MAIN PAGE ────────────────── */
 export default function Nutrition() {
   const { getAccess, config } = useFeatureAccess();
   const tabFeature: Record<Tab, FeatureId> = { Diary: "nutrition", Recipes: "recipes", "Meal Plan": "mealPlanner", "Barcode Scan": "barcode" };
-  const [activeTab, setActiveTab] = useState<Tab>("Diary");
+  const [params, setParams] = useSearchParams();
+  const activeTab = TABS.find(tab => tab.toLowerCase().replace(" ", "-") === params.get("tab")) ?? "Diary";
+  const setActiveTab = (tab: Tab) => setParams(tab === "Diary" ? {} : { tab: tab.toLowerCase().replace(" ", "-") }, { replace: true });
   const { user, userProfile } = useAuth();
   const uid = user?.uid ?? null;
 
@@ -1688,52 +1086,7 @@ export default function Nutrition() {
     })();
   }, [uid]);
 
-  /* Logging from recipes / barcode → today's foodLog. Resolves false (and tells the member) if it did not save. */
-  const saveFoodToToday = async (food: LoggedFood): Promise<boolean> => {
-    if (!uid) return false;
-    try {
-      const dateStr = format(new Date(), "yyyy-MM-dd");
-      const ref = doc(db, "users", uid, "foodLogs", dateStr);
-      const existing = toDayLog<LoggedFood>(dateStr, (await getDoc(ref)).data());
-      const write = setDoc(ref, { ...existing, foods: [...existing.foods, food] }, { merge: true });
-      // Offline writes are queued locally and only settle after reconnecting, so don't wait for them.
-      if (navigator.onLine) await write;
-      else write.catch(() => toast.error(`${food.name} could not sync. Please log it again.`));
-      pushRecentFood(uid, food);
-      void logActivity("meal.log");
-      return true;
-    } catch {
-      toast.error(`${food.name} could not be logged. Please try again.`);
-      return false;
-    }
-  };
-
-  const logRecipeToToday = async (recipe: any, mealId: string): Promise<boolean> => {
-    // Meals from the weekly plan already know their nutrition and how many servings to eat.
-    const portions = Number(recipe.portions) || 1;
-    let nutrients = recipe.nutrition?.nutrients;
-    if (!nutrients?.length && recipe.calories > 0) nutrients = [["Calories", recipe.calories], ["Protein", recipe.protein], ["Carbohydrates", recipe.carbs], ["Fat", recipe.fat]].map(([name, amount]) => ({ name, amount }));
-    if (!nutrients?.length) {
-      // Meal-plan entries carry no nutrition; without this they would log as 0 kcal.
-      try { nutrients = (await getRecipeById(recipe.id))?.nutrition?.nutrients; } catch { /* handled below */ }
-      if (!nutrients?.length) {
-        toast.error(`Nutrition for "${recipe.title}" could not load, so it was not logged. Please try again.`);
-        return false;
-      }
-    }
-    const saved = await saveFoodToToday({
-      id:       `recipe_${recipe.id}_${Date.now()}`,
-      name:     recipe.title,
-      meal:     mealId,
-      image:    recipe.image,
-      calories: Math.round(getNutrient(nutrients, "Calories") * portions),
-      protein:  Math.round(getNutrient(nutrients, "Protein") * portions),
-      carbs:    Math.round(getNutrient(nutrients, "Carbohydrates") * portions),
-      fat:      Math.round(getNutrient(nutrients, "Fat") * portions),
-    });
-    if (saved) toast.success(`"${recipe.title}" logged to ${MEALS.find(m => m.id === mealId)?.label || mealId}`);
-    return saved;
-  };
+  const logRecipeToToday = (recipe: any, meal: string) => uid ? logRecipe(uid, recipe, meal) : Promise.resolve(false);
 
   const TAB_ICONS: Record<Tab, any> = {
     "Diary":        UtensilsCrossed,
@@ -1783,9 +1136,9 @@ export default function Nutrition() {
           <motion.div key={activeTab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
             {activeTab === "Diary"        && <DiaryTab />}
-            {activeTab === "Recipes"      && <FeatureGate inline feature="recipes"><RecipesTab onLog={logRecipeToToday} /></FeatureGate>}
+            {activeTab === "Recipes"      && <FeatureGate inline feature="recipes"><RecipeFinder onLog={logRecipeToToday} caloriesLeft={MACRO_GOALS.calories - headerTotals.calories} /></FeatureGate>}
             {activeTab === "Meal Plan"    && <FeatureGate inline feature="mealPlanner"><MealPlanTab onLog={logRecipeToToday} /></FeatureGate>}
-            {activeTab === "Barcode Scan" && <FeatureGate inline feature="barcode"><BarcodeTab onLog={saveFoodToToday} /></FeatureGate>}
+            {activeTab === "Barcode Scan" && <FeatureGate inline feature="barcode"><section className="member-card mx-auto max-w-lg p-5 sm:p-6" aria-label="Scan a product"><h2 className="text-xl font-bold">Scan a product</h2><p className="mb-5 mt-1 text-sm text-muted-foreground">See what's in it, log it to your diary or put it on your grocery list.</p><ProductScan /></section></FeatureGate>}
           </motion.div>
         </AnimatePresence>
 

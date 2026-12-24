@@ -40,7 +40,7 @@ import { ROLE_META, SECTION_PATH, type AdminSection } from "@/lib/permissions";
 import { toast } from "sonner";
 import SyncStatus from "@/components/SyncStatus";
 import { memberGreetingName } from "@/lib/member-identity";
-import logoFallback from "@/assets/logo.png";
+import logoFallback from "@/assets/logo-mark.png";
 
 export const SECTION_META: Record<
   AdminSection,
