@@ -22,7 +22,7 @@ Camera, photo uploads, Google sign-in, offline use and notifications work the wa
 4. **Publish the ownership file.** Without it the app works, but shows a browser bar.
    ```
    keytool -list -v -keystore android/fitx.jks -alias fitx
-   node scripts/android-links.mjs <the SHA256 line>
+   node android/links.mjs <the SHA256 line>
    ```
    Android only looks at the very top of the address: `https://heftyallen.github.io/.well-known/assetlinks.json`. While FitX is on GitHub Pages that needs a separate public repository called `heftyallen.github.io`, holding `.well-known/assetlinks.json` and an empty `.nojekyll` file. On an own domain the file goes in `public/.well-known/`.
 5. **Build**, from the `android` folder:
