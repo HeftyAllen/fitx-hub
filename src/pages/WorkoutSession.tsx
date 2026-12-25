@@ -6,6 +6,7 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight, Minus, NotebookPen, Pause,
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ExerciseGuide, { describeExercise, Steps } from "@/components/training/ExerciseGuide";
+import { isDrawn } from "@/lib/extra-exercises";
 import LoadArt from "@/components/training/LoadArt";
 import ExercisePicture, { useExerciseInfo } from "@/components/training/ExercisePicture";
 import WorkoutSummary from "@/components/training/WorkoutSummary";
@@ -18,7 +19,7 @@ import { useUnits } from "@/hooks/useUnits";
 import { collection, getDocs, limit, orderBy, query } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { countBy, holdAt, SWITCH, type Hold } from "@/lib/holds";
-import { gearFor, loadWords, MOVING, nextWeight } from "@/lib/equipment";
+import { gearFor, helped, loadWords, MOVING, nextWeight } from "@/lib/equipment";
 import { clearWorkoutDraft, loadWorkoutDraft, saveWorkoutDraft, type WorkoutDraft } from "@/lib/offline/drafts";
 import { queueWorkout } from "@/lib/offline/queue";
 import { countOf, kgToLbs, lbsToKg, weightLabel } from "@/lib/units";
@@ -131,8 +132,8 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
   const info = useExerciseInfo(exercise.photo ?? exercise.name, wide && (exercise.gifUrl ? !exercise.instructions?.length : !!exercise.photo)), steps = exercise.instructions?.length ? exercise.instructions : info.data?.instructions ?? [];
 
   // Some kit is worth seeing even without a number. Where there's no photo, the drawing takes the photo's place.
-  const showLoad = weighted || gear === "band" || MOVING.has(gear), bigArt = wide && !exercise.gifUrl && !info.data?.gifUrl, held = shown((set ?? exercise.sets.at(-1)!).weight), words = loadWords(gear, held, units, exercise.name);
-  const art = (weight: number, className = "") => <LoadArt key={at} gear={gear} name={exercise.name} weight={weight} units={units} beat={doneSets(exercise).length} className={className} />;
+  const showLoad = weighted || gear === "band" || MOVING.has(gear), drawn = isDrawn(exercise.name), bigArt = wide && !drawn && !exercise.gifUrl && !info.data?.gifUrl, held = shown((set ?? exercise.sets.at(-1)!).weight), words = loadWords(gear, held, units, exercise.name);
+  const art = (weight: number, className = "") => <LoadArt key={at} gear={gear} name={exercise.name} target={exercise.target} bodyPart={exercise.bodyPart} weight={weight} units={units} beat={doneSets(exercise).length} className={className} />;
 
   const change = (edit: (exercise: SessionExercise) => SessionExercise) => setExercises(list => list.map((item, index) => index === at ? edit(item) : item));
   const editSet = (index: number, values: Partial<WorkoutSet>) => change(ex => ({ ...ex, sets: ex.sets.map((item, i) => i === index ? { ...item, ...values } : item) }));
@@ -203,12 +204,12 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
     </header>
 
     <main className="session-body">
-      {wide && <aside className="session-side" aria-label="How to do it">{bigArt ? <div className="session-picture is-art">{art(held)}</div> : <ExercisePicture name={exercise.name} url={exercise.gifUrl ?? info.data?.gifUrl} photo={exercise.photo} className="session-picture" />}
+      {wide && <aside className="session-side" aria-label="How to do it">{bigArt ? <div className="session-picture is-art">{art(held)}</div> : <ExercisePicture name={exercise.name} url={exercise.gifUrl ?? info.data?.gifUrl} photo={exercise.photo} className={`session-picture ${drawn ? "is-art" : ""}`} fallback={drawn ? <LoadArt gear="body" name={exercise.name} target={exercise.target} bodyPart={exercise.bodyPart} weight={0} units={units} /> : undefined} />}
         {steps.length > 0 ? <div className="session-steps"><h2>How to do it</h2><Steps steps={steps} /></div> : <button type="button" className="session-quiet" onClick={() => setGuide(true)} aria-label={`View form guide for ${exercise.name}`}>How to do it</button>}</aside>}
 
       <section className="session-main" aria-labelledby="exercise-name">
         <div className="session-head">
-          {!wide && <button type="button" className="session-thumb" onClick={() => setGuide(true)} aria-label={`View form guide for ${exercise.name}`}><ExercisePicture name={exercise.name} url={exercise.gifUrl} photo={exercise.photo} decorative fallback={<LoadArt gear={gear} name={exercise.name} weight={held} units={units} />} /><span>How to</span></button>}
+          {!wide && <button type="button" className="session-thumb" onClick={() => setGuide(true)} aria-label={`View form guide for ${exercise.name}`}><ExercisePicture name={exercise.name} url={exercise.gifUrl} photo={exercise.photo} decorative fallback={<LoadArt gear={drawn ? "body" : gear} name={exercise.name} target={exercise.target} bodyPart={exercise.bodyPart} weight={held} units={units} />} /><span>How to</span></button>}
           <div className="min-w-0 flex-1"><p className="session-place">Exercise {at + 1} of {exercises.length}</p><h2 id="exercise-name" aria-label={exercise.name}>{exercise.name}</h2><p className="session-about">{describeExercise(exercise)}</p></div>
           {exercises.length > 1 && <div className="session-turn"><button type="button" className="session-icon" aria-label="Previous exercise" disabled={at === 0} onClick={() => go(at - 1)}><ChevronLeft size={20} /></button><button type="button" className="session-icon" aria-label="Next exercise" disabled={at === exercises.length - 1} onClick={() => go(at + 1)}><ChevronRight size={20} /></button></div>}
         </div>
@@ -230,10 +231,10 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
           {work ? null : set ? <div className="session-now">
             <p className="session-now-title">{set.completed ? `Changing set ${active + 1}` : `Set ${active + 1} of ${exercise.sets.length}`}{before && !set.completed && <span>Last time, {daysAgo(before.dateMs)}: <b>{saying(before.sets[active] ?? before.sets.at(-1)!)}</b></span>}</p>
             <div className={`session-dials ${weighted ? "has-two" : ""}`} key={`${at}-${active}`}>
-              {weighted && <NumberDial label="Weight" unit={label} name={`Weight for set ${active + 1}`} value={shown(set.weight)} next={(value, way) => nextWeight(gear, value, way, units)} min={0} onChange={value => editSet(active, { weight: units === "imperial" ? lbsToKg(value) : value })} />}
+              {weighted && <NumberDial label={helped(exercise) ? "Help" : "Weight"} unit={label} name={`Weight for set ${active + 1}`} value={shown(set.weight)} next={(value, way) => nextWeight(gear, value, way, units)} min={0} onChange={value => editSet(active, { weight: units === "imperial" ? lbsToKg(value) : value })} />}
               <NumberDial label={timed ? "Seconds" : "Reps"} unit={sides ? "each side" : undefined} name={`${timed ? "Seconds" : "Reps"} for set ${active + 1}`} value={set.reps} next={(value, way) => timed ? value + way * (value >= 120 ? 30 : 5) : value + way} min={timed ? 5 : 1} whole onChange={value => editSet(active, { reps: value })} />
             </div>
-            <div className="session-under">{showLoad ? <p className="session-load">{!bigArt && art(shown(set.weight))}<span>{words.strong && <strong>{words.strong}</strong>} {words.rest}</span></p> : <span />}<button type="button" className="session-quiet" onClick={() => change(ex => ({ ...ex, trackWeight: !weighted }))}>{weighted ? "No weight" : "Add weight"}</button></div>
+            <div className="session-under">{showLoad ? <p className="session-load">{!bigArt && !(wide && drawn && gear === "body") && art(shown(set.weight))}<span>{words.strong && <strong>{words.strong}</strong>} {words.rest}</span></p> : <span />}<button type="button" className="session-quiet" onClick={() => change(ex => ({ ...ex, trackWeight: !weighted }))}>{weighted ? "No weight" : "Add weight"}</button></div>
           </div> : <div className="session-complete" role="status"><Check strokeWidth={3} /><div><strong>{allDone ? "Every set is done." : "That's this one done."}</strong><p>{countOf(doneSets(exercise).length, "set")}{weighted && volumeOf([exercise]) > 0 ? `, ${Math.round(shown(volumeOf([exercise]))).toLocaleString("en-ZA")} ${label} lifted` : ""}</p></div></div>}
 
           <div className="session-action">

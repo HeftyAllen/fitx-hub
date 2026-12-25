@@ -247,7 +247,7 @@
 .number-box span { display: block; margin-bottom: 4px; font-size: 13px; color: hsl(var(--muted-foreground)); }
 .number-box input { width: 100%; height: 46px; border-radius: calc(var(--radius, 1.25rem) * 0.7); text-align: center; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; background: hsl(var(--secondary)); }
 /* Finding exercises */
-.exercise-search { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 6px 0 18px; border-radius: calc(var(--radius, 1.25rem) * 1); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); transition: border-color .15s; }
+.exercise-search { position: relative; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 6px 0 18px; border-radius: calc(var(--radius, 1.25rem) * 1); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); transition: border-color .15s; }
 .exercise-search:focus-within { border-color: hsl(var(--primary)); box-shadow: 0 0 0 1px hsl(var(--primary)); }
 .exercise-search > svg { flex-shrink: 0; color: hsl(var(--muted-foreground)); }
 .exercise-search input { flex: 1; min-width: 0; height: 100%; padding-inline: 10px; font-size: 16px; background: none; text-overflow: ellipsis; }
@@ -289,6 +289,10 @@
 .exercise-open strong { display: block; margin-top: 10px; font-size: 15px; font-weight: 650; line-height: 1.3; }
 .exercise-open small { display: block; margin-top: 3px; font-size: 13px; color: hsl(var(--muted-foreground)); }
 .exercise-card .exercise-picture { width: 100%; aspect-ratio: 1; border-radius: calc(var(--radius, 1.25rem) * 1.1); }
+.exercise-card .load-art { width: 92%; align-self: end; margin-bottom: 9%; }
+.is-small .exercise-card .load-art { align-self: center; margin-bottom: 0; }
+.exercise-drawn { display: grid; place-items: center; margin-top: 20px; padding: 22px 12px; border-radius: calc(var(--radius, 1.25rem) * 1.1); background: hsl(var(--secondary)); }
+.exercise-drawn .load-art { width: 100%; max-width: 330px; }
 .exercise-add { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: calc(var(--radius, 1.25rem) * 0.75); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 .exercise-grid.is-small { display: block; max-height: 340px; overflow-y: auto; }
 .is-small .exercise-card { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
@@ -298,7 +302,7 @@
 .is-small .exercise-add { position: static; flex-shrink: 0; background: hsl(var(--primary) / .14); color: hsl(var(--primary-ink)); }
 
 /* Ready-made workouts. The level is shown the way a gym shows it: by how many plates are on. */
-.ready-areas { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; }
+.ready-areas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .ready-areas button { display: grid; justify-items: center; gap: 6px; padding: 14px 6px 12px; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius, 1.25rem) * .85); background: hsl(var(--card)); font-size: 14px; font-weight: 600; text-align: center; color: hsl(var(--muted-foreground)); transition: border-color .2s, background .2s, color .2s, transform .2s; }
 .ready-areas svg { width: 74px; height: 52px; opacity: .55; filter: grayscale(1); transition: opacity .2s, filter .2s; }
 .ready-areas button:hover svg { opacity: .8; }

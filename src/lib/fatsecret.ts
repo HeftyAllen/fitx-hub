@@ -99,13 +99,6 @@ export async function searchFoods(query: string, page = 0): Promise<FsSearchHit[
   }));
 }
 
-export async function autocompleteFoods(query: string): Promise<string[]> {
-  const data = await call("autocomplete", { query });
-  const list = data?.suggestions?.suggestion;
-  if (!list) return [];
-  return Array.isArray(list) ? list : [list];
-}
-
 export async function getFood(food_id: string): Promise<FsFood | null> {
   const data = await call("food", { food_id });
   return normaliseFood(data);

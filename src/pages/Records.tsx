@@ -2,6 +2,10 @@ import { parseMeasurement } from "@/lib/onboarding";
 import { logActivity } from "@/lib/activity";
 import { useState, useEffect } from "react";
 import AppLayout from "@/components/layout/AppLayout";
+import SuggestInput from "@/components/member/SuggestInput";
+import { exerciseNames, suggestExercises, tidy } from "@/lib/exercise-finder";
+import { findMatches, index } from "@/lib/match";
+import { useQuery } from "@tanstack/react-query";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -242,7 +246,7 @@ export default function Records() {
       {/* Add Record Modal */}
       <AnimatePresence>
         {showAddModal && (
-          <AddRecordModal
+          <AddRecordModal before={records}
             onClose={() => setShowAddModal(false)}
             onSave={async (record) => {
               if (!user) return;
@@ -425,7 +429,9 @@ function ChallengeCard({ challenge, index, onJoin, onComplete }: {
 }
 
 /* ===== ADD RECORD MODAL ===== */
-function AddRecordModal({ onClose, onSave, defaultCategory }: {
+const FEATS = { cardio: ["1 km run", "5 km run", "10 km run", "Half marathon", "Marathon", "1 mile run", "Parkrun", "Longest run", "Longest walk", "Longest cycle", "20 km cycle", "40 km cycle", "500 m row", "2 km row", "100 m swim", "1 km swim"], body: ["Body weight", "Body fat", "Waist", "Hips", "Chest", "Upper arm", "Thigh", "Calf", "Neck", "Shoulders"] };
+function AddRecordModal({ onClose, onSave, defaultCategory, before }: {
+  before: PersonalRecord[];
   onClose: () => void;
   onSave: (record: Omit<PersonalRecord, "id" | "date">) => void;
   defaultCategory: "strength" | "cardio" | "body";
@@ -435,6 +441,12 @@ function AddRecordModal({ onClose, onSave, defaultCategory }: {
   const [value, setValue] = useState("");
   const [unit, setUnit] = useState(PR_UNITS[defaultCategory][0].value);
   const [notes, setNotes] = useState("");
+
+  const { data: names } = useQuery({ queryKey: ["exercise-names"], queryFn: exerciseNames, staleTime: Infinity, gcTime: Infinity, retry: 1 });
+  // Names used before come first, spelled the same way, so a new best lands under the old one.
+  const mine = [...new Set(before.filter(item => item.category === category).map(item => item.exerciseName))], typedName = exerciseName.trim().toLowerCase();
+  const found = [...findMatches(exerciseName, index(mine, item => item), 3).map(label => ({ label, note: "You have this one already" })), ...(category === "strength" ? suggestExercises(exerciseName, names, 6).map(row => ({ label: tidy(row.name)[0].toUpperCase() + tidy(row.name).slice(1), note: [row.target, row.gear].join(", ") })) : findMatches(exerciseName, index(FEATS[category], item => item), 5).map(label => ({ label, note: undefined })))];
+  const options = found.filter((item, i) => item.label.toLowerCase() !== typedName && found.findIndex(other => other.label.toLowerCase() === item.label.toLowerCase()) === i).slice(0, 6).map(({ label, note }) => ({ id: label, label, note, pick: () => setExerciseName(label) }));
 
   const handleCategoryChange = (c: "strength" | "cardio" | "body") => {
     setCategory(c);
@@ -487,11 +499,11 @@ function AddRecordModal({ onClose, onSave, defaultCategory }: {
             <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
               {category === "strength" ? "Exercise Name" : category === "cardio" ? "Activity" : "Metric"}
             </label>
-            <Input
+            <SuggestInput inline label={category === "strength" ? "Exercise name" : category === "cardio" ? "Activity" : "Metric"} options={options}
               placeholder={category === "strength" ? "e.g. Bench Press, Squat..." : category === "cardio" ? "e.g. 5K Run, Mile..." : "e.g. Body Weight..."}
               value={exerciseName}
-              onChange={e => setExerciseName(e.target.value)}
-              className="bg-secondary/60 border-white/[0.08] rounded-xl"
+              onChange={setExerciseName}
+              className="h-11 w-full rounded-xl border border-border bg-secondary/60 px-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50"
             />
           </div>
 

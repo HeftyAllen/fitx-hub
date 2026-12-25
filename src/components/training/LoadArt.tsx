@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { animate, AnimatePresence, motion, useAnimationControls, transform, useMotionValue, useTransform, type TargetAndTransition } from "framer-motion";
 import { useSessionMotion } from "@/hooks/useSessionMotion";
-import { gearFor, oneHanded, plateList, poseFor, sidePlates, type Gear } from "@/lib/equipment";
+import { gearFor, oneHanded, plateList, sidePlates, type Gear } from "@/lib/equipment";
+import { poseFor, type Pose } from "@/lib/poses";
 import { BodyArt } from "./BodyArt";
 import type { UnitSystem } from "@/lib/units";
 
@@ -127,11 +128,10 @@ function Discs({ x, y, weight, units, still, scale = .36 }: { x: number; y: numb
   return <AnimatePresence initial={false}>{plates.map(({ key, plate }, index) => { const [fill, tall] = look(plate, units), r = tall * scale, at = x + index * 4 - plates.length * 2;
     return <motion.g key={key} initial={still ? false : { x: at + 60, y: y - 30, opacity: 0, rotate: 160 }} animate={{ x: at, y, opacity: 1, rotate: 0 }} exit={{ x: at + 60, y: y - 30, opacity: 0, rotate: 160 }} transition={still ? { duration: 0 } : { ...SPRING, delay: index * .04 }}><circle r={r} fill={fill} stroke="rgb(0 0 0 / .34)" /><circle r={r * .76} fill="none" stroke="rgb(0 0 0 / .2)" strokeWidth="2" /><path d={`M${-r * .55} 0 A${r * .55} ${r * .55} 0 0 1 0 ${-r * .55}`} fill="none" stroke="#fff" strokeWidth="2" opacity=".35" /><circle r={r * .2} fill="#c4ced8" stroke="rgb(0 0 0 / .35)" /></motion.g>; })}</AnimatePresence>;
 }
-/** A seat, a lever and plates on the arm. A logged set presses the arm up. */
-function Machine({ weight, units, still, id, beat }: Shape) {
-  return <><path d="M94 113 H226 M112 113 V22 M112 60 L96 113" fill="none" stroke="#5d6875" strokeWidth="6" strokeLinecap="round" /><rect x="118" y="42" width="10" height="46" rx="5" fill="hsl(var(--primary) / .75)" transform="rotate(-6 123 65)" /><rect x="120" y="88" width="42" height="9" rx="4.500" fill="hsl(var(--primary) / .75)" /><path d="M140 97 V113" stroke="#5d6875" strokeWidth="6" />
-    <Pivot beat={beat} still={still} time={1.2} frames={[turn(0, 112, 26), turn(3, 112, 26), turn(-25, 112, 26), turn(-24, 112, 26), turn(0, 112, 26)]}><path d="M112 26 L212 58 M170 44.500 L160 72" fill="none" stroke={`url(#${id}-steel)`} strokeWidth="7" strokeLinecap="round" /><path d="M150 73 H174" stroke="hsl(var(--foreground) / .75)" strokeWidth="7" strokeLinecap="round" /><Discs x={204} y={56} weight={weight} units={units} still={still} /></Pivot>
-    <circle cx="112" cy="26" r="7" fill="#8b96a3" /><circle cx="112" cy="26" r="2.500" fill="#1b2229" /></>;
+/** Someone doing the movement this machine is for, with its plates beside them. They drop and rise when a set is done. */
+function Machine({ weight, units, still, id, beat, pose }: Shape & { pose: Pose }) {
+  return <><BodyArt pose={pose} still={still} /><path d="M268 12 V114 M250 115 H286" stroke="#5d6875" strokeWidth="6" strokeLinecap="round" />
+    <Pivot beat={beat} still={still} time={1.2} frames={["translate(0 0)", "translate(0 -22)", "translate(0 -22)", "translate(0 4)", "translate(0 0)"]}><path d="M256 62 H280" stroke={`url(#${id}-steel)`} strokeWidth="8" strokeLinecap="round" /><Discs x={268} y={62} weight={weight} units={units} still={still} /></Pivot></>;
 }
 
 /** Plates on a sled that rides up its rails when a set is done. */
@@ -216,17 +216,17 @@ function Cardio({ still, id, kind }: Shape & { kind: "bike" | "treadmill" | "sta
 }
 
 /** Bars need the full width. Everything else is framed closer, so it isn't lost in the space. */
-const FRAME: Partial<Record<Gear, [number, number]>> = { stack: [100, 172], barbell: [0, 320], ez: [0, 320], trap: [0, 320], smith: [0, 320], band: [40, 240], ropes: [48, 204] };
+const FRAME: Partial<Record<Gear, [number, number]>> = { machine: [78, 224], stack: [100, 172], barbell: [0, 320], ez: [0, 320], trap: [0, 320], smith: [0, 320], band: [40, 240], ropes: [48, 204] };
 /** The equipment itself, loaded with the weight on screen. Each kind moves in its own way when a set is logged. */
-export default function LoadArt({ equipment, name, weight, units, gear: given, beat = 0, className = "" }: { equipment?: string; name?: string; weight: number; units: UnitSystem; gear?: Gear; beat?: number; className?: string }) {
+export default function LoadArt({ equipment, name, target, bodyPart, weight, units, gear: given, beat = 0, className = "" }: { equipment?: string; name?: string; target?: string; bodyPart?: string; weight: number; units: UnitSystem; gear?: Gear; beat?: number; className?: string }) {
   const { motionEnabled } = useSessionMotion(), gear = given ?? gearFor({ equipment, name }), shape: Shape = { weight, units, still: !motionEnabled, id: useId().replace(/:/g, ""), beat };
   const [from, across] = FRAME[gear] ?? [74, 172];
   const draw = () => {
     switch (gear) {
-      case "dumbbell": return <Dumbbells {...shape} single={oneHanded(name)} />; case "kettlebell": return <Kettlebell {...shape} />; case "stack": return <Stack {...shape} />; case "machine": return <Machine {...shape} />;
+      case "dumbbell": return <Dumbbells {...shape} single={oneHanded(name)} />; case "kettlebell": return <Kettlebell {...shape} />; case "stack": return <Stack {...shape} />; case "machine": return <Machine {...shape} pose={poseFor({ equipment: equipment ?? "machine", name, target, bodyPart })} />;
       case "sled": return <Sled {...shape} />; case "ball": return <Ball {...shape} />; case "band": return <Band {...shape} />; case "plate": return <Hung {...shape} />;
       case "ropes": return <Ropes {...shape} />; case "skip": return <Skip {...shape} />; case "tyre": return <Tyre {...shape} />; case "hammer": return <Hammer {...shape} />; case "wheel": return <Wheel {...shape} />; case "foam": return <Foam {...shape} />; case "gymball": return <GymBall {...shape} />;
-      case "bike": case "treadmill": case "stairs": case "elliptical": return <Cardio {...shape} kind={gear} />; case "body": return <BodyArt pose={poseFor(name)} still={shape.still} />;
+      case "bike": case "treadmill": case "stairs": case "elliptical": return <Cardio {...shape} kind={gear} />; case "body": return <BodyArt pose={poseFor({ name, target, bodyPart })} still={shape.still} />;
       default: return <Bar {...shape} gear={gear} />;
     }
   };

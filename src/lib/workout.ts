@@ -1,3 +1,4 @@
+import { helped } from "./equipment";
 import { SWITCH, withTiming } from "./holds";
 import { workoutDate } from "./member-metrics";
 
@@ -50,7 +51,7 @@ export const startFromLast = (exercises: SessionExercise[], found: Map<string, L
 });
 
 export const doneSets = (exercise: SessionExercise) => exercise.sets.filter(set => set.completed);
-export const volumeOf = (exercises: SessionExercise[]) => exercises.reduce((sum, ex) => sum + (ex.timed ? 0 : doneSets(ex).reduce((total, set) => total + set.weight * set.reps, 0)), 0);
+export const volumeOf = (exercises: SessionExercise[]) => exercises.reduce((sum, ex) => sum + (ex.timed || helped(ex) ? 0 : doneSets(ex).reduce((total, set) => total + set.weight * set.reps, 0)), 0);
 export const bestSet = (sets: { weight: number; reps: number }[]) => sets.reduce<{ weight: number; reps: number } | null>((best, set) => !best || set.weight > best.weight || (set.weight === best.weight && set.reps > best.reps) ? { weight: set.weight, reps: set.reps } : best, null);
 
 /** "12 reps", "45 sec", "5 min" or "30 sec each side". */

@@ -6,18 +6,20 @@ import { useOnline } from "@/hooks/useOnline";
 import { useSessionMotion } from "@/hooks/useSessionMotion";
 import { doc, setDoc, Timestamp } from "@/lib/data/firestore";
 import { logActivity } from "@/lib/activity";
-import { gearFor, MOVING, type Pose } from "@/lib/equipment";
+import { gearFor, MOVING } from "@/lib/equipment";
 import { db } from "@/lib/firebase";
 import { AREAS, gearNeeded, LEVELS, readyWorkout, type Level, type ReadyWorkout } from "@/lib/ready-workouts";
+import type { Pose } from "@/lib/poses";
 import { planMinutes, type PlanExercise } from "@/lib/training";
 import { countOf } from "@/lib/units";
 import { amount } from "@/lib/workout";
 import { BodyArt } from "./BodyArt";
 import ExerciseGuide from "./ExerciseGuide";
+import { isDrawn } from "@/lib/extra-exercises";
 import LoadArt from "./LoadArt";
 import "./session.css";
 
-const POSE: Record<string, Pose> = { full: "jump", chest: "pushup", back: "pull", shoulders: "press", arms: "curl", legs: "squat", core: "crunch", cardio: "run", stretch: "reach", home: "lunge" };
+const POSE: Record<string, Pose> = { full: "jump", chest: "pushup", back: "pull", shoulders: "press", arms: "curl", legs: "squat", hamstrings: "nordic", plyo: "boxjump", core: "crunch", cardio: "run", stretch: "reach", home: "lunge" };
 /** Heavier on the bar as the level goes up, so the card shows what it feels like. */
 const LOAD: Record<Level, Record<string, number>> = { easy: { dumbbell: 6, kettlebell: 8, stack: 20, machine: 20, sled: 40, band: 6 }, medium: { barbell: 60, ez: 25, trap: 85, dumbbell: 16, kettlebell: 16, stack: 40, machine: 40, sled: 100, band: 14 }, hard: { barbell: 120, ez: 40, trap: 165, dumbbell: 32, kettlebell: 28, stack: 60, machine: 80, sled: 180, band: 25 } };
 
@@ -30,7 +32,7 @@ function Card({ workout, saved, onStart, onShow }: { workout: ReadyWorkout; save
     catch { toast.error("That couldn't be saved. Check your connection and try again."); } finally { setBusy(false); }
   };
   return <article aria-label={workout.name} data-level={level} className="ready-card">
-    <div className="ready-art"><LoadArt equipment={first.equipment} name={first.name} gear={gear} weight={MOVING.has(gear) ? 0 : LOAD[level][gear] ?? 0} units="metric" /></div>
+    <div className="ready-art"><LoadArt equipment={first.equipment} name={first.name} target={first.target} bodyPart={first.bodyPart} gear={isDrawn(first.name) ? "body" : gear} weight={MOVING.has(gear) ? 0 : LOAD[level][gear] ?? 0} units="metric" /></div>
     <div className="ready-body">
       <p className="ready-level"><span aria-hidden="true">{LEVELS.map(([id], index) => <i key={id} className={index <= at ? "is-on" : ""} />)}</span>{LEVELS[at][1]}</p>
       <h3>{workout.name}</h3><p className="ready-line">{workout.line}</p>

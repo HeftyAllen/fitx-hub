@@ -8,8 +8,10 @@ export interface CatalogExercise { id: string; name: string; gifUrl?: string; bo
 export interface PlanExercise extends CatalogExercise { sets: number; reps: number; restSeconds: number; timed?: boolean; sides?: boolean; photo?: string }
 export interface WorkoutPlan { id: string; name: string; exercises: PlanExercise[]; createdAt?: { seconds?: number }; days?: string[] }
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-/** The service's names on the left, what people say on the right. */
-export const BODY_PARTS: [string, string][] = [["chest", "Chest"], ["back", "Back"], ["shoulders", "Shoulders"], ["upper arms", "Upper arms"], ["lower arms", "Forearms"], ["waist", "Core"], ["upper legs", "Thighs and glutes"], ["lower legs", "Calves"], ["cardio", "Cardio"], ["neck", "Neck"]];
+/** Muscles for an exercise someone writes themselves, with the body part and target the service would use. */
+export const OWN_MUSCLES: [string, string, string][] = [["Chest", "chest", "pectorals"], ["Back", "back", "upper back"], ["Shoulders", "shoulders", "delts"], ["Upper arms", "upper arms", "arms"], ["Forearms", "lower arms", "forearms"], ["Core", "waist", "abs"], ["Thighs", "upper legs", "quads"], ["Hamstrings", "upper legs", "hamstrings"], ["Glutes", "upper legs", "glutes"], ["Calves", "lower legs", "calves"], ["Cardio", "cardio", "cardiovascular system"], ["Neck", "neck", "neck"]];
+/** The one that fits an exercise the service knows. */
+export const ownMuscle = ({ bodyPart, target }: { bodyPart: string; target: string }) => (OWN_MUSCLES.find(row => row[1] === bodyPart && row[2] === target) ?? OWN_MUSCLES.find(row => row[1] === bodyPart && (bodyPart !== "upper legs" || row[0] === (/abductor/.test(target) ? "Glutes" : "Thighs"))) ?? OWN_MUSCLES[0])[0];
 /** Kit that is worth finding but nobody picks for an exercise of their own. */
 export const MORE_EQUIPMENT: [string, string][] = [["stability ball", "Exercise ball"], ["roller", "Foam roller"], ["rope", "Rope"], ["assisted", "With a partner"]];
 /** The service has a few names for the same kit. */

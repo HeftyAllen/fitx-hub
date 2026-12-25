@@ -2,12 +2,6 @@ import type { UnitSystem } from "./units";
 /** What someone is holding, and how its weight is really made up. Drives the picture, the hint and the size of a step. */
 export type Gear = "barbell" | "ez" | "trap" | "smith" | "dumbbell" | "kettlebell" | "stack" | "machine" | "sled" | "ball" | "plate" | "band"
   | "ropes" | "skip" | "tyre" | "hammer" | "wheel" | "foam" | "gymball" | "bike" | "treadmill" | "stairs" | "elliptical" | "body";
-export type Pose = "pushup" | "plank" | "squat" | "lunge" | "crunch" | "bridge" | "hang" | "pull" | "dip" | "jump" | "run" | "calf" | "press" | "curl" | "sideplank" | "reach" | "wallsit";
-const POSES: [RegExp, Pose][] = [[/side (plank|bridge)(?! hip)/, "sideplank"], [/stretch|\bpose\b|\bdog\b/, "reach"], [/wall[- ]sit|march sit/, "wallsit"], [/push[- ]?up|bear crawl|inchworm|burpee/, "pushup"], [/plank|mountain climb|shoulder tap/, "plank"], [/(hanging|captain).*(raise|pike|hold)|toes to bar/, "hang"], [/pull[- ]?up|chin[- ]?up|body row|inverted row|muscle[- ]?up/, "pull"], [/\bdips?\b/, "dip"], [/bridge|hip (thrust|raise|lift)|back extension|hyperextension|superman/, "bridge"],
-  [/crunch|sit[- ]?up|dead bug|twist|jackknife|v-(sit|up)|leg raise|flutter|toucher|air bike/, "crunch"], [/lunge|split squat|step[- ]?up/, "lunge"], [/calf|calves/, "calf"], [/run|high knee|skater|sprint|step touch|walk/, "run"], [/jump|jack|\bhop|star/, "jump"]];
-/** Which small figure shows a body-weight exercise best. A squat stands in for anything unknown. */
-export const poseFor = (name = ""): Pose => POSES.find(([test]) => test.test(name.toLowerCase()))?.[1] ?? "squat";
-
 export function gearFor({ equipment = "", name = "" }: { equipment?: string; name?: string }): Gear {
   const gear = equipment.toLowerCase(), called = name.toLowerCase();
   if (/kettlebell/.test(gear)) return "kettlebell"; if (/dumb ?bell/.test(gear)) return "dumbbell"; if (/\bez\b/.test(gear)) return "ez"; if (/trap|hex/.test(gear)) return "trap"; if (/smith/.test(gear)) return "smith";
@@ -16,13 +10,15 @@ export function gearFor({ equipment = "", name = "" }: { equipment?: string; nam
   if (/sled/.test(gear)) return "sled"; if (/medicine|slam/.test(gear)) return "ball"; if (/band/.test(gear)) return "band";
   if (/battle|battling/.test(`${gear} ${called}`)) return "ropes"; if (/^rope$|jump rope|skipping/.test(gear)) return /climb|stretch|pose/.test(called) ? "body" : "skip"; if (/ti?yre|tire/.test(gear)) return "tyre"; if (/hammer/.test(gear)) return "hammer";
   if (/wheel/.test(gear)) return "wheel"; if (/roller/.test(gear)) return "foam"; if (/(stability|bosu|exercise|gym) ball/.test(gear)) return "gymball"; if (/bike|bicycle|ergometer/.test(gear)) return "bike"; if (/treadmill/.test(`${gear} ${called}`)) return "treadmill"; if (/step ?mill|stair/.test(`${gear} ${called}`)) return "stairs"; if (/elliptical|skierg|cross trainer/.test(gear)) return "elliptical";
-  if (/^$|body ?weight|^none$/.test(gear)) return "body"; if (/leverage/.test(gear)) return "machine";
+  if (/^$|body ?weight|^none$/.test(gear)) return "body"; if (/leverage/.test(gear)) return /cross trainer/.test(called) ? "elliptical" : /bike/.test(called) ? "bike" : "machine";
   return /cable|machine|rope|leverage|assisted/.test(gear) ? "stack" : "plate";
 }
 /** Kit that is never loaded with a weight, but still worth seeing move. */
 export const MOVING = new Set<Gear>(["ropes", "skip", "tyre", "hammer", "wheel", "foam", "gymball", "bike", "treadmill", "stairs", "elliptical", "body"]);
 const KIT: Partial<Record<Gear, string>> = { body: "Just you", ropes: "Keep the waves going", skip: "Small, quick jumps", tyre: "Drive with your legs", hammer: "Swing from both sides", wheel: "Roll out slowly", foam: "Slow, steady pressure", gymball: "Keep your middle tight", bike: "Find your rhythm", treadmill: "Tall and relaxed", stairs: "Whole foot on each step", elliptical: "Smooth, even strides" };
 /** One dumbbell or a pair. */
+/** A machine that takes some of your weight for you, so more of it makes the exercise easier. */
+export const helped = ({ equipment = "", name = "" }: { equipment?: string; name?: string }) => /leverage/i.test(equipment) && /\bassisted\b/i.test(name);
 export const oneHanded = (name = "") => /one[- ]arm|single|goblet|concentration|pullover|alternat.*one|unilateral|kickback/i.test(name);
 
 const PLATES: Record<UnitSystem, number[]> = { metric: [25, 20, 15, 10, 5, 2.5, 1.25], imperial: [45, 35, 25, 10, 5, 2.5] };
@@ -65,8 +61,8 @@ export function loadWords(gear: Gear, weight: number, units: UnitSystem, name = 
     if (!load.plates.length) return { rest: `${gear === "smith" ? weight > 0 ? "Smaller than the lightest plates" : "Set the plates. The bar isn't counted." : `Just the empty ${kind}`}${gear === "smith" ? "" : missing}` };
     return { strong: load.plates.join(" + "), rest: `on each side${missing}` };
   }
-  if (!(weight > 0)) return { rest: { dumbbell: "Set the weight of one dumbbell.", kettlebell: "Pick your kettlebell.", stack: "Set where the pin goes.", machine: "Set the weight on the machine.", sled: "Set the plates on the sled.", ball: "Pick your ball.", band: "Set the pull, if your band says.", plate: "Set the weight you're adding." }[gear as "dumbbell"] };
+  if (!(weight > 0)) return { rest: { dumbbell: "Set the weight of one dumbbell.", kettlebell: "Pick your kettlebell.", stack: "Set where the pin goes.", machine: helped({ equipment: "leverage", name }) ? "Set how much help you want." : "Set the weight on the machine.", sled: "Set the plates on the sled.", ball: "Pick your ball.", band: "Set the pull, if your band says.", plate: "Set the weight you're adding." }[gear as "dumbbell"] };
   const strong = `${weight} ${unit}`;
-  return gear === "dumbbell" ? { strong, rest: oneHanded(name) ? "in one hand" : "in each hand" } : gear === "kettlebell" ? { strong, rest: "kettlebell" } : gear === "stack" ? { strong, rest: "on the pin" } : gear === "machine" ? { strong, rest: "on the machine" } : gear === "sled" ? { strong: plateList(weight, units).plates.join(" + ") || strong, rest: "on the sled" }
+  return gear === "dumbbell" ? { strong, rest: oneHanded(name) ? "in one hand" : "in each hand" } : gear === "kettlebell" ? { strong, rest: "kettlebell" } : gear === "stack" ? { strong, rest: "on the pin" } : gear === "machine" ? { strong, rest: helped({ equipment: "leverage", name }) ? "of help. Less is harder." : "on the machine" } : gear === "sled" ? { strong: plateList(weight, units).plates.join(" + ") || strong, rest: "on the sled" }
     : gear === "ball" ? { strong, rest: "medicine ball" } : gear === "band" ? { strong, rest: "of pull" } : { strong, rest: "added" };
 }

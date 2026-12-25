@@ -1,4 +1,5 @@
 import type { PlanExercise } from "@/lib/training";
+import { EXTRA, NEEDS, type Move } from "./extra-exercises";
 
 /**
  * Workouts anyone can start with one tap. Everything needed to do them is in here, so they open without a signal and cost no searches.
@@ -8,8 +9,8 @@ export type Level = "easy" | "medium" | "hard";
 export const LEVELS: [Level, string, string][] = [["easy", "Easy", "New to it, or taking it lighter"], ["medium", "Medium", "You know the moves"], ["hard", "Hard", "Bring everything"]];
 export interface ReadyWorkout { id: string; area: string; level: Level; name: string; line: string; exercises: PlanExercise[] }
 
-type Move = [name: string, part: string, target: string, gear: string, steps: string, photo?: string | null];
 const M: Record<string, Move> = {
+  ...EXTRA,
   // Chest
   wallPush: ["Wall push-up", "chest", "chest", "body weight", "Stand an arm's length from a wall, hands at chest height.|Bend your elbows until your nose is close to the wall.|Push away in one straight line, heels to head.", "push-up (wall)"],
   kneePush: ["Knee push-up", "chest", "chest", "body weight", "Kneel with your hands a little wider than your shoulders.|Lower your chest between your hands, hips in line.|Push the floor away until your arms are straight.", "kneeling push-up (male)"],
@@ -173,6 +174,10 @@ export const AREAS: { id: string; name: string; tone: string; plans: Record<Leve
     easy: ["Find your feet", "Stairs will feel shorter by Friday", [["chairSquat", 3, 10, 45], ["bridge", 3, 12, 45], ["split", 2, 8, 60], ["calf", 3, 15, 30]]],
     medium: ["Strong stairs", "A proper leg day you can still walk away from", [["squat", 4, 8, 120], ["dbRdl", 3, 10, 90], ["legPress", 3, 12, 90], ["lunge", 3, 12, 75], ["legCurl", 3, 12, 60], ["machineCalf", 4, 15, 45]]],
     hard: ["No excuses", "The one people skip. Not you", [["squat", 5, 5, 180], ["rdl", 4, 8, 120], ["hack", 4, 10, 120], ["bulgarian", 3, 10, 90], ["legExt", 3, 15, 60], ["seatCurl", 3, 12, 60], ["seatCalf", 4, 15, 45], ["jumpSquat", 3, 10, 60]]] } },
+  { id: "hamstrings", name: "Hamstrings", tone: "violet", plans: {
+    easy: ["Back of the leg", "The half of your legs you can't see in the mirror", [["bridge", 3, 12, 45], ["bandCurl", 3, 12, 45], ["walkout", 2, 6, 60], ["ham", 1, "20s each", 10]]],
+    medium: ["Hinge and curl", "One big lift, then curl until they shake", [["rdl", 4, 8, 120], ["legCurl", 3, 12, 75], ["slRdl", 3, 10, 60], ["slideCurl", 3, 10, 60], ["longBridge", 3, "30s", 45]]],
+    hard: ["Bulletproof", "Sprinters and footballers swear by the second one", [["rdl", 5, 5, 180], ["nordic", 4, 5, 120], ["seatCurl", 4, 10, 75], ["slRdl", 3, 10, 75], ["swing", 3, 15, 60], ["ballCurl", 3, 12, 60], ["slBridge", 3, 12, 45]]] } },
   { id: "core", name: "Core", tone: "amber", plans: {
     easy: ["Switch it on", "Wake up the muscles that hold you up", [["dead", 3, 10, 30], ["crunch", 3, 12, 30], ["march", 2, 12, 30], ["plank", 3, "20s", 30]]],
     medium: ["Middle ground", "Holds, twists and a fast finish", [["plank", 3, "40s", 30], ["twist", 3, 20, 30], ["reverse", 3, 12, 30], ["sidePlank", 2, "20s each", 30], ["climber", 3, "30s", 30]]],
@@ -181,6 +186,10 @@ export const AREAS: { id: string; name: string; tone: string; plans: Record<Leve
     easy: ["Warm and moving", "You should still be able to talk", [["incWalk", 1, "300s", 60], ["step", 3, "40s", 20], ["knee", 3, 12, 30], ["bike", 1, "300s", 0]]],
     medium: ["Skip and sweat", "Short bursts, short rests", [["skip", 4, "45s", 30], ["star", 3, "30s", 20], ["highKnee", 3, "30s", 20], ["skater", 3, "30s", 20], ["swing", 3, 15, 45], ["climber", 3, "30s", 30]]],
     hard: ["Lungs of steel", "Leave a puddle", [["burpee", 4, 12, 45], ["ropes", 4, "30s", 30], ["slam", 3, 12, 45], ["skip", 3, "60s", 30], ["tire", 3, 8, 60], ["thruster", 3, 12, 60], ["bear", 3, "30s", 30], ["bikeSprint", 5, "30s", 60]]] } },
+  { id: "plyo", name: "Plyometrics", tone: "amber", plans: {
+    easy: ["Learn to land", "Quiet feet first, height later", [["pogo", 3, "20s", 40], ["stick", 3, 5, 60], ["lineHop", 3, "20s", 40], ["powerSkip", 2, "30s", 45]]],
+    medium: ["Spring loaded", "Few reps, full power, proper rests", [["boxJump", 4, 5, 90], ["broadJump", 3, 5, 90], ["bound", 3, 10, 75], ["splitJump", 3, 10, 75], ["jumpReach", 3, 6, 60]]],
+    hard: ["Off the ground", "For legs that already jump every week", [["depthJump", 4, 5, 120], ["tuckJump", 4, 6, 90], ["broadJump", 4, 5, 90], ["singleHop", 3, 8, 75], ["clap", 3, 8, 75], ["slam", 3, 12, 60], ["jumpSquat", 3, 10, 75]]] } },
   { id: "stretch", name: "Stretch", tone: "violet", plans: {
     easy: ["Desk undo", "Five minutes to undo a day of sitting", [["neck", 1, "20s each", 10], ["sideBend", 1, "20s each", 10], ["chestOpen", 2, "20s", 10], ["ham", 1, "20s each", 10]]],
     medium: ["Rest day reset", "For the day after a heavy one", [["calfWall", 1, "30s each", 10], ["runner", 1, "30s each", 10], ["ham", 1, "30s each", 10], ["gluteSit", 1, "30s each", 10], ["lat", 1, "30s each", 10], ["lowBack", 2, "30s", 10]]],
@@ -198,6 +207,6 @@ const exercise = ([key, sets, count, restSeconds]: Line): PlanExercise => {
 export const READY: ReadyWorkout[] = AREAS.flatMap(({ id: area, plans }) => LEVELS.map(([level]) => { const [name, line, moves] = plans[level]; return { id: `ready-${area}-${level}`, area, level, name, line, exercises: moves.map(exercise) }; }));
 export const readyWorkout = (id?: string) => READY.find(workout => workout.id === id);
 
-const GEAR: Record<string, string> = { "leverage machine": "machines", "sled machine": "machines", dumbbell: "dumbbells", barbell: "barbell", "ez barbell": "EZ bar", "trap bar": "trap bar", cable: "cables", kettlebell: "kettlebells", band: "band", weighted: "plate", "wheel roller": "ab wheel", "medicine ball": "medicine ball", rope: "skipping rope", "battle ropes": "battle ropes", tire: "tyre", treadmill: "treadmill", "stationary bike": "bike" };
+const GEAR: Record<string, string> = { "leverage machine": "machines", "sled machine": "machines", dumbbell: "dumbbells", barbell: "barbell", "ez barbell": "EZ bar", "trap bar": "trap bar", cable: "cables", kettlebell: "kettlebells", band: "band", "stability ball": "exercise ball", weighted: "plate", "wheel roller": "ab wheel", "medicine ball": "medicine ball", rope: "skipping rope", "battle ropes": "battle ropes", tire: "tyre", treadmill: "treadmill", "stationary bike": "bike" };
 /** What to have ready before starting, in the order it is used. */
-export const gearNeeded = (exercises: { equipment?: string }[]) => [...new Set(exercises.flatMap(item => GEAR[item.equipment ?? ""] ?? []))];
+export const gearNeeded = (exercises: { id?: string; equipment?: string }[]) => [...new Set(exercises.flatMap(item => [GEAR[item.equipment ?? ""], NEEDS[(item.id ?? "").replace(/^(ready|fitx)-/, "")]].filter(Boolean)))];

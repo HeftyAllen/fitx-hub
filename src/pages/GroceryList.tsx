@@ -3,6 +3,7 @@ import { CalendarDays, Check, ChevronRight, Loader2, Minus, Plus, ScanBarcode, S
 import { toast } from "sonner";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
+import SuggestInput, { type Suggestion } from "@/components/member/SuggestInput";
 import ProductScan from "@/components/nutrition/ProductScan";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,7 +13,8 @@ import { db } from "@/lib/firebase";
 import { addOrRaise, addPlanToGrocery, AISLES, clearChecked, GROCERY_CATEGORIES, listUsual, removeGrocery, toggleGrocery, updateGrocery, watchGrocery, type GroceryItem, type Usual } from "@/lib/grocery";
 import { basket, costOf, loadPrices, priceKey, savePrice, type Book } from "@/lib/grocery-costs";
 import { about, findStaple, PRICE_MONTH, PRICE_SOURCE, rand } from "@/lib/sa-prices";
-import { findProducts, readEntry, type ShopProduct } from "@/lib/sa-products";
+import { findMatches, index } from "@/lib/match";
+import { findProducts, readEntry } from "@/lib/sa-products";
 import { countOf } from "@/lib/units";
 
 const field = "w-full rounded-xl border border-border bg-secondary px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-primary/50";
@@ -21,30 +23,26 @@ const title = (item: Pick<GroceryItem, "name" | "brand">) => item.brand && !item
 const failed = () => toast.error("That could not be saved. Check your connection and try again.");
 const money = (text: string) => { const value = Number(text.replace(/[^\d.,]/g, "").replace(",", ".")); return Number.isFinite(value) && value > 0 ? value : undefined; };
 
-/** One box for everything: type a few letters, "2 milk" or "500g mince". */
-function AddBox({ onAdd, onScan, canScan }: { onAdd: (item: Omit<GroceryItem, "id" | "createdAt">) => void; onScan: () => void; canScan: boolean }) {
-  const [text, setText] = useState(""), [picked, setPicked] = useState(-1), [open, setOpen] = useState(false), input = useRef<HTMLInputElement>(null);
-  const entry = useMemo(() => readEntry(text), [text]), matches = useMemo(() => entry.name.length > 1 ? findProducts(entry.name) : [], [entry.name]);
-  const finish = (item: Omit<GroceryItem, "id" | "createdAt">) => { onAdd(item); setText(""); setPicked(-1); setOpen(false); input.current?.focus(); };
-  const choose = (product: ShopProduct) => finish({ name: product.name, brand: product.brand, qty: entry.size ?? product.size, category: product.category, count: entry.count, checked: false, source: "manual" });
+/** One box for everything: type a few letters, "2 milk" or "500g mince". What this member buys often comes first. */
+function AddBox({ onAdd, onScan, canScan, usual }: { onAdd: (item: Omit<GroceryItem, "id" | "createdAt">) => void; onScan: () => void; canScan: boolean; usual: Usual[] }) {
+  const [text, setText] = useState(""), input = useRef<HTMLInputElement>(null), known = useMemo(() => index(usual, item => title(item), item => -Math.min(item.times, 9) / 10), [usual]);
+  const entry = useMemo(() => readEntry(text), [text]), often = useMemo(() => findMatches(entry.name, known, 3), [entry.name, known]);
+  const matches = useMemo(() => { const seen = new Set(often.map(item => title(item).toLowerCase())); return entry.name.length > 1 ? findProducts(entry.name).filter(product => !seen.has(title(product).toLowerCase())) : []; }, [entry.name, often]);
+  const finish = (item: Omit<GroceryItem, "id" | "createdAt">) => { onAdd(item); setText(""); input.current?.focus(); };
   const typed = () => { if (entry.name) finish({ name: entry.name.slice(0, 120), qty: entry.size, category: findStaple(entry.name)?.category ?? matches[0]?.category ?? "other", count: entry.count, checked: false, source: "manual" }); };
-  const list = open && entry.name.length > 1;
+  const option = (item: { name: string; brand?: string; category?: string }, size: string | undefined, mine: boolean): Suggestion => {
+    const qty = entry.size ?? size, category = item.category ?? "other", cost = costOf({ ...item, category, qty, checked: false, source: "manual" });
+    return { id: `${mine}${item.brand}${item.name}${size}`, icon: AISLES[category]?.emoji, label: title(item), note: [entry.count > 1 ? `${entry.count} × ${qty ?? ""}`.trim() : qty, mine && "you buy this often"].filter(Boolean).join(", "), end: cost ? `~${rand(cost.each * entry.count)}` : undefined,
+      pick: () => finish({ name: item.name, ...(item.brand ? { brand: item.brand } : {}), qty, category, count: entry.count, checked: false, source: "manual" }) };
+  };
+  const options = [...often.map(item => option(item, item.qty, true)), ...matches.map(product => option(product, product.size, false))].slice(0, 7);
   return <div className="relative z-20">
-    <form onSubmit={event => { event.preventDefault(); if (list && picked >= 0 && matches[picked]) choose(matches[picked]); else typed(); }} className="flex gap-2">
-      <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input ref={input} value={text} role="combobox" aria-expanded={list && matches.length > 0} aria-controls="grocery-matches" aria-autocomplete="list" aria-activedescendant={list && picked >= 0 ? `grocery-match-${picked}` : undefined} aria-label="Add an item" autoComplete="off" enterKeyHint="done" maxLength={140}
-          placeholder="Milk, 2 bread…" className={`${field} !py-3.5 !pl-11`}
-          onChange={event => { setText(event.target.value); setPicked(-1); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
-          onKeyDown={event => { if (event.key === "ArrowDown" && matches.length) { event.preventDefault(); setPicked(value => (value + 1) % matches.length); } else if (event.key === "ArrowUp" && matches.length) { event.preventDefault(); setPicked(value => value <= 0 ? matches.length - 1 : value - 1); } else if (event.key === "Escape") setOpen(false); }} /></div>
+    <form onSubmit={event => { event.preventDefault(); typed(); }} className="relative flex gap-2">
+      <div className="min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <SuggestInput inputRef={input} label="Add an item" value={text} typed={entry.name} onChange={setText} options={options} enterKeyHint="done" maxLength={140} placeholder="Milk, 2 bread…" className={`${field} !py-3.5 !pl-11`} /></div>
       <button type="submit" disabled={!entry.name} aria-label="Add" className="member-action !px-4"><Plus size={18} /></button>
       {canScan && <button type="button" onClick={onScan} aria-label="Scan a barcode" className="member-action secondary !px-4"><ScanBarcode size={19} /></button>}
     </form>
-    {list && matches.length > 0 && <ul id="grocery-matches" role="listbox" aria-label="Matching products" className="absolute inset-x-0 top-full mt-2 max-h-80 overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-2xl">
-      {matches.map((product, index) => { const cost = costOf({ ...product, qty: entry.size ?? product.size, checked: false, source: "manual" }); return <li key={`${product.brand}${product.name}${product.size}`} id={`grocery-match-${index}`} role="option" aria-selected={picked === index}>
-        <button type="button" tabIndex={-1} onMouseDown={event => event.preventDefault()} onClick={() => choose(product)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${picked === index ? "bg-secondary" : "hover:bg-secondary"}`}>
-          <span aria-hidden="true" className="text-xl">{AISLES[product.category]?.emoji}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{title(product)}</span><span className="block text-xs text-muted-foreground">{entry.count > 1 ? `${entry.count} × ` : ""}{entry.size ?? product.size}</span></span>
-          {cost && <span className="text-sm tabular-nums text-muted-foreground">~{rand(cost.each * entry.count)}</span>}</button></li>; })}
-    </ul>}
   </div>;
 }
 
@@ -121,7 +119,7 @@ export default function GroceryList() {
     <MemberPageHeader eyebrow="Plan, shop, tick" title="Your grocery list" description="Type a few letters and pick a South African product. FitX sorts it by aisle and estimates the cost." actions={<>
       {getAccess("mealPlanner").state === "allowed" && <button onClick={addPlan} disabled={adding} className="member-action">{adding ? <Loader2 size={15} className="animate-spin" /> : <CalendarDays size={15} />}Add this week's meals</button>}
       {open.length > 0 && <button onClick={share} className="member-action secondary"><Share2 size={15} />Share</button>}</>} />
-    <AddBox onAdd={add} onScan={() => setScan(true)} canScan={getAccess("barcode").state === "allowed"} />
+    <AddBox usual={usual} onAdd={add} onScan={() => setScan(true)} canScan={getAccess("barcode").state === "allowed"} />
     {again.length > 0 && <section aria-label="Buy again"><h2 className="mb-2 text-sm font-semibold text-muted-foreground">Buy again</h2><div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">{again.map(item => <button key={`${item.brand}${item.name}${item.qty}`} type="button" onClick={() => add({ name: item.name, brand: item.brand, qty: item.qty, category: item.category, checked: false, source: "manual" })} className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-sm font-medium hover:border-primary"><Plus size={14} className="text-primary" />{title(item)}</button>)}</div></section>}
     {items.length > 0 && <section aria-label="Estimated cost" className="member-card p-5">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-muted-foreground">Your basket</p><p className="mt-1 text-3xl font-extrabold tracking-tight">{about(sums.total).replace("about", "About")}</p></div>

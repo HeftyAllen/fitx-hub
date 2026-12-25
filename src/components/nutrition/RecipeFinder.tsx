@@ -13,6 +13,9 @@ import { addOrRaise, listGrocery } from "@/lib/grocery";
 import { shoppingList, toDish } from "@/lib/meal-builder";
 import { activeFilters, NO_FILTERS, QUICK_IDEAS, recipeQuery, type RecipeFilters } from "@/lib/recipe-filters";
 import { countOf } from "@/lib/units";
+import SuggestInput, { type Suggestion } from "@/components/member/SuggestInput";
+import { isWholeDish, suggestDishes } from "@/lib/food-words";
+import { findMatches, index } from "@/lib/match";
 
 export type LogRecipe = (recipe: any, meal: string) => Promise<boolean>;
 const amount = (recipe: any, name: string) => Math.round(recipe?.nutrition?.nutrients?.find((item: any) => item.name === name)?.amount || 0);
@@ -92,9 +95,14 @@ export default function RecipeFinder({ onLog, caloriesLeft }: { onLog: LogRecipe
   const matches = (idea: Partial<RecipeFilters>) => Object.entries(idea).every(([key, value]) => filters[key as keyof RecipeFilters] === value);
   const list: any[] = view === "saved" ? saved ?? [] : data?.results ?? [], limited = (error as Error | null)?.message === "DAILY_LIMIT_REACHED";
   const isSaved = (recipe: any) => !!saved?.some(item => item.id === recipe.id);
+  // Looks by itself once a whole dish is typed. Half a word only gets suggestions, because there are only so many recipe searches a day.
+  useEffect(() => { const typed = text.trim(); if (typed.toLowerCase() === filters.query.toLowerCase() || !isWholeDish(typed)) return; const wait = setTimeout(() => change({ query: typed }), 700); return () => clearTimeout(wait); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const known = useMemo(() => index(saved ?? [], (recipe: any) => String(recipe.title ?? "")), [saved]);
+  const options: Suggestion[] = text.trim().length < 2 ? [] : [...findMatches(text, known, 2).map((recipe: any) => ({ id: `saved-${recipe.id}`, label: recipe.title, note: "In your saved recipes", icon: <Bookmark size={18} />, pick: () => setSelected(recipe) })),
+    ...suggestDishes(text).map(dish => ({ id: dish, label: dish, icon: <Search size={17} />, pick: () => { setText(dish); change({ query: dish }); } }))];
   return <div className="space-y-5">
     <form role="search" onSubmit={event => { event.preventDefault(); change({ query: text.trim() }); (document.activeElement as HTMLElement)?.blur(); }} className="flex gap-2">
-      <div className="relative min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={text} onChange={event => setText(event.target.value)} enterKeyHint="search" aria-label="Search recipes" placeholder="What do you feel like?" className={`${field} !rounded-2xl !py-3.5 !pl-11 !pr-11`} />
+      <div className="relative z-20 min-w-0 flex-1"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" /><SuggestInput label="Search recipes" value={text} onChange={setText} options={options} enterKeyHint="search" placeholder="What do you feel like?" className={`${field} !rounded-2xl !py-3.5 !pl-11 !pr-11`} />
         {text && <button type="button" aria-label="Clear search" onClick={() => { setText(""); change({ query: "" }); }} className="absolute right-1.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center text-muted-foreground"><X size={17} /></button>}</div>
       <button type="submit" className="member-action !hidden sm:!inline-flex">Search</button>
       <button type="button" aria-expanded={panel} aria-controls="recipe-filters" aria-label="Filters" onClick={() => setPanel(open => !open)} className="member-action secondary"><SlidersHorizontal size={16} /><span className="hidden sm:inline">Filters</span>{chips.length > 0 && <span aria-label={`${chips.length} on`} className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs text-primary-foreground">{chips.length}</span>}</button>

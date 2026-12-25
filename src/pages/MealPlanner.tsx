@@ -12,6 +12,12 @@ import { collection, doc, onSnapshot, setDoc } from "@/lib/data/firestore";
 import { cellKey, changeCell, mealsForDay, PLAN_DAYS as DAYS, PLAN_MEALS as MEALS, weekKey, type GeneratedDay, type PlanMeal as Meal, type WeekCells } from "@/lib/meal-plan";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import SuggestInput, { type Suggestion } from "@/components/member/SuggestInput";
+import { searchFoods } from "@/lib/fatsecret";
+import { kcalOf, suggestDishes, suggestFoods } from "@/lib/food-words";
+import { findMatches, index } from "@/lib/match";
+import { getRecentFoods } from "@/lib/spoonacular";
 
 export default function MealPlanner() {
   const { user } = useAuth();
@@ -54,6 +60,19 @@ export default function MealPlanner() {
     if (navigator.onLine) await write;
     else write.catch(() => toast.error("A meal plan change could not sync. Please check your week."));
   };
+
+  // What a meal could be: things planned, saved or eaten before, then the food list with its calories, then plain dish names.
+  const [saved, setSaved] = useState<{ title: string; kcal?: number }[]>([]), [asked, setAsked] = useState("");
+  useEffect(() => { if (!user || !editing) return; return onSnapshot(collection(db, "users", user.uid, "savedRecipes"), snap => setSaved(snap.docs.map(item => item.data()).filter(item => item.title).map(item => ({ title: String(item.title), kcal: Math.round(item.nutrition?.nutrients?.find((row: { name?: string }) => row.name === "Calories")?.amount ?? 0) || undefined }))), () => setSaved([])); }, [user, editing]);
+  useEffect(() => { const wait = setTimeout(() => setAsked(editing && title.trim().length > 2 ? title.trim() : ""), 400); return () => clearTimeout(wait); }, [title, editing]);
+  const { data: foods } = useQuery({ queryKey: ["fs-search", asked], queryFn: () => searchFoods(asked), enabled: !!asked, staleTime: 5 * 60_000, retry: false });
+  const mine = useMemo(() => { const seen = new Set<string>(), list = [...Object.values(shown).map(({ cell }) => ({ title: cell.title, kcal: cell.calories, note: "On this week's plan" })), ...saved.map(item => ({ ...item, note: "Saved recipe" })), ...getRecentFoods(user?.uid ?? null, 50).map(food => ({ title: food.name, kcal: food.calories || undefined, note: "You had this before" }))];
+    return index(list.filter(item => { const key = item.title.trim().toLowerCase(); return key && !seen.has(key) && !!seen.add(key); }), item => item.title); }, [shown, saved, user]);
+  const options = useMemo<Suggestion[]>(() => {
+    const typed = title.trim().toLowerCase(), seen = new Set([typed]); if (typed.length < 2) return [];
+    const rows = [...findMatches(title, mine, 3), ...(asked.toLowerCase() === typed ? foods ?? [] : []).slice(0, 3).map(food => ({ title: food.brand_name ? `${food.brand_name} ${food.food_name}` : food.food_name, kcal: kcalOf(food.food_description), note: food.food_description?.split(" - ")[0] })), ...[...suggestDishes(title, 3), ...suggestFoods(title, 3)].map(name => ({ title: name, kcal: undefined, note: undefined }))];
+    return rows.filter(row => { const key = row.title.trim().toLowerCase(); return !seen.has(key) && !!seen.add(key); }).slice(0, 6).map(row => ({ id: row.title, label: row.title, note: row.note, end: row.kcal ? `${row.kcal} kcal` : undefined, pick: () => { setTitle(row.title); if (row.kcal) setCal(String(row.kcal)); } }));
+  }, [title, mine, foods, asked]);
 
   const openEditor = (day: string, meal: Meal) => {
     const cell = shown[cellKey(day, meal)]?.cell;
@@ -140,14 +159,14 @@ export default function MealPlanner() {
 
       <ConfirmDialog open={clearing} onOpenChange={setClearing} danger title="Clear this week?" description="Every meal this week is removed from your planner and calendar." confirm="Clear week" cancel="Keep them" onConfirm={() => void clearWeek()} />
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm rounded-3xl">
           <DialogHeader>
             <DialogTitle>{editing?.meal} · {editing?.day}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div>
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Meal name</label>
-              <input aria-label="Meal name" value={title} onChange={e => setTitle(e.target.value)} autoFocus
+              <SuggestInput inline label="Meal name" value={title} onChange={setTitle} options={options} autoFocus maxLength={120}
                 placeholder="e.g. Chicken & rice"
                 className="w-full px-3 py-2.5 rounded-xl bg-secondary text-sm focus:outline-none focus:ring-1 focus:ring-primary/50" />
             </div>

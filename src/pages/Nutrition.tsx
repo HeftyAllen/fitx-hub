@@ -13,7 +13,7 @@ import {
   type RecentFood,
 } from "@/lib/spoonacular";
 import {
-  searchFoods, autocompleteFoods, getFood,   scaleServing, type FsServing, type FsSearchHit,
+  searchFoods, getFood,   scaleServing, type FsServing, type FsSearchHit,
 } from "@/lib/fatsecret";
 import {
   Search, Plus, X, Clock, ChevronDown, ChevronUp,   UtensilsCrossed, Loader2,
@@ -21,6 +21,8 @@ import {
   ScanBarcode, History, Copy, Sparkles,   AlertCircle, ShoppingCart, Tag,
 } from "lucide-react";
 import { toast } from "sonner";
+import { suggestFoods } from "@/lib/food-words";
+import { findMatches, index } from "@/lib/match";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import {
@@ -265,13 +267,9 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
     return () => clearTimeout(t);
   }, [query]);
 
-  // Autocomplete: short queries get FatSecret suggestions.
-  const { data: suggestions } = useQuery({
-    queryKey: ["fs-auto", debouncedQ],
-    queryFn: () => autocompleteFoods(debouncedQ),
-    enabled: debouncedQ.length >= 2 && debouncedQ.length < 4,
-    staleTime: 60_000,
-  });
+  // Endings for what is being typed, and foods this member had before. Both come from the device, so they are instant.
+  const typed = query.trim(), endings = useMemo(() => suggestFoods(typed, 5).filter(food => food.toLowerCase() !== typed.toLowerCase()), [typed]);
+  const had = useMemo(() => typed ? findMatches(typed, index(getRecentFoods(uid, 50), food => food.name), 3) : [], [typed, uid]);
 
   // Full search.
   const { data: hits, isLoading, error } = useQuery({
@@ -281,6 +279,11 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
     staleTime: 5 * 60_000,
     retry: 1,
   });
+
+  // Half a word or a spelling slip finds nothing by itself, so look for what it was most likely going to be.
+  const guess = hits?.length === 0 && debouncedQ === typed ? endings[0] : undefined;
+  const { data: guessed, isLoading: guessing } = useQuery({ queryKey: ["fs-search", guess], queryFn: () => searchFoods(guess!), enabled: !!guess, staleTime: 5 * 60_000, retry: 1 });
+  const found = hits?.length ? hits : guess ? guessed : hits;
 
   const addRecent = (r: RecentFood) => {
     onAdd({
@@ -295,8 +298,8 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden">
-        <DialogHeader className="px-5 pt-5 pb-3">
+      <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden rounded-3xl">
+        <DialogHeader className="px-5 pt-5 pb-3 text-left">
           <DialogTitle className="flex items-center gap-2">
             <Search size={16} className="text-primary" /> Add food to {meal}
           </DialogTitle>
@@ -308,19 +311,15 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
         <div className="px-5 pb-3">
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input ref={inputRef} type="text"
+            <input ref={inputRef} type="text" aria-label="Search foods" autoComplete="off" enterKeyHint="search"
               placeholder="Banana, chicken breast, pap…" value={query}
               onChange={e => setQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-secondary text-sm focus:outline-none focus:ring-1 focus:ring-primary/50" />
           </div>
-          {suggestions && suggestions.length > 0 && hits && hits.length === 0 && (
-            <div className="flex gap-1.5 flex-wrap mt-2">
-              {suggestions.slice(0, 6).map(s => (
-                <button key={s} onClick={() => setQuery(s)}
-                  className="px-2.5 py-1 rounded-full text-[11px] bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground capitalize">
-                  {s}
-                </button>
-              ))}
+          {!pending && !own && endings.length > 0 && (
+            <div role="group" aria-label="Suggestions" className="scrollbar-hide -mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
+              {endings.map(food => <button key={food} type="button" onClick={() => { setQuery(food); setDebouncedQ(food); inputRef.current?.focus(); }}
+                className="min-h-11 shrink-0 rounded-full bg-secondary px-4 text-sm font-medium hover:bg-secondary/70">{food}</button>)}
             </div>
           )}
         </div>
@@ -337,12 +336,12 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
           <OwnFood name={query} mealId={mealId} onBack={() => setOwn(false)} onAdd={food => { onAdd(food); onClose(); }} />
         ) : (<>
           <div className="max-h-[50vh] overflow-y-auto border-t border-border">
-            {!debouncedQ && recent.length > 0 && (
+            {(typed ? had : recent).length > 0 && (
               <div className="p-2">
                 <p className="px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <History size={10} /> Recent foods
+                  <History size={10} /> {typed ? "You had this before" : "Recent foods"}
                 </p>
-                {recent.map(r => (
+                {(typed ? had : recent).map(r => (
                   <button key={r.id} onClick={() => addRecent(r)}
                     className="w-full flex items-center gap-3 px-3 py-2 hover:bg-secondary/60 transition-colors text-left rounded-xl">
                     <div className="w-7 h-7 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0 overflow-hidden">
@@ -358,13 +357,13 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
               </div>
             )}
 
-            {!debouncedQ && recent.length === 0 && (
+            {!typed && recent.length === 0 && (
               <div className="py-10 text-center text-muted-foreground text-xs">
                 Start typing — try "banana", "chicken breast" or a brand name.
               </div>
             )}
 
-            {isLoading && (
+            {(isLoading || (guess && guessing)) && (
               <div className="flex items-center justify-center py-6"><Loader2 size={18} className="animate-spin text-primary" /></div>
             )}
 
@@ -376,7 +375,8 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
               </div>
             )}
 
-            {hits?.map((item) => (
+            {!!guess && !!guessed?.length && <p className="px-4 pb-1 pt-3 text-sm text-muted-foreground">Showing “{guess}”</p>}
+            {found?.map((item) => (
               <button key={item.food_id} onClick={() => setPending(item)}
                 className="w-full flex items-start gap-3 px-4 py-3 hover:bg-secondary/60 transition-colors text-left border-b border-border/40 last:border-0">
                 <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0">
@@ -397,7 +397,7 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
               </button>
             ))}
 
-            {debouncedQ && !isLoading && !error && hits?.length === 0 && (
+            {debouncedQ && !isLoading && !guessing && !error && found?.length === 0 && (
               <div className="py-8 text-center text-muted-foreground text-sm">Nothing found for “{debouncedQ}”. Add it yourself below.</div>
             )}
           </div>

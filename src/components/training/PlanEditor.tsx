@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +8,9 @@ import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { logActivity } from "@/lib/activity";
 import { withTiming } from "@/lib/holds";
 import { countOf } from "@/lib/units";
-import { BODY_PARTS, createPlan, DAYS, EQUIPMENT, scheduleInCalendar, toPlanExercise, updatePlan, type PlanExercise, type WorkoutPlan } from "@/lib/training";
+import SuggestInput from "@/components/member/SuggestInput";
+import { exerciseNames, suggestExercises, tidy } from "@/lib/exercise-finder";
+import { OWN_MUSCLES, ownMuscle, createPlan, DAYS, EQUIPMENT, gearId, scheduleInCalendar, toPlanExercise, updatePlan, type PlanExercise, type WorkoutPlan } from "@/lib/training";
 import ExerciseBrowser from "./ExerciseBrowser";
 import ExercisePicture from "./ExercisePicture";
 import CountBy from "./CountBy";
@@ -15,10 +18,11 @@ import NumberBox from "./NumberBox";
 
 const field = "w-full rounded-2xl border border-border bg-secondary px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50";
 function OwnExercise({ onAdd }: { onAdd: (exercise: PlanExercise) => void }) {
-  const [name, setName] = useState(""), [part, setPart] = useState("chest"), [gear, setGear] = useState("body weight");
-  return <form className="space-y-3" onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (name.trim()) onAdd(toPlanExercise({ id: `custom-${Date.now()}`, name: name.trim(), bodyPart: part, target: part, equipment: gear })); }}>
-    <label className="block space-y-1.5 text-sm font-medium">Exercise name<input className={field} value={name} maxLength={80} required autoFocus onChange={event => setName(event.target.value)} placeholder="Sled push" /></label>
-    <div className="grid grid-cols-2 gap-3"><label className="space-y-1.5 text-sm font-medium">Muscle<select className={field} value={part} onChange={event => setPart(event.target.value)}>{BODY_PARTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+  const [name, setName] = useState(""), [muscle, setMuscle] = useState("Chest"), [gear, setGear] = useState("body weight"), { data: names } = useQuery({ queryKey: ["exercise-names"], queryFn: exerciseNames, staleTime: Infinity, gcTime: Infinity, retry: 1 });
+  const [, bodyPart, target] = OWN_MUSCLES.find(row => row[0] === muscle)!, options = suggestExercises(name, names, 5).filter(row => row.name !== name.trim().toLowerCase()).map(row => ({ id: row.name, label: tidy(row.name), note: [row.target, row.gear].join(", "), pick: () => { setName(row.name[0].toUpperCase() + row.name.slice(1)); setMuscle(ownMuscle({ bodyPart: row.part, target: row.target })); if (EQUIPMENT.some(([id]) => id === gearId(row.gear))) setGear(gearId(row.gear)); } }));
+  return <form className="space-y-3" onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (name.trim()) onAdd(toPlanExercise({ id: `custom-${Date.now()}`, name: name.trim(), bodyPart, target, equipment: gear })); }}>
+    <div className="space-y-1.5 text-sm font-medium"><span aria-hidden="true">Exercise name</span><SuggestInput inline label="Exercise name" className={field} value={name} maxLength={80} required autoFocus onChange={setName} options={options} placeholder="Sled push" /></div>
+    <div className="grid grid-cols-2 gap-3"><label className="space-y-1.5 text-sm font-medium">Muscle<select className={field} value={muscle} onChange={event => setMuscle(event.target.value)}>{OWN_MUSCLES.map(([label]) => <option key={label}>{label}</option>)}</select></label>
       <label className="space-y-1.5 text-sm font-medium">Equipment<select className={field} value={gear} onChange={event => setGear(event.target.value)}>{EQUIPMENT.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label></div>
     <button type="submit" className="member-action w-full">Add exercise</button></form>;
 }

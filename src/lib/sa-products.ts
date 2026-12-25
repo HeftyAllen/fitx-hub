@@ -1,3 +1,5 @@
+import { findMatches, index } from "./match";
+
 /** Everyday products and brands on South African shelves, so typing a few letters is enough. `as` names the official price to go by. */
 export interface ShopProduct { name: string; brand?: string; size: string; category: string }
 const LIST = `
@@ -14,16 +16,9 @@ export const SHOP_PRODUCTS: ShopProduct[] = LIST.trim().split("\n").flatMap(line
   const cut = line.indexOf("|"), category = line.slice(0, cut);
   return line.slice(cut + 1).split(";").map(entry => { const [brand, name, size] = entry.split("|"); return { name, size, category, ...(brand ? { brand } : {}) }; });
 });
-const plain = (text: string) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’.]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const INDEX = SHOP_PRODUCTS.map(product => ({ product, words: plain(`${product.brand ?? ""} ${product.name}`).split(" "), text: plain(`${product.brand ?? ""} ${product.name}`) }));
+const INDEX = index(SHOP_PRODUCTS, product => `${product.brand ?? ""} ${product.name}`, product => product.brand ? 1 : 0);
 /** Every word typed must start a word in the product, so "clo mil" finds Clover milk. Plain, short names come first. */
-export function findProducts(query: string, limit = 7): ShopProduct[] {
-  const typed = plain(query).split(" ").filter(Boolean);
-  if (!typed.length) return [];
-  return INDEX.filter(({ words }) => typed.every(part => words.some(word => word.startsWith(part) || (part.length > 3 && part.endsWith("s") && word.startsWith(part.slice(0, -1))))))
-    .map(row => ({ row, rank: (row.words[0].startsWith(typed[0]) ? 0 : 2) + (row.product.brand ? 1 : 0) + row.text.length / 100 }))
-    .sort((a, b) => a.rank - b.rank).slice(0, limit).map(({ row }) => row.product);
-}
+export const findProducts = (query: string, limit = 7): ShopProduct[] => findMatches(query, INDEX, limit);
 /** Reads what someone types into the add box: "2 milk", "3x bread", "500g mince", "eggs 18". */
 export function readEntry(text: string): { name: string; count: number; size?: string } {
   let rest = text.trim().replace(/\s+/g, " "), count = 1, size: string | undefined;
