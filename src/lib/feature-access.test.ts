@@ -62,7 +62,7 @@ describe("plan split and trial", () => {
   const state = (id: FeatureId, member: MemberAccess, now: number) => resolveFeatureAccess(id, config, member, now).state;
   it("splits features between the plans and respects what an admin turned off or renamed", () => {
     const ids = (plan: PlanId) => planFeatures(config, plan).map(feature => feature.id);
-    expect(ids("free")).toEqual(["training", "nutrition", "progress", "calendar"]);
+    expect(ids("free")).toEqual(["training", "running", "nutrition", "progress", "calendar"]);
     expect(ids("plus")).toEqual(expect.arrayContaining(["recipes", "mealPlanner", "barcode", "grocery", "records"]));
     expect(ids("plus")).not.toContain("library");
     expect(ids("pro")).toEqual(expect.arrayContaining(["library", "community"]));

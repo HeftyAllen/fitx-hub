@@ -21,7 +21,7 @@ beforeEach(async () => {
 
 it("is open on every plan, but only after joining and only while it is switched on", async () => {
   expect(await ask("ann", "me")).toMatchObject({ open: true, joined: true, name: "ANN", unseen: 0 });
-  await add("users/new", {}); expect(await ask("new", "me")).toEqual({ open: true, joined: false }); await expect(ask("new", "feed")).rejects.toMatchObject(no); await expect(ask(null, "feed")).rejects.toMatchObject(no);
+  await add("users/new", {}); expect(await ask("new", "me")).toEqual({ open: true, joined: false, routes: true }); await expect(ask("new", "feed")).rejects.toMatchObject(no); await expect(ask(null, "feed")).rejects.toMatchObject(no);
   await access("disabled"); expect(await ask("ann", "me")).toEqual({ open: false }); await expect(ask("ann", "feed")).rejects.toMatchObject(no); await expect(share("ann")).rejects.toMatchObject(no);
   await access("free"); await add("users/ann", { suspended: true }); await expect(share("ann")).rejects.toMatchObject(no);
 });
@@ -113,4 +113,27 @@ it("adds up the week from people on the board only, and counts new posts from ot
 it("lets a shared workout point at one of the app's own, and nothing else", async () => {
   const workout = (ready: unknown) => share("ann", "", { p_kind: "workout", p_details: { title: "Bench builder", ready } }); await workout("ready-chest-medium"); expect((await ask("ben", "feed"))[0].details.ready).toBe("ready-chest-medium");
   for (const wrong of ["https://evil.example", "ready-chest-extreme", 5]) await expect(workout(wrong)).rejects.toMatchObject(bad);
+});
+const LINE = "??_ibE_ibE", went = { title: "Morning run", sport: "run", distanceM: 5210, seconds: 1684 };
+it("shares a run with its drawing, and nothing that isn't one", async () => {
+  const send = (details: object, who = "ann") => share(who, "", { p_kind: "run", p_details: JSON.stringify(details) });
+  await send({ ...went, climbM: 42, route: LINE }); await send({ ...went, route: LINE, place: true }); await send(went);
+  expect((await ask("ben", "feed"))[2].details).toEqual({ ...went, climbM: 42, route: LINE });
+  for (const wrong of [{ title: "x" }, { ...went, sport: "swim" }, { ...went, route: "has a space" }, { ...went, route: "é????" }, { ...went, route: "?".repeat(1601) }, { ...went, place: true }, { ...went, route: LINE, place: "yes" }, { ...went, distanceM: -5 }, { ...went, distanceM: "far" }, { ...went, home: [1, 2] }, { ...went, sets: 3 }]) await expect(send(wrong)).rejects.toMatchObject(bad);
+  await expect(share("ann", "x", { p_kind: "workout", p_details: JSON.stringify({ title: "Legs", route: LINE }) })).rejects.toMatchObject(bad);
+});
+it("shows who went furthest on foot, only when they asked to be there, and only the distance", async () => {
+  const now = Date.now() * 1000, week = 7 * 864e8, run = (who: string, id: string, distance: number, more: object = {}) => add(`users/${who}/runs/${id}`, { sport: "run", distance, seconds: distance / 3, date: { $ts: now }, line: "secret", name: "secret", ...more });
+  await run("ann", "a", 5000); await run("ann", "b", 3000, { sport: "walk" }); await run("ann", "bike", 40000, { sport: "ride" }); await run("ann", "old", 9000, { date: { $ts: now - 2 * week } }); await run("ann", "silly", 50000, { seconds: 100 }); await run("ann", "later", 9000, { date: { $ts: now + week } }); await run("ben", "c", 12000); await run("cat", "d", 1000);
+  expect(await ask("ann", "runs")).toEqual({ metres: 0, people: 0, runs: 0, list: [] });
+  await ask("ann", "join", { p_name: "ANN", p_runs: true }); await ask("cat", "join", { p_name: "CAT", p_runs: true }); const board = await ask("ann", "runs"); expect(board).toMatchObject({ metres: 9000, people: 2, runs: 3 }); expect(board.list.map((row: any) => [row.name, row.metres, row.runs, row.me])).toEqual([["ANN", 8000, 2, true], ["CAT", 1000, 1, false]]); expect(JSON.stringify(board)).not.toContain("secret");
+  // An app from before this change saves a profile without mentioning the board.
+  await ask("ann", "join", { p_name: "ANN" }); expect((await ask("ann", "me")).runs).toBe(true); await ask("ann", "join", { p_name: "ANN", p_runs: false }); expect((await ask("ben", "runs")).people).toBe(1);
+  await ask("ben", "block", { p_person: "cat", p_on: true }); expect((await ask("ben", "runs")).people).toBe(0); await expect(ask(null, "runs")).rejects.toMatchObject(no);
+});
+it("lets an admin switch running off, or give it to one person", async () => {
+  const write = (who: string, path: string, data: object) => db.call(who, "fitx_commit", { commit_id: randomUUID(), writes: JSON.stringify([{ op: "set", path, data }]) });
+  await write("ann", "users/ann/runs/r1", { sport: "run" }); await expect(write("ben", "users/ann/runs/r2", { sport: "run" })).rejects.toMatchObject(no);
+  await add("siteSettings/access", { features: { community: { mode: "premium" }, running: { mode: "premium", requiredPlan: "pro" } } }); await expect(write("ann", "users/ann/runTracks/r1", { track: "f" })).rejects.toMatchObject(no);
+  await add("admins/boss", { role: "admin" }); await add("users/boss", {}); await write("boss", "memberAccess/ann", { plan: "free", features: ["running"], expiresAt: null, trialStartedAt: null, updatedAt: { $now: true }, updatedBy: "boss" }); await write("ann", "users/ann/runTracks/r1", { track: "f" });
 });

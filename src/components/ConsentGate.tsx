@@ -28,7 +28,7 @@ export default function ConsentGate() {
   return <AlertDialog open>
     <AlertDialogContent className="member-shell max-w-md !min-h-0 rounded-2xl" onEscapeKeyDown={event => event.preventDefault()}>
       <AlertDialogHeader><AlertDialogTitle>Your information, your choice</AlertDialogTitle>
-        <AlertDialogDescription className="leading-relaxed">We store your weight, food, workouts and photos so the app can track your progress. Please read the <Link className="font-semibold text-primary underline" to="/privacy" target="_blank">privacy policy</Link> and <Link className="font-semibold text-primary underline" to="/terms" target="_blank">terms of use</Link>, then agree to carry on.</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogDescription className="leading-relaxed">We store your weight, food, workouts, photos and the routes you record so the app can track your progress. Please read the <Link className="font-semibold text-primary underline" to="/privacy" target="_blank">privacy policy</Link> and <Link className="font-semibold text-primary underline" to="/terms" target="_blank">terms of use</Link>, then agree to carry on.</AlertDialogDescription></AlertDialogHeader>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <AlertDialogFooter><button className="member-action secondary" disabled={saving} onClick={() => void logout()}>Sign out</button><button className="member-action" disabled={saving} onClick={agree}>{saving ? "Saving…" : "I agree"}</button></AlertDialogFooter>
       <p className="text-xs text-muted-foreground">Don't agree? You can delete your account and everything in it <Link className="underline" to="/settings">in Settings</Link>.</p>

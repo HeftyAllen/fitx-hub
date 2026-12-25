@@ -1,5 +1,5 @@
 export interface MemberWorkout {
-  id: string; planName?: string; duration?: number; totalVolume?: number; date?: unknown;
+  id: string; planName?: string; duration?: number; totalVolume?: number; date?: unknown; /** Set when it was a run, walk or ride. */ run?: { sport?: string; distance?: number };
 }
 export function localDay(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

@@ -1,7 +1,7 @@
 import { usingPostgres } from "@/lib/data/firestore";
 
 /** Change this date whenever the wording changes in a way members must agree to again. */
-export const LEGAL_VERSION = "2026-12-24";
+export const LEGAL_VERSION = "2026-12-25";
 export const hasConsented = (profile: { consent?: { version?: string } } | null | undefined) => profile?.consent?.version === LEGAL_VERSION;
 export interface LegalSection { title: string; body?: string; points?: string[] }
 
@@ -11,6 +11,7 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
     { title: "What we keep", points: [
       "Your account: email address, name, profile photo and how you sign in. We never see your password.",
       "Your body and health details: date of birth, gender, height, weight, measurements, food preferences and progress photos.",
+      "Where you were during a run, walk, hike or ride, but only while you are recording one. We use it to draw your route and work out distance, pace and climb.",
       "What you log: workouts, personal records, meals, water, goals and calendar entries.",
       "Messages you send to support, your coach or a community group.",
       "What you share in the community, if you join it: your chosen name, bio, photos, posts, comments and cheers.",
@@ -24,6 +25,7 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
       "Administrators can see your profile details and your activity trail, and can reach your stored records when they need to help you or fix a fault. Moderators see your account summary and activity trail. Analysts see the activity trail.",
       "A coach you are assigned to sees the goal, feedback and check-ins you share with each other.",
       "Everyone in the community sees your chosen name, posts and comments, and your weekly workout count if you turn that on. If you choose to be seen while you train, they also see the name of the workout you are busy with. Nobody sees you there until you join.",
+      "Nobody else sees the route of a run unless you share it. You choose each time whether others see only its shape, the real map without the first and last stretch, or no route. If you join the distance board, others see how far you went on foot that week. We never show anyone that you are out on a run right now.",
       "Members of a coach group you join see your name and what you post there.",
       "Prices you add are only shown to others as a typical price, once at least three people have added one.",
     ] },
@@ -31,6 +33,7 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
       usingPostgres ? "Google Firebase handles sign-in, photos and notifications. Supabase stores the rest of your app data on servers in London, United Kingdom."
         : "Google Firebase handles sign-in and notifications, and stores your photos and app data.",
       "Spoonacular, ExerciseDB and FatSecret answer recipe, exercise and food searches. They receive the search, not your name or email address.",
+      "OpenFreeMap draws the streets behind your route. Your phone asks it directly for the area you are looking at, so it sees that area and your internet address, not who you are or your route.",
       "Open Food Facts tells us what a barcode belongs to. Your phone asks it directly, so it sees the barcode and your internet address.",
       ...(usingPostgres ? ["Paystack takes online payments. It receives your email address and your payment details. We only see how you paid and, for a card, its type and last four digits."] : []),
       "These companies may handle information outside South Africa. By agreeing to this policy you agree to that.",

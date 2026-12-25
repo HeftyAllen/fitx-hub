@@ -1,0 +1,24 @@
+import { useState } from "react";
+import { Footprints, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { RunSettings, Shoe } from "@/lib/run/store";
+import { onFoot, unitMetres, unitName, type RunSummary } from "@/lib/run/stats";
+import type { UnitSystem } from "@/lib/units";
+
+/** Most running shoes lose their spring somewhere between 500 and 800 km. */
+const LIFE = 700_000, field = "h-12 w-full rounded-xl border border-border bg-secondary px-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50";
+export default function Shoes({ runs, settings, save, units }: { runs: RunSummary[]; settings: RunSettings; save: (change: Partial<RunSettings>) => Promise<void>; units: UnitSystem }) {
+  const [open, setOpen] = useState<Shoe | "new" | null>(null), [name, setName] = useState(""), [worn, setWorn] = useState(""), far = (metres: number) => Math.round(metres / unitMetres(units)).toLocaleString("en-ZA").replace(/[\u00a0\u202f,]/g, " ");
+  const list = settings.shoes.map(shoe => ({ ...shoe, metres: shoe.worn + runs.filter(run => run.shoe === shoe.id && onFoot(run)).reduce((sum, run) => sum + run.distance, 0) })).sort((a, b) => Number(!!a.retired) - Number(!!b.retired) || b.metres - a.metres);
+  const store = async (shoes: Shoe[]) => { try { await save({ shoes }); setOpen(null); } catch { toast.error("That couldn't be saved. Try again."); } };
+  const begin = (shoe: Shoe | "new") => { setName(shoe === "new" ? "" : shoe.name); setWorn(shoe === "new" || !shoe.worn ? "" : String(Math.round(shoe.worn / unitMetres(units)))); setOpen(shoe); };
+  const submit = (event: React.FormEvent) => { event.preventDefault(); const clean = name.trim(); if (!clean) return; if (!/^\d{0,4}$/.test(worn.trim())) { toast.error("Write the distance as a whole number, like 120."); return; } const metres = Number(worn) * unitMetres(units); void store(open === "new" ? [...settings.shoes, { id: crypto.randomUUID(), name: clean, worn: metres }] : settings.shoes.map(shoe => shoe.id === (open as Shoe).id ? { ...shoe, name: clean, worn: metres } : shoe)); };
+  return <section className="member-card p-5 sm:p-6" aria-label="Shoes"><div className="flex items-center justify-between gap-3"><h2 className="run-title !m-0">Shoes</h2><button type="button" className="run-small" onClick={() => begin("new")}><Plus size={16} />Add a pair</button></div>
+    {!list.length ? <p className="mt-3 text-[15px] text-muted-foreground">Add the pair you run in and FitX counts the distance on them, so you know when they've had enough.</p>
+      : <ul className="mt-4 space-y-4">{list.map(shoe => { const part = shoe.metres / LIFE, state = shoe.retired ? "Retired" : part >= 1 ? "Time for a new pair" : part >= .8 ? "Getting tired" : ""; return <li key={shoe.id}><button type="button" className={`shoe ${shoe.retired ? "is-retired" : ""}`} onClick={() => begin(shoe)}><Footprints size={20} aria-hidden="true" /><span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-3"><strong className="truncate">{shoe.name}</strong><span className="shrink-0 tabular-nums">{far(shoe.metres)} {unitName(units)}</span></span><span className="shoe-bar" data-tone={part >= .8 ? "amber" : "mint"}><i style={{ width: `${Math.min(100, Math.max(2, part * 100))}%` }} /></span>{state && <small>{state}</small>}</span></button></li>; })}</ul>}
+    {open && <Dialog open onOpenChange={value => { if (!value) setOpen(null); }}><DialogContent className="member-shell !min-h-0 max-w-sm rounded-3xl"><DialogHeader className="text-left"><DialogTitle>{open === "new" ? "Add a pair" : "Your shoes"}</DialogTitle><DialogDescription>Pick them after each run and the distance adds up.</DialogDescription></DialogHeader>
+      <form onSubmit={submit} className="space-y-4"><label className="block space-y-1.5 text-sm font-medium">Name<input className={field} value={name} maxLength={40} required autoFocus onChange={event => setName(event.target.value)} placeholder="Blue Asics" /></label><label className="block space-y-1.5 text-sm font-medium">Already on them ({unitName(units)})<input className={field} inputMode="decimal" value={worn} maxLength={5} onChange={event => setWorn(event.target.value)} placeholder="0" /></label><button type="submit" className="member-action large w-full" disabled={!name.trim()}>Save</button></form>
+      {open !== "new" && <button type="button" className="min-h-11 text-sm font-semibold text-muted-foreground hover:text-foreground" onClick={() => void store(settings.shoes.map(shoe => shoe.id === open.id ? { ...shoe, retired: !shoe.retired } : shoe))}>{open.retired ? "Bring them back" : "Retire this pair"}</button>}
+    </DialogContent></Dialog>}</section>;
+}

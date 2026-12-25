@@ -3,6 +3,7 @@ import { safeExternalUrl } from "./site-settings";
 
 export const FEATURES = [
   { id: "training", label: "Training", description: "Workout plans, active sessions and exercise library", paths: ["/workout-planner", "/workout-session", "/exercise-library"] },
+  { id: "running", label: "Running", description: "Track runs, walks and rides with GPS, a voice coach and guided sessions", paths: ["/run", "/run/live", "/run/activity"] },
   { id: "nutrition", label: "Nutrition", description: "Food diary, water and daily nutrition targets", paths: ["/nutrition"] },
   { id: "recipes", label: "Recipes", description: "Recipe search and saved recipes", parent: "nutrition", paths: ["/recipes"] },
   { id: "mealPlanner", label: "Meal planner", description: "Meal plans and calendar meal entries", parent: "nutrition", paths: ["/meal-planner"] },
@@ -62,7 +63,7 @@ export function normalizeAccessConfig(raw: unknown): AccessConfig {
 }
 /** What each plan includes once paid plans open. Each plan also includes everything in the plans before it. */
 export const PLAN_LAYOUT: Record<FeatureId, PlanId> = {
-  training: "free", nutrition: "free", progress: "free", calendar: "free", rewards: "free",
+  training: "free", running: "free", nutrition: "free", progress: "free", calendar: "free", rewards: "free",
   recipes: "plus", mealPlanner: "plus", grocery: "plus", barcode: "plus", records: "plus",
   library: "pro", community: "pro",
 };

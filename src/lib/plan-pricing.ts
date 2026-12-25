@@ -23,6 +23,7 @@ export const roadmapLines = (text: string) =>
 
 /** Fuller wording for the plan cards, used unless an admin has renamed the feature. */
 const CARD_COPY: Record<FeatureId, string> = {
+  running: "Track runs, walks and rides with a map and a voice coach",
   training: "Workout plans and set logging", nutrition: "Food diary, calories and macros", progress: "Weight, measurements and photos",
   calendar: "Training calendar", rewards: "Badges and rewards", recipes: "Recipes with full macros", mealPlanner: "Weekly meal planner",
   grocery: "Grocery list", barcode: "Barcode scanner", records: "Personal records and challenges",

@@ -14,16 +14,17 @@ import SyncStatus from "@/components/SyncStatus";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import {
   LayoutDashboard, Dumbbell, UtensilsCrossed, TrendingUp, Trophy, CalendarDays, Award, Settings, LogOut, Bell, ShieldCheck, Sun, Moon, Menu,
-  BookOpen, ShoppingBasket, LifeBuoy, Library, Crown, LockKeyhole, Users, GraduationCap, MoreHorizontal, ChevronDown, ChevronsUpDown, type LucideIcon,
+  BookOpen, Footprints, ShoppingBasket, LifeBuoy, Library, Crown, LockKeyhole, Users, GraduationCap, MoreHorizontal, ChevronDown, ChevronsUpDown, type LucideIcon,
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import logoMark from "@/assets/logo-mark.png";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; related?: string[] };
-/** The six places people go every day. Everything else is one tap away under More, or in the account menu. */
+/** The places people go every day. Everything else is one tap away under More, or in the account menu. */
 const main: NavItem[] = [
   { to: "/dashboard", label: "Today", icon: LayoutDashboard },
   { to: "/workout-planner", label: "Training", icon: Dumbbell, related: ["/workout-session", "/exercise-library"] },
+  { to: "/run", label: "Run", icon: Footprints, related: ["/run/activity"] },
   { to: "/nutrition", label: "Nutrition", icon: UtensilsCrossed, related: ["/recipes", "/meal-planner"] },
   { to: "/grocery-list", label: "Grocery list", icon: ShoppingBasket, related: ["/grocery"] },
   { to: "/progress", label: "Progress", icon: TrendingUp },
@@ -82,7 +83,7 @@ export default function MemberNavigation() {
   </Link>;
   const extra = more.filter(visible);
   // Someone without Community still gets four useful shortcuts.
-  const bottom = [...main.filter(item => BOTTOM.includes(item.to)), main[4]].filter(visible).slice(0, 4);
+  const bottom = [...main.filter(item => BOTTOM.includes(item.to)), main.find(item => item.to === "/progress")!].filter(visible).slice(0, 4);
   const nav = <nav aria-label="Member navigation">
     <div className="space-y-1">{main.filter(visible).map(row)}</div>
     {extra.length > 0 && <div className="mt-2">

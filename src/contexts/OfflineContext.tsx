@@ -20,6 +20,7 @@ import {
   enableNetwork,
 } from "@/lib/data/firestore";
 import { db, auth } from "@/lib/firebase";
+import { writeRun } from "@/lib/run/store";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnline } from "@/hooks/useOnline";
 import {
@@ -66,6 +67,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       void enableNetwork(db).catch(() => {});
     }
   }, [online]);
+  const again = useRef(() => {});
   const sync = useCallback(
     async (retryFailed = false) => {
       if (!user || !navigator.onLine) return;
@@ -78,16 +80,20 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
               throw new Error(
                 "Sign in to the account that saved this workout.",
               );
-            const { dateMs, ...payload } = entry.payload;
-            await setDoc(doc(db, "users", entry.uid, "workoutLogs", entry.id), {
-              ...payload,
-              date: Timestamp.fromMillis(dateMs),
-            });
+            const { dateMs, run, ...payload } = entry.payload, date = Timestamp.fromMillis(dateMs), log = doc(db, "users", entry.uid, "workoutLogs", entry.id);
+            if (run) {
+              await writeRun(entry.uid, entry.id, { ...payload, date }, run, date);
+              void logActivity("run.complete");
+              return;
+            }
+            await setDoc(log, { ...payload, date });
             void logActivity("workout.complete");
             await saveNewRecords(entry);
           },
           retryFailed,
         );
+        // Something added or changed while the others were on their way goes straight after them.
+        if (navigator.onLine && (await listWorkouts(user.uid)).some((entry) => !entry.error)) again.current();
       } catch {
         setStorageError(true);
       } finally {
@@ -96,6 +102,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     },
     [user],
   );
+  again.current = () => { setTimeout(() => void sync(), 50); };
   useEffect(() => {
     let alive = true;
     setQueue([]);
@@ -130,7 +137,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   }, [user]);
   const pendingIds = queue
     .filter((r) => !r.error)
-    .map((r) => r.id)
+    .map((r) => `${r.id}@${r.savedAt}`)
     .join(",");
   useEffect(() => {
     if (online && pendingIds) void sync();

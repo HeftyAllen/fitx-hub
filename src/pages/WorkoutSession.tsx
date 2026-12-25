@@ -12,6 +12,7 @@ import ExercisePicture, { useExerciseInfo } from "@/components/training/Exercise
 import WorkoutSummary from "@/components/training/WorkoutSummary";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAwake } from "@/hooks/useAwake";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSessionMotion } from "@/hooks/useSessionMotion";
 import { useSeenTraining } from "@/hooks/useSeenTraining";
@@ -35,17 +36,6 @@ function speak(text: string) {
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { rate: 1.05, volume: .9 }));
 }
-/** Keeps the phone from going dark between sets. Browsers without this simply carry on. */
-function useAwake(on: boolean) {
-  useEffect(() => {
-    if (!on || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | undefined, over = false;
-    const hold = () => { if (document.visibilityState === "visible") navigator.wakeLock.request("screen").then(held => { if (over) void held.release(); else lock = held; }, () => {}); };
-    hold(); document.addEventListener("visibilitychange", hold);
-    return () => { over = true; document.removeEventListener("visibilitychange", hold); void lock?.release(); };
-  }, [on]);
-}
-
 /** A big number with a step either side. Typing is free until you leave the box, so clearing it never fights back. */
 function NumberDial({ label, unit, name, value, next, min, whole, onChange }: { label: string; unit?: string; name: string; value: number; next: (value: number, way: 1 | -1) => number; min: number; whole?: boolean; onChange: (value: number) => void }) {
   const [text, setText] = useState<string | null>(null);

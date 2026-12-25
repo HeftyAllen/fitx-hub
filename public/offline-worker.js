@@ -47,7 +47,7 @@ self.addEventListener('message', event => {
     background_color: validColor(brand.background_color) ? brand.background_color : '#101714',
     display: 'standalone', start_url: FITX_BASE, scope: FITX_BASE,
     icons: logo ? [{ src: logo, sizes: 'any', purpose: 'any' }] : [{ src: fitxAsset('icon-512.png'), sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: fitxAsset('icon-512.png'), sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
-    shortcuts: [['Start a workout', 'workout-planner'], ['Log food', 'nutrition'], ['Grocery list', 'grocery-list']].map(([name, page]) => ({ name, url: FITX_BASE + page })),
+    shortcuts: [['Go for a run', 'run'], ['Start a workout', 'workout-planner'], ['Log food', 'nutrition'], ['Grocery list', 'grocery-list']].map(([name, page]) => ({ name, url: FITX_BASE + page })),
   };
   event.waitUntil((async () => {
     const cache = await caches.open(FITX_BRAND_CACHE);

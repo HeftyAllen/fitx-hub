@@ -139,7 +139,7 @@
     --accent: var(--t-accent, 158 63% 62%);
     --accent-foreground: var(--t-accent-foreground, 160 28% 10%);
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 50%;
     --destructive-foreground: 210 20% 98%;
 
     --success: var(--tone-mint);

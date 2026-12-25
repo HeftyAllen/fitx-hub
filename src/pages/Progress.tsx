@@ -226,6 +226,7 @@ export default function Progress() {
       const rows = [
         ...weightLogs.map(w => ({ Date: day(w.date), Type: "Weight", What: w.note ?? "", Value: w.weight, Unit: "kg", Reps: "" })),
         ...measurements.flatMap(m => MEASURE_FIELDS.filter(f => m[f.key]).map(f => ({ Date: day(m.date), Type: "Measurement", What: f.label, Value: m[f.key], Unit: m.unit ?? (isImperial ? "in" : "cm"), Reps: "" }))),
+        ...logs.filter(log => log.run).map(log => ({ Date: day(log.date), Type: "Run", What: log.planName ?? log.run.sport, Value: Math.round((log.run.distance ?? 0) / 10) / 100, Unit: "km", Reps: "" })),
         ...logs.flatMap(log => (log.exercises ?? []).flatMap((ex: any) => (ex.sets ?? []).map((set: any) => ({ Date: day(log.date), Type: "Workout set", What: ex.name, Value: set.weight || "", Unit: set.weight ? "kg" : "", Reps: set.reps })))),
       ].sort((a, b) => a.Date.localeCompare(b.Date));
       if (!rows.length) { toast("There's nothing to download yet."); return; }

@@ -50,6 +50,12 @@ describe("saving and reading", () => {
     await expect(F.updateDoc(log(ann, "missing"), { a: 1 })).rejects.toMatchObject({ code: "not-found" });
     await expect((async () => F.setDoc(ref, { bad: undefined }))()).rejects.toMatchObject({ code: "invalid-argument" });
   });
+  it("never calls a record missing because another save landed while it was being read", async () => {
+    await F.setDoc(log(await db.client("ann"), "there"), { weight: 80 });
+    const phone = await db.client("ann"), transport = (phone as unknown as { transport: { rpc: (name: string, args: Record<string, unknown>) => Promise<unknown> } }).transport, send = transport.rpc.bind(transport); let first = true;
+    transport.rpc = async (name, args) => { const answer = await send(name, args); if (name === "fitx_get" && first) { first = false; await F.deleteDoc(log(phone, "other")); } return answer; };
+    const read = await F.getDoc(log(phone, "there")); expect(read.exists()).toBe(true); expect(read.data()).toEqual({ weight: 80 });
+  });
   it("sorts, limits and pages the same way on the device and on the server", async () => {
     const ann = await db.client("ann"), batch = F.writeBatch(ann);
     for (let i = 0; i < 30; i++) batch.set(log(ann, `d${String(i).padStart(2, "0")}`), { createdAt: Timestamp.fromMillis(1000 * (i % 7)), kind: i % 3 ? "x" : "y", ...(i === 5 ? {} : { score: (i * 7) % 11 }) });

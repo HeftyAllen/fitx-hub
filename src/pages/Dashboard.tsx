@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { collection, doc, onSnapshot } from "@/lib/data/firestore";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronRight, Clock, Droplets, Dumbbell, Flame, Leaf, LockKeyhole, Scale, Sparkles, Trophy, WifiOff, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronRight, Clock, Droplets, Dumbbell, Flame, Footprints, Leaf, LockKeyhole, Scale, Sparkles, Trophy, WifiOff, Zap, type LucideIcon } from "lucide-react";
 import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { type FeatureId } from "@/lib/feature-access";
@@ -15,6 +15,8 @@ import { db } from "@/lib/firebase";
 import { computeTargets } from "@/lib/nutrition";
 import { buildSuggestions } from "@/lib/suggestions";
 import { loadWorkoutDraft } from "@/lib/offline/drafts";
+import { loadDraft } from "@/lib/run/live";
+import { showDistance, unitName } from "@/lib/run/stats";
 import { localDay, trainingStreak, weeklyActivity, workoutDate, type MemberWorkout } from "@/lib/member-metrics";
 import SyncStatus from "@/components/SyncStatus";
 import { cleanMemberName, memberGreetingName } from "@/lib/member-identity";
@@ -121,11 +123,14 @@ export default function Dashboard() {
   }).filter(suggestion => !["nutrition-tip", "calorie-compliance"].includes(suggestion.kind) || (nutritionAllowed && loaded.includes("nutrition") && !errors.includes("nutrition")));
   // The most useful tip first. The daily quote only leads when there is nothing more specific to say.
   const tips = [...suggestions].sort((a, b) => Number(a.kind === "motivation") - Number(b.kind === "motivation") || b.priority - a.priority);
+  const runDraft = useMemo(() => uid && allowed("running") ? loadDraft(uid) : null, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const monday = week[0]?.date ?? today, footing = logs.filter(log => { const date = workoutDate(log.date); return log.run && log.run.sport !== "ride" && date && localDay(date) >= monday; }), footed = footing.reduce((sum, log) => sum + (Number(log.run?.distance) || 0), 0), system = units as "metric" | "imperial";
   const lastWorkout = logs[0], lastDate = lastWorkout && workoutDate(lastWorkout.date);
   const allRows: ProgressRow[] = [
     { feature: "progress", tone: "violet", icon: Scale, label: "Latest weight", to: "/progress", value: isReady("weight") && latestKg ? `${showWeight(latestKg, units)} ${weightLabel(units)}` : "—", detail: loggedKg ? "From your last entry" : latestKg ? "From when you signed up" : "Log your first entry" },
     { feature: "training", tone: "blue", icon: Check, label: "Last workout", to: "/calendar", value: !isReady("workouts") ? "—" : lastDate ? lastDate.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "None yet", detail: lastWorkout ? `${lastWorkout.planName || "Workout"}, ${Math.round((lastWorkout.duration || 0) / 60)} min` : "Your first session starts here" },
     { feature: "records", tone: "rose", icon: Trophy, label: "Personal records", to: "/records", value: String(ready("records", recordCount)), detail: "Saved from your workouts" },
+    { feature: "running", tone: "mint", icon: Footprints, label: "On foot this week", to: "/run", value: !isReady("workouts") && trainingAllowed ? "—" : `${showDistance(footed, system, 1)} ${unitName(system)}`, detail: footing.length ? countOf(footing.length, "outing") : "Go for a run or a walk" },
     ...(nextChallenge ? [{ feature: "records" as FeatureId, tone: "amber", icon: Zap, label: nextChallenge.name, to: "/records", value: `${Math.min(nextChallenge.progress, nextChallenge.target).toLocaleString()} / ${nextChallenge.target.toLocaleString()}`, detail: nextChallenge.description, part: nextChallenge.progress / nextChallenge.target }] : []),
   ];
   const progressRows = allRows.filter(row => visible(row.feature));
@@ -137,12 +142,13 @@ export default function Dashboard() {
         {visible("calendar") && <span className="hidden sm:block shrink-0"><Link to="/calendar" className="member-action secondary"><CalendarDays size={15} />Your calendar</Link></span>}
       </div>
       {(errors.length > 0 || !online) && <div className="member-card p-4 text-xs flex items-start gap-3" role="status"><WifiOff size={16} className="shrink-0 text-primary" /><span>{errors.length ? `Some data could not load: ${errors.join(", ")}. Reconnect to refresh your account.` : "You're offline. Previously loaded data is available, and completed workouts stay saved on this device until you reconnect."}</span></div>}
+      {runDraft && <Link to="/run" className="member-card flex items-center gap-3 p-4 text-sm font-semibold"><Footprints size={18} className="shrink-0 text-primary" /><span className="flex-1">You have an unfinished {runDraft.plan.sport === "ride" ? "ride" : "run"}. It's paused and safe.</span><ChevronRight size={16} /></Link>}
       <TrialNotice />
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5">
         <section className="member-today-hero flex flex-col justify-between min-h-[245px]">
           <div className="member-hero-art hidden sm:block" aria-hidden="true"><div className="member-hero-ring"><Dumbbell size={39} strokeWidth={1.6} /></div><span className="member-hero-spark"><Sparkles size={19} /></span><span className="member-hero-dot" /></div>
           <div className="relative z-10"><p className="text-[11px] uppercase tracking-[.2em] member-hero-caption">{draft ? "Pick up where you left off" : scheduled ? "On your schedule today" : "Build your routine"}</p><h2 className="text-3xl sm:text-4xl font-semibold mt-4 max-w-sm !tracking-[-.04em]">{draft ? draft.plan.name : scheduled ? scheduled.name : settings.welcomeTitle}</h2><p className="text-xs member-hero-caption mt-3 max-w-sm leading-relaxed">{draft ? "Your sets and notes are saved. Continue your session whenever you're ready." : scheduled ? `${scheduled.exercises?.length || 0} exercises, one session at a time. Your training is ready when you are.` : "Create a workout that fits your day, or explore a plan from the coach library."}</p></div>
-          <div className="flex flex-wrap gap-2 mt-6 relative z-10">{visible("training") && <Link to={primaryTo} state={!draft && scheduled ? { plan: scheduled } : undefined} className="member-action"><Dumbbell size={16} />{!trainingAllowed ? "Explore training" : draft ? "Resume workout" : scheduled ? "Start today's workout" : "Plan a workout"}<ArrowRight size={15} /></Link>}{visible("library") && <Link to="/library" className="member-action secondary">Explore plans<ArrowUpRight size={14} /></Link>}</div>
+          <div className="flex flex-wrap gap-2 mt-6 relative z-10">{visible("training") && <Link to={primaryTo} state={!draft && scheduled ? { plan: scheduled } : undefined} className="member-action"><Dumbbell size={16} />{!trainingAllowed ? "Explore training" : draft ? "Resume workout" : scheduled ? "Start today's workout" : "Plan a workout"}<ArrowRight size={15} /></Link>}{visible("running") ? <Link to="/run" className="member-action secondary"><Footprints size={16} />Go for a run</Link> : visible("library") && <Link to="/library" className="member-action secondary">Explore plans<ArrowUpRight size={14} /></Link>}</div>
         </section>
         {daySteps.length > 0 ? <section className="member-card p-5 sm:p-6 flex flex-col gap-4" aria-label="Today check-in">
           <div className="flex items-center justify-between gap-3"><h2 className="member-panel-title">Today</h2><span className="member-checkin-count">{daySteps.every(step => step.ready) ? `${completedSteps} of ${daySteps.length} done` : "Loading…"}</span></div>

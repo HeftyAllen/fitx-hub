@@ -10,6 +10,8 @@ export const ACTIVITY_LABELS = {
   "account.delete": "Deleted their account",
   "workout.create": "Created a workout plan",
   "workout.complete": "Finished a workout",
+  "run.complete": "Finished a run, walk or ride",
+  "run.delete": "Deleted a run, walk or ride",
   "plan.create": "Created a workout plan",
   "plan.delete": "Deleted a workout plan",
   "meal.log": "Logged food",

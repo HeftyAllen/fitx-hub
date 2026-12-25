@@ -279,7 +279,9 @@ export class DataClient {
     if (this.network) try {
       const result = await this.get(path);
       if (result.denied) throw denied();
-      if ((this.epochs.get(parentOf(path)) ?? 0) === epoch) this.store(path, result.data, result.version);
+      // One of our own saves landed meanwhile, so this answer may be from before it. Ask again rather than guess, as lists do.
+      if ((this.epochs.get(parentOf(path)) ?? 0) !== epoch) return this.readDoc(path);
+      this.store(path, result.data, result.version);
       return { docs: [this.view(path)], fromCache: false };
     } catch (error) { if (!isNetwork(error)) throw error; }
     const doc = this.view(path);

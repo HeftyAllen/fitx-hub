@@ -14,6 +14,8 @@ export interface WorkoutPayload {
   duration: number;
   totalVolume: number;
   notes: Record<string, string>;
+  /** A run, walk or ride. Its summary and its route each get a record of their own, saved together with the workout. */
+  run?: { summary: Record<string, unknown>; track: string };
 }
 export interface QueuedWorkout {
   id: string;
@@ -83,6 +85,17 @@ export async function queueWorkout(
   );
   changed();
 }
+/** Takes a saved entry off the list, unless a newer version of it was added while this one was on its way. */
+async function settle(entry: QueuedWorkout, failed?: string) {
+  const db = await database();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("workouts", "readwrite"), store = tx.objectStore("workouts"), req = store.get(entry.id);
+    req.onsuccess = () => { if ((req.result as QueuedWorkout | undefined)?.savedAt !== entry.savedAt) return; if (failed) store.put({ ...entry, error: failed }); else store.delete(entry.id); };
+    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error ?? new Error("Offline storage was interrupted."));
+  });
+}
+/** Forgets something that was never sent. */
+export async function dropQueued(id: string) { await transaction("readwrite", (s) => s.delete(id)); changed(); }
 const active = new Map<string, Promise<void>>();
 /** Stable document IDs make retries safe even if a prior response was lost. */
 export function syncWorkouts(
@@ -98,15 +111,13 @@ export function syncWorkouts(
       if (entry.error && !retryFailed) continue;
       try {
         await write(entry);
-        await transaction("readwrite", (s) => s.delete(entry.id));
+        await settle(entry);
       } catch (error) {
         const message =
           error instanceof Error
             ? error.message
             : "Sync failed. Reconnect and retry.";
-        await transaction("readwrite", (s) =>
-          s.put({ ...entry, error: message }),
-        );
+        await settle(entry, message);
       }
       changed();
     }

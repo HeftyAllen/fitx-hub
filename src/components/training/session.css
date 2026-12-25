@@ -229,7 +229,7 @@
 .plan-tools button { display: flex; align-items: center; gap: 7px; min-height: 44px; font-size: 14px; font-weight: 600; color: hsl(var(--muted-foreground)); }
 .plan-tools button:hover { color: hsl(var(--foreground)); }
 .plan-tools .is-delete { margin-left: auto; }
-.plan-tools .is-delete:hover { color: hsl(var(--destructive)); }
+.plan-tools .is-delete:hover { color: hsl(var(--destructive-ink)); }
 .plan-resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; border-radius: calc(var(--radius, 1.25rem) * 1.2); background: hsl(var(--tone-amber) / .13); }
 .plan-resume strong { font-size: 17px; }
 .plan-resume p { font-size: 14px; color: hsl(var(--muted-foreground)); }

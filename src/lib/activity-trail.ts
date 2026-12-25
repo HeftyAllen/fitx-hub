@@ -6,7 +6,7 @@ export interface TrailEvent { id: string; userId: string; userEmail?: string | n
 export type Names = (uid: string) => string | undefined;
 export type Kind = "training" | "food" | "progress" | "account" | "community" | "team" | "fault";
 export const KINDS: Record<Kind, string> = { training: "Training", food: "Food", progress: "Progress", account: "Accounts", community: "Support and payments", team: "Team changes", fault: "Faults" };
-const FIRST: Record<string, Kind> = { workout: "training", plan: "training", library: "training", meal: "food", progress: "progress", record: "progress", auth: "account", account: "account", support: "community", payment: "community", admin: "team", app: "fault" };
+const FIRST: Record<string, Kind> = { workout: "training", run: "training", plan: "training", library: "training", meal: "food", progress: "progress", record: "progress", auth: "account", account: "account", support: "community", payment: "community", admin: "team", app: "fault" };
 export const kindOf = (action: string): Kind => action.startsWith("library.plan.") && action !== "library.plan.optIn" ? "team" : FIRST[action.split(".")[0]] ?? "account";
 
 /** A whole sentence without the person's name in front, such as "made Ann a coach". */

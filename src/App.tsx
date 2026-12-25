@@ -62,6 +62,9 @@ const Membership = lazy(() => import("./pages/Membership"));
 const Checkout = lazy(() => import("./pages/Checkout"));
 const AdminCoaching = lazy(() => import("./pages/admin/AdminCoaching"));
 const MyCoach = lazy(() => import("./pages/MyCoach"));
+const Run = lazy(() => import("./pages/Run"));
+const RunLive = lazy(() => import("./pages/RunLive"));
+const RunActivity = lazy(() => import("./pages/RunActivity"));
 const Community = lazy(() => import("./pages/Community"));
 import { OfflineProvider } from "@/contexts/OfflineContext";
 import ProfileRecovery from "@/components/auth/ProfileRecovery";
@@ -175,6 +178,9 @@ function AppRoutes() {
         />
         <Route path="/exercise-library" element={<Navigate to="/workout-planner?tab=exercises" replace />} />
         <Route path="/coaching" element={<ProtectedRoute><MyCoach /></ProtectedRoute>} />
+        <Route path="/run" element={<ProtectedRoute><Run /></ProtectedRoute>} />
+        <Route path="/run/live" element={<ProtectedRoute><RunLive /></ProtectedRoute>} />
+        <Route path="/run/activity" element={<ProtectedRoute><RunActivity /></ProtectedRoute>} />
         <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
         <Route
           path="/nutrition"

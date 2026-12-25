@@ -181,3 +181,7 @@
 [data-motion="reduced"] :is(.live-ring::before, .pulse-foot .is-live::before) { animation: none; }
 @media (prefers-reduced-motion: reduce) { .live-ring::before, .pulse-foot .is-live::before { animation: none !important; } }
 @media (max-width: 480px) { .pulse-top { padding-inline: 16px; } .pulse-line { margin-inline: 16px; } .pulse-people, .pulse-foot { padding-inline: 16px; } .pulse-bar { width: 42%; } .reactions button { padding-inline: 9px; min-width: 40px; } .post-win { padding: 15px; gap: 14px; } }
+
+/* Kilometres this week */
+.far-total { margin-top: 4px; font-size: 15px; color: hsl(var(--muted-foreground)); } .far-total strong { font-size: 34px; font-weight: 800; letter-spacing: -.045em; font-variant-numeric: tabular-nums; color: hsl(var(--foreground)); }
+.far-list { display: grid; gap: 4px; margin: 12px -8px 0; } .far-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border-radius: 12px; font-size: 14px; text-align: left; } .far-list button:hover { background: hsl(var(--secondary)); } .far-list i { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: linear-gradient(90deg, hsl(var(--tone-mint) / .5), hsl(var(--tone-mint))); }

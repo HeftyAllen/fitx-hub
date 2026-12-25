@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, Bell, Flag, Loader2, MessageCircle, MoreHorizontal, PenLine, Play, Search, Send, Trash2, UserMinus, UserPlus, Users, UserX } from "lucide-react";
+import RunMap from "@/components/run/RunMap";
+import { decodeLine } from "@/lib/run/geo";
+import { showDistance, SPORTS } from "@/lib/run/stats";
+import { ArrowUp, Bell, Flag, Loader2, Map as MapIcon, MessageCircle, MoreHorizontal, PenLine, Play, Search, Send, Trash2, UserMinus, UserPlus, Users, UserX } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -34,6 +37,13 @@ function Comments({ post, onPerson, onChanged }: { post: Post; onPerson: (uid: s
   </div>;
 }
 
+/** Only when the person chose to show it. The map loads when someone asks for it, not for every post that scrolls by. */
+function SeeMap({ route, title }: { route: string; title: string }) {
+  const [open, setOpen] = useState(false), points = useMemo(() => open ? decodeLine(route).map(place => ({ ...place, t: 0, d: 0 })) : [], [open, route]);
+  return <><button type="button" className="member-action secondary w-full" onClick={() => setOpen(true)}><MapIcon size={16} />See it on the map</button>
+    {open && <Dialog open onOpenChange={setOpen}><DialogContent className="member-shell !min-h-0 max-w-2xl rounded-3xl"><DialogHeader className="text-left"><DialogTitle>{title}</DialogTitle><DialogDescription>The start and the finish are left off on purpose.</DialogDescription></DialogHeader><RunMap points={points} ends={false} label={`Map of ${title}`} className="h-[55svh] rounded-2xl" /></DialogContent></Dialog>}</>;
+}
+
 function PostCard({ post, onPerson, open = false }: { post: Post; onPerson: (uid: string) => void; open?: boolean }) {
   const { user } = useAuth(), client = useQueryClient(), go = useNavigate(), ready = readyWorkout(post.details.ready), [comments, setComments] = useState(open), [ask, setAsk] = useState<"delete" | "block" | "report" | null>(null);
   /** Shows the change at once everywhere this post is on screen, and puts it back if it failed. */
@@ -51,13 +61,13 @@ function PostCard({ post, onPerson, open = false }: { post: Post; onPerson: (uid
   const report = async (reason: string) => { setAsk(null); try { await social.report(post.id, reason); toast.success("Thanks. A moderator will take a look."); } catch (error) { problem(error); } };
   return <article aria-label={`Post by ${post.by.name}`} className="member-card overflow-hidden">
     <header className="flex items-center gap-3 p-4 sm:px-5">
-      <button type="button" onClick={() => onPerson(post.by.uid)} className="flex min-w-0 flex-1 items-center gap-3 text-left"><span className={post.training ? "live-ring is-small" : ""}><Face person={post.by} /></span><span className="min-w-0"><strong className="block truncate text-[15px]">{post.by.name}</strong><span className="block text-xs text-muted-foreground">{post.kind === "workout" ? "Finished a workout, " : post.kind === "record" ? "Set a personal record, " : post.kind === "meal" ? "Shared a meal, " : ""}{ago(post.at)}{post.training && <b className="text-primary">, training now</b>}</span></span></button>
+      <button type="button" onClick={() => onPerson(post.by.uid)} className="flex min-w-0 flex-1 items-center gap-3 text-left"><span className={post.training ? "live-ring is-small" : ""}><Face person={post.by} /></span><span className="min-w-0"><strong className="block truncate text-[15px]">{post.by.name}</strong><span className="block text-xs text-muted-foreground">{post.kind === "workout" ? "Finished a workout, " : post.kind === "record" ? "Set a personal record, " : post.kind === "meal" ? "Shared a meal, " : post.kind === "run" ? `${SPORTS[post.details.sport ?? "run"].past}, ` : ""}{ago(post.at)}{post.training && <b className="text-primary">, training now</b>}</span></span></button>
       <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label="Post options" className="member-icon-button"><MoreHorizontal size={19} /></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="member-shell !min-h-0 w-52 [&_[role=menuitem]]:gap-3 [&_[role=menuitem]]:py-2.5">
         {post.mine ? <DropdownMenuItem className="text-destructive" onSelect={() => setAsk("delete")}><Trash2 size={16} />Delete post</DropdownMenuItem> : <><DropdownMenuItem onSelect={() => void follow()}>{post.following ? <UserMinus size={16} /> : <UserPlus size={16} />}{post.following ? "Unfollow" : "Follow"}</DropdownMenuItem><DropdownMenuItem onSelect={() => setAsk("report")}><Flag size={16} />Report</DropdownMenuItem><DropdownMenuItem className="text-destructive" onSelect={() => setAsk("block")}><UserX size={16} />Block</DropdownMenuItem></>}
       </DropdownMenuContent></DropdownMenu>
     </header>
     {post.photos.length > 0 && <div className="flex snap-x snap-mandatory overflow-x-auto bg-black scrollbar-hide" tabIndex={post.photos.length > 1 ? 0 : undefined} aria-label={post.photos.length > 1 ? `${post.photos.length} photos, scroll sideways` : undefined}>{post.photos.map((url, index) => <img key={url} src={url} loading="lazy" alt={`Photo ${index + 1} from ${post.by.name}`} className="aspect-[4/5] max-h-[640px] w-full shrink-0 snap-center object-cover sm:aspect-square" />)}</div>}
-    {(post.body || post.kind !== "post") && <div className={`space-y-4 px-4 sm:px-5 ${post.photos.length ? "pt-4" : ""}`}>{post.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.body}</p>}<Stats kind={post.kind} details={post.details} />{ready && !post.mine && <button type="button" className="member-action secondary w-full" onClick={() => go("/workout-session", { state: { plan: { id: ready.id, name: ready.name, exercises: ready.exercises } } })}><Play size={16} fill="currentColor" />Do this workout</button>}</div>}
+    {(post.body || post.kind !== "post") && <div className={`space-y-4 px-4 sm:px-5 ${post.photos.length ? "pt-4" : ""}`}>{post.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.body}</p>}<Stats kind={post.kind} details={post.details} />{post.kind === "run" && post.details.place && post.details.route && <SeeMap route={post.details.route} title={post.details.title ?? "Route"} />}{ready && !post.mine && <button type="button" className="member-action secondary w-full" onClick={() => go("/workout-session", { state: { plan: { id: ready.id, name: ready.name, exercises: ready.exercises } } })}><Play size={16} fill="currentColor" />Do this workout</button>}</div>}
     {thanks && <p className="px-4 pt-3 text-sm text-muted-foreground sm:px-5">{thanks} liked this</p>}
     <footer className="mt-1 flex flex-wrap items-center justify-between gap-1 p-2 sm:px-3"><Reactions post={post} busy={cheer.isPending} onReact={kind => cheer.mutate(kind)} />
       <button type="button" aria-expanded={comments} onClick={() => setComments(value => !value)} className="flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary"><MessageCircle size={19} />{post.comments > 0 ? countOf(post.comments, "comment") : "Comment"}</button>
@@ -127,11 +137,20 @@ function OnePost({ id, onClose, onPerson }: { id: string; onClose: () => void; o
   const { user } = useAuth(), { data, isLoading } = useQuery({ queryKey: ["social", user?.uid, "post", id], queryFn: () => social.one(id) });
   return <Dialog open onOpenChange={value => { if (!value) onClose(); }}><DialogContent className="member-shell !min-h-0 max-h-[92vh] max-w-xl overflow-y-auto rounded-3xl pt-12"><DialogTitle className="sr-only">Post</DialogTitle><DialogDescription className="sr-only">One post and its comments</DialogDescription>{isLoading ? <p role="status" className="text-sm">Loading…</p> : data ? <PostCard post={data} onPerson={onPerson} open /> : <p className="text-sm">This post is no longer here.</p>}</DialogContent></Dialog>;
 }
+/** How far everyone went on foot since Monday, and who went furthest. Distances only, never places. */
+function FarBoard({ joined, onPerson }: { joined: boolean; onPerson: (uid: string) => void }) {
+  const { user } = useAuth(), client = useQueryClient(), { data } = useQuery({ queryKey: ["social", user?.uid, "runs"], queryFn: social.runs, staleTime: 60_000 }), { data: me } = useSocialMe(), [busy, setBusy] = useState(false); if (!data) return null;
+  const join = async () => { if (!me) return; setBusy(true); try { await social.join(me.name!, me.bio ?? "", me.photo ?? "", !!me.weekly, !!me.live, true); await client.invalidateQueries({ queryKey: ["social"] }); toast.success("You're on the board"); } catch (error) { problem(error); } finally { setBusy(false); } }, top = data.list[0]?.metres ?? 1;
+  return <section className="member-card p-5" aria-label="Distance this week"><h2 className="font-bold">On foot this week</h2><p className="far-total"><strong>{showDistance(data.metres, "metric", data.metres < 100_000 ? 1 : 0)}</strong> km together</p>
+    {data.list.length > 0 && <ol className="far-list">{data.list.map((person, index) => <li key={person.uid}><button type="button" onClick={() => onPerson(person.uid)} aria-label={`${index + 1}. ${person.me ? "You" : person.name}, ${showDistance(person.metres, "metric", 1)} km`}><Face person={person} size={34} /><span className="min-w-0 flex-1"><span className="flex justify-between gap-2"><strong className="truncate">{person.me ? "You" : person.name}</strong><span className="shrink-0 tabular-nums">{showDistance(person.metres, "metric", 1)} km</span></span><i style={{ width: `${Math.max(4, person.metres / top * 100)}%` }} /></span></button></li>)}</ol>}
+    {!joined && <button type="button" className="member-action secondary mt-4 w-full" disabled={busy} onClick={() => void join()}>Put me on the board</button>}{!joined && <p className="mt-2 text-xs text-muted-foreground">Shows your name and how far you went this week. Never where.</p>}</section>;
+}
 function Discover({ onPerson }: { onPerson: (uid: string) => void }) {
   const { user } = useAuth(), [text, setText] = useState(""), [query, setQuery] = useState("");
   useEffect(() => { const wait = setTimeout(() => setQuery(text.trim()), 300); return () => clearTimeout(wait); }, [text]);
-  const people = useQuery({ queryKey: ["social", user?.uid, "people", query], queryFn: () => social.people(query), staleTime: 60_000 }), week = useQuery({ queryKey: ["social", user?.uid, "week"], queryFn: social.week, staleTime: 60_000 });
+  const people = useQuery({ queryKey: ["social", user?.uid, "people", query], queryFn: () => social.people(query), staleTime: 60_000 }), week = useQuery({ queryKey: ["social", user?.uid, "week"], queryFn: social.week, staleTime: 60_000 }), { data: me } = useSocialMe();
   return <aside className="space-y-5">
+    {me?.routes && <FarBoard joined={!!me.runs} onPerson={onPerson} />}
     {!!week.data?.length && <section className="member-card p-5" aria-label="This week's board"><h2 className="font-bold">Most workouts this week</h2>
       <ol className="podium">{week.data.slice(0, 3).map((person, index) => <li key={person.uid} data-place={index + 1}><button type="button" onClick={() => onPerson(person.uid)} aria-label={`${index + 1}. ${person.me ? "You" : person.name}, ${countOf(person.workouts, "workout")}`}><Face person={person} size={index ? 44 : 56} /><strong>{person.me ? "You" : person.name.split(" ")[0]}</strong><span>{person.workouts}</span></button></li>)}</ol>
       {week.data.length > 3 && <ol start={4} className="mt-3 space-y-1">{week.data.slice(3).map((person, index) => <li key={person.uid}><button type="button" onClick={() => onPerson(person.uid)} className={`-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl p-2 text-left text-sm hover:bg-secondary ${person.me ? "font-bold" : ""}`}><span className="w-4 text-center tabular-nums text-muted-foreground">{index + 4}</span><Face person={person} size={30} /><span className="min-w-0 flex-1 truncate">{person.me ? "You" : person.name}</span><span className="tabular-nums">{countOf(person.workouts, "workout")}</span></button></li>)}</ol>}</section>}
