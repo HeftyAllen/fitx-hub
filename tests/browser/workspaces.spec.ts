@@ -1389,6 +1389,31 @@ test("community: join, share, cheer, comment, report and hide between accounts",
   } finally { await other.close(); await team.close(); }
 });
 
+test("community comes alive: train in the open, cheer someone on, react, and do the workout they shared", async ({ page, browser }) => {
+  page.setDefaultTimeout(12000); test.setTimeout(150000);
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { community: { mode: "free", requiredPlan: "plus" }, training: { mode: "free", requiredPlan: "plus" } } }));
+  const other = await browser.newContext({ viewport: { width: 390, height: 844 } }), friend = await other.newPage();
+  try {
+    friend.setDefaultTimeout(12000);
+    for (const [surface, role, name] of [[page, "member", "Alex"], [friend, "member2", "Taylor"]] as const) {
+      await login(surface, role); await surface.goto("/community"); const field = surface.getByLabel("Name others will see"), joined = surface.getByRole("button", { name: "Count me in" }); await expect(field.or(joined)).toBeVisible(); if (await joined.isVisible()) await joined.click(); await field.fill(name); await surface.getByLabel(/Put me on the weekly board/).check(); await surface.getByLabel(/Show when I'm training/).check(); await surface.getByRole("button", { name: /^(Join the community|Save)$/ }).click(); await expect(surface.getByRole("region", { name: "Right now" })).toContainText("workouts");
+    }
+    await friend.goto("/workout-planner?tab=ready&area=home"); await friend.getByRole("button", { name: "Start Living room start" }).click(); await friend.getByRole("button", { name: "Turn voice coach off" }).click(); await expect(friend.getByRole("heading", { name: "Chair squat" })).toBeVisible(); await friend.waitForTimeout(800);
+    await page.reload(); const now = page.getByRole("region", { name: "Right now" }); await now.getByRole("button", { name: "Taylor is training now: Living room start" }).click(); await expect(page.getByRole("dialog")).toContainText("just started"); await page.screenshot({ path: "test-results/community-cheer.png" });
+    await page.getByRole("button", { name: "Cheer them on" }).click(); await expect(page.getByRole("button", { name: "Taylor will hear it" })).toBeDisabled(); await page.keyboard.press("Escape");
+    // They see it in the middle of the workout, then finish and share it.
+    await expect(friend.getByText("Alex is cheering you on")).toBeVisible({ timeout: 70000 }); await friend.getByRole("button", { name: "Complete set 1", exact: true }).click(); await friend.getByRole("button", { name: "Finish workout" }).click(); await friend.getByRole("button", { name: "Finish anyway" }).click();
+    await friend.getByRole("button", { name: "Share with the community" }).click(); await friend.getByLabel("Your post").fill("Knees held up!"); await friend.getByRole("button", { name: "Share", exact: true }).click(); await expect(friend.getByText("Shared with the community", { exact: true })).toBeVisible();
+    // Someone already looking at the feed is told, and nothing jumps.
+    await expect(page.getByRole("button", { name: "1 new post" })).toBeVisible({ timeout: 60000 }); await page.getByRole("button", { name: "1 new post" }).click(); const post = page.getByRole("article", { name: "Post by Taylor" }); await expect(post).toContainText("Living room start");
+    await post.getByRole("button", { name: "Strong, 0" }).click(); await expect(post.getByRole("button", { name: "Strong, 1" })).toHaveAttribute("aria-pressed", "true"); await post.getByRole("button", { name: "Fire, 0" }).click(); await expect(post.getByRole("button", { name: "Strong, 0" })).toBeVisible();
+    await post.getByRole("button", { name: "Comment", exact: true }).click(); await post.getByLabel("Write a comment").fill("That is how it starts"); await post.getByRole("button", { name: "Send comment" }).click(); await expect(post.getByText("That is how it starts")).toBeVisible(); await expect(now).toContainText(/[1-9]\d* of \d+ workouts/); await page.waitForTimeout(900); await page.screenshot({ path: "test-results/community-alive.png" });
+    await friend.goto("/community"); const own = friend.getByRole("article", { name: "Post by Taylor" }); await expect(own).toContainText("Alex liked this"); await expect(own).toContainText("That is how it starts"); await expect(friend.getByRole("button", { name: /^Activity, \d+ new/ })).toBeVisible(); expect(await friend.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await friend.waitForTimeout(700); await friend.screenshot({ path: "test-results/community-alive-phone.png" });
+    await friend.getByRole("button", { name: "Share something", exact: true }).first().click(); await friend.getByRole("group", { name: "Ideas" }).getByRole("button").first().click(); await expect(friend.getByLabel("Your post")).not.toHaveValue(""); await friend.keyboard.press("Escape");
+    await post.getByRole("button", { name: "Do this workout" }).click(); await expect(page.getByRole("heading", { name: "Chair squat" })).toBeVisible();
+  } finally { await other.close(); }
+});
+
 test("groceries: typed, scanned and priced, with a budget and buying again", async ({ page }) => {
   await page.route("https://world.openfoodfacts.org/**", route => route.request().url().includes("6001275000003") ? route.fulfill({ json: { status: 1, product: { product_name: "Oats", brands: "Jungle", quantity: "1 kg", product_quantity: 1000, serving_quantity: 40, nutriments: { "energy-kcal_100g": 375, proteins_100g: 12, carbohydrates_100g: 60, fat_100g: 7 } } } }) : route.fulfill({ status: 404, json: { status: 0 } }));
   await page.route("**/functions/v1/fatsecret", route => route.fulfill({ json: { ok: true, data: { found: false } } }));

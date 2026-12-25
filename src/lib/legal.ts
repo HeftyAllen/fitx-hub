@@ -23,7 +23,7 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
       "You, when you are signed in.",
       "Administrators can see your profile details and your activity trail, and can reach your stored records when they need to help you or fix a fault. Moderators see your account summary and activity trail. Analysts see the activity trail.",
       "A coach you are assigned to sees the goal, feedback and check-ins you share with each other.",
-      "Everyone in the community sees your chosen name, posts and comments, and your weekly workout count if you turn that on. Nobody sees you there until you join.",
+      "Everyone in the community sees your chosen name, posts and comments, and your weekly workout count if you turn that on. If you choose to be seen while you train, they also see the name of the workout you are busy with. Nobody sees you there until you join.",
       "Members of a coach group you join see your name and what you post there.",
       "Prices you add are only shown to others as a typical price, once at least three people have added one.",
     ] },

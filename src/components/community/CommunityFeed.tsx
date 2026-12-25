@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { Bell, Flag, PartyPopper, Loader2, MessageCircle, MoreHorizontal, PenLine, Search, Send, Trash2, Trophy, UserMinus, UserPlus, Users, UserX } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUp, Bell, Flag, Loader2, MessageCircle, MoreHorizontal, PenLine, Play, Search, Send, Trash2, UserMinus, UserPlus, Users, UserX } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,15 +10,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useAuth } from "@/contexts/AuthContext";
 import { countOf, plural } from "@/lib/units";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { ago, deletePostPhotos, leaveCommunity, social, socialError, type Person, type Post } from "@/lib/social";
+import { readyWorkout } from "@/lib/ready-workouts";
+import { ago, deletePostPhotos, leaveCommunity, social, socialError, type Person, type Post, type Reaction } from "@/lib/social";
+import "./community.css";
+import { Face } from "./Face";
+import Pulse, { usePulse } from "./Pulse";
+import Reactions from "./Reactions";
 import ShareDialog, { JoinForm, Stats, useSocialMe } from "./ShareDialog";
 
 const REASONS = ["Unkind or bullying", "Sexual or shocking", "Spam or a scam", "Dangerous advice", "Something else"];
 const problem = (error: unknown) => toast.error(socialError(error));
-export function Face({ person, size = 42 }: { person: Pick<Person, "name" | "photo">; size?: number }) {
-  return <span aria-hidden="true" className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary/15 font-bold text-primary" style={{ width: size, height: size, fontSize: size * .4 }}>{person.photo ? <img src={person.photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : person.name[0]?.toUpperCase()}</span>;
-}
-
 function Comments({ post, onPerson, onChanged }: { post: Post; onPerson: (uid: string) => void; onChanged: () => void }) {
   const { user } = useAuth(), client = useQueryClient(), key = ["social", user?.uid, "comments", post.id];
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => social.comments(post.id) });
@@ -32,31 +35,34 @@ function Comments({ post, onPerson, onChanged }: { post: Post; onPerson: (uid: s
 }
 
 function PostCard({ post, onPerson, open = false }: { post: Post; onPerson: (uid: string) => void; open?: boolean }) {
-  const { user } = useAuth(), client = useQueryClient(), [comments, setComments] = useState(open), [ask, setAsk] = useState<"delete" | "block" | "report" | null>(null);
+  const { user } = useAuth(), client = useQueryClient(), go = useNavigate(), ready = readyWorkout(post.details.ready), [comments, setComments] = useState(open), [ask, setAsk] = useState<"delete" | "block" | "report" | null>(null);
   /** Shows the change at once everywhere this post is on screen, and puts it back if it failed. */
   const patch = (change: (post: Post) => Post | null) => {
     const apply = (list: Post[]) => list.flatMap(item => { if (item.id !== post.id) return [item]; const next = change(item); return next ? [next] : []; });
     client.setQueriesData<InfiniteData<Post[]>>({ queryKey: ["social", user?.uid, "feed"] }, data => data && { ...data, pages: data.pages.map(apply) });
     client.setQueriesData<Post | null>({ queryKey: ["social", user?.uid, "post", post.id] }, data => data ? change(data) : data);
   };
-  const cheer = useMutation({ mutationFn: (on: boolean) => social.cheer(post.id, on), onMutate: on => patch(item => ({ ...item, cheered: on, cheers: item.cheers + (on === item.cheered ? 0 : on ? 1 : -1) })), onError: (error, on) => { patch(item => ({ ...item, cheered: !on, cheers: item.cheers + (on ? -1 : 1) })); problem(error); } });
+  const swap = (kind: Reaction | null) => (item: Post): Post => { const was = item.reaction ?? (item.cheered ? "cheer" : null), reactions = { ...(item.reactions ?? (item.cheers ? { cheer: item.cheers } : {})) }; if (was) reactions[was] = Math.max(0, (reactions[was] ?? 1) - 1); if (kind) reactions[kind] = (reactions[kind] ?? 0) + 1; return { ...item, reactions, reaction: kind, cheered: !!kind, cheers: item.cheers + (kind ? 1 : 0) - (was ? 1 : 0) }; };
+  const cheer = useMutation({ mutationFn: (kind: Reaction | null) => social.react(post.id, kind), onMutate: kind => { const was = post.reaction ?? (post.cheered ? "cheer" as const : null); patch(swap(kind)); return was; }, onError: (error, _kind, was) => { patch(swap(was ?? null)); problem(error); } });
+  const others = post.cheers - (post.cheered ? 1 : 0), names = (post.who ?? []).slice(0, others > 2 ? 1 : 2), more = others - names.length, liked = [...(post.cheered ? ["You"] : []), ...names], thanks = others > 0 && names.length ? `${liked.length > 1 && more <= 0 ? `${liked.slice(0, -1).join(", ")} and ${liked.at(-1)}` : liked.join(", ")}${more > 0 ? ` and ${countOf(more, "other")}` : ""}` : "";
   const follow = async () => { try { await social.follow(post.by.uid, !post.following); await client.invalidateQueries({ queryKey: ["social"] }); } catch (error) { problem(error); } };
   const remove = async () => { try { await social.remove(post.id); patch(() => null); void deletePostPhotos(post.photos); toast.success("Post deleted"); } catch (error) { problem(error); } };
   const block = async () => { try { await social.block(post.by.uid, true); await client.invalidateQueries({ queryKey: ["social"] }); toast.success(`You and ${post.by.name} won't see each other any more`); } catch (error) { problem(error); } };
   const report = async (reason: string) => { setAsk(null); try { await social.report(post.id, reason); toast.success("Thanks. A moderator will take a look."); } catch (error) { problem(error); } };
   return <article aria-label={`Post by ${post.by.name}`} className="member-card overflow-hidden">
     <header className="flex items-center gap-3 p-4 sm:px-5">
-      <button type="button" onClick={() => onPerson(post.by.uid)} className="flex min-w-0 flex-1 items-center gap-3 text-left"><Face person={post.by} /><span className="min-w-0"><strong className="block truncate text-[15px]">{post.by.name}</strong><span className="block text-xs text-muted-foreground">{post.kind === "workout" ? "Finished a workout, " : post.kind === "record" ? "Set a personal record, " : post.kind === "meal" ? "Shared a meal, " : ""}{ago(post.at)}</span></span></button>
+      <button type="button" onClick={() => onPerson(post.by.uid)} className="flex min-w-0 flex-1 items-center gap-3 text-left"><span className={post.training ? "live-ring is-small" : ""}><Face person={post.by} /></span><span className="min-w-0"><strong className="block truncate text-[15px]">{post.by.name}</strong><span className="block text-xs text-muted-foreground">{post.kind === "workout" ? "Finished a workout, " : post.kind === "record" ? "Set a personal record, " : post.kind === "meal" ? "Shared a meal, " : ""}{ago(post.at)}{post.training && <b className="text-primary">, training now</b>}</span></span></button>
       <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label="Post options" className="member-icon-button"><MoreHorizontal size={19} /></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="member-shell !min-h-0 w-52 [&_[role=menuitem]]:gap-3 [&_[role=menuitem]]:py-2.5">
         {post.mine ? <DropdownMenuItem className="text-destructive" onSelect={() => setAsk("delete")}><Trash2 size={16} />Delete post</DropdownMenuItem> : <><DropdownMenuItem onSelect={() => void follow()}>{post.following ? <UserMinus size={16} /> : <UserPlus size={16} />}{post.following ? "Unfollow" : "Follow"}</DropdownMenuItem><DropdownMenuItem onSelect={() => setAsk("report")}><Flag size={16} />Report</DropdownMenuItem><DropdownMenuItem className="text-destructive" onSelect={() => setAsk("block")}><UserX size={16} />Block</DropdownMenuItem></>}
       </DropdownMenuContent></DropdownMenu>
     </header>
     {post.photos.length > 0 && <div className="flex snap-x snap-mandatory overflow-x-auto bg-black scrollbar-hide" tabIndex={post.photos.length > 1 ? 0 : undefined} aria-label={post.photos.length > 1 ? `${post.photos.length} photos, scroll sideways` : undefined}>{post.photos.map((url, index) => <img key={url} src={url} loading="lazy" alt={`Photo ${index + 1} from ${post.by.name}`} className="aspect-[4/5] max-h-[640px] w-full shrink-0 snap-center object-cover sm:aspect-square" />)}</div>}
-    {(post.body || post.kind !== "post") && <div className={`space-y-4 px-4 sm:px-5 ${post.photos.length ? "pt-4" : ""}`}>{post.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.body}</p>}<Stats kind={post.kind} details={post.details} /></div>}
-    <footer className="flex items-center gap-1 p-2 sm:px-3">
-      <button type="button" aria-pressed={post.cheered} aria-label={`Cheer, ${post.cheers}`} disabled={cheer.isPending} onClick={() => cheer.mutate(!post.cheered)} className={`flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors hover:bg-secondary ${post.cheered ? "text-primary" : "text-muted-foreground"}`}><PartyPopper size={19} className={post.cheered ? "fill-primary/25" : ""} />{post.cheers > 0 ? `${post.cheers} ${plural(post.cheers, "cheer")}` : "Cheer"}</button>
+    {(post.body || post.kind !== "post") && <div className={`space-y-4 px-4 sm:px-5 ${post.photos.length ? "pt-4" : ""}`}>{post.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.body}</p>}<Stats kind={post.kind} details={post.details} />{ready && !post.mine && <button type="button" className="member-action secondary w-full" onClick={() => go("/workout-session", { state: { plan: { id: ready.id, name: ready.name, exercises: ready.exercises } } })}><Play size={16} fill="currentColor" />Do this workout</button>}</div>}
+    {thanks && <p className="px-4 pt-3 text-sm text-muted-foreground sm:px-5">{thanks} liked this</p>}
+    <footer className="mt-1 flex flex-wrap items-center justify-between gap-1 p-2 sm:px-3"><Reactions post={post} busy={cheer.isPending} onReact={kind => cheer.mutate(kind)} />
       <button type="button" aria-expanded={comments} onClick={() => setComments(value => !value)} className="flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary"><MessageCircle size={19} />{post.comments > 0 ? countOf(post.comments, "comment") : "Comment"}</button>
     </footer>
+    {!comments && !!post.talk?.length && <button type="button" onClick={() => setComments(true)} aria-label={`Open ${countOf(post.comments, "comment")}`} className="block w-full space-y-1.5 px-4 pb-4 text-left text-[15px] sm:px-5">{post.talk.map(item => <span key={item.id} className="line-clamp-2 break-words"><strong className="mr-1.5">{item.by.name}</strong>{item.body}</span>)}</button>}
     {comments && <Comments post={post} onPerson={onPerson} onChanged={() => void social.one(post.id).then(fresh => { if (fresh) patch(() => fresh); }).catch(() => {})} />}
     <ConfirmDialog open={ask === "delete"} onOpenChange={value => { if (!value) setAsk(null); }} title="Delete this post?" description="Its photos, cheers and comments go too. This can't be undone." confirm="Delete" onConfirm={() => void remove()} />
     <ConfirmDialog open={ask === "block"} onOpenChange={value => { if (!value) setAsk(null); }} title={`Block ${post.by.name}?`} description="Neither of you will see the other's posts or comments. They won't be told. You can undo this in your community profile." confirm="Block" onConfirm={() => void block()} />
@@ -64,15 +70,22 @@ function PostCard({ post, onPerson, open = false }: { post: Post; onPerson: (uid
   </article>;
 }
 
-function PostList({ queryKey, load, onPerson, empty }: { queryKey: unknown[]; load: (before?: string) => Promise<Post[]>; onPerson: (uid: string) => void; empty: React.ReactNode }) {
+/** Tells you when others have posted since the list was loaded, instead of moving things under your finger. */
+function FreshPosts({ since, onShow }: { since: string; onShow: () => Promise<unknown> }) {
+  const { data } = usePulse(since), [busy, setBusy] = useState(false), count = data?.fresh ?? 0;
+  return <AnimatePresence>{count > 0 && <motion.div initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} className="sticky top-20 z-10 flex h-0 justify-center"><button type="button" disabled={busy} onClick={async () => { setBusy(true); await onShow(); setBusy(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="member-action -mt-1 h-11 !rounded-full shadow-xl"><ArrowUp size={16} />{countOf(count, "new post")}</button></motion.div>}</AnimatePresence>;
+}
+
+function PostList({ queryKey, load, onPerson, empty, watch = false }: { queryKey: unknown[]; load: (before?: string) => Promise<Post[]>; onPerson: (uid: string) => void; empty: React.ReactNode; watch?: boolean }) {
   const feed = useInfiniteQuery({ queryKey, queryFn: ({ pageParam }) => load(pageParam), initialPageParam: undefined as string | undefined, getNextPageParam: page => page.length < 15 ? undefined : page.at(-1)!.at, staleTime: 20_000, refetchOnWindowFocus: true });
   const end = useRef<HTMLDivElement>(null), { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
   useEffect(() => { if (!hasNextPage || !end.current) return; const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage(); }, { rootMargin: "600px" }); watch.observe(end.current); return () => watch.disconnect(); }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const posts = [...new Map(feed.data?.pages.flat().map(post => [post.id, post])).values()];
   if (feed.isLoading) return <div role="status" aria-label="Loading posts" className="space-y-5">{[1, 2].map(key => <div key={key} className="member-card space-y-4 p-5"><div className="flex items-center gap-3"><div className="h-11 w-11 animate-pulse rounded-full bg-secondary" /><div className="h-4 w-32 animate-pulse rounded bg-secondary" /></div><div className="h-56 animate-pulse rounded-2xl bg-secondary" /></div>)}</div>;
   if (feed.error) return <div role="alert" className="member-card p-7 text-center"><p className="text-sm">{socialError(feed.error)}</p><button type="button" className="member-action mt-4" onClick={() => void feed.refetch()}>Try again</button></div>;
-  if (!posts.length) return <>{empty}</>;
-  return <div className="space-y-5">{posts.map(post => <PostCard key={post.id} post={post} onPerson={onPerson} />)}<div ref={end} />{isFetchingNextPage && <p role="status" className="flex justify-center py-3"><Loader2 className="animate-spin text-primary" /></p>}</div>;
+  const fresh = watch && <FreshPosts since={posts[0]?.at ?? new Date(feed.dataUpdatedAt).toISOString()} onShow={feed.refetch} />;
+  if (!posts.length) return <>{fresh}{empty}</>;
+  return <div className="space-y-5">{fresh}{posts.map(post => <PostCard key={post.id} post={post} onPerson={onPerson} />)}<div ref={end} />{isFetchingNextPage && <p role="status" className="flex justify-center py-3"><Loader2 className="animate-spin text-primary" /></p>}</div>;
 }
 
 function FollowButton({ person, following }: { person: Person; following: boolean }) {
@@ -107,7 +120,7 @@ function NewsDialog({ onClose, onPerson, onPost }: { onClose: () => void; onPers
   useEffect(() => { if (data) void client.invalidateQueries({ queryKey: ["social", user?.uid, "me"] }); }, [data, client, user?.uid]);
   return <Dialog open onOpenChange={value => { if (!value) onClose(); }}><DialogContent className="member-shell !min-h-0 max-h-[85vh] max-w-md overflow-y-auto rounded-3xl"><DialogHeader><DialogTitle>Activity</DialogTitle><DialogDescription>Cheers, comments and new followers.</DialogDescription></DialogHeader>
     {isLoading ? <p role="status" className="text-sm text-muted-foreground">Loading…</p> : error ? <p role="alert" className="text-sm text-destructive">{socialError(error)}</p> : !data?.length ? <p className="rounded-2xl bg-secondary p-6 text-center text-sm text-muted-foreground">Nothing yet. Share something and it will show up here.</p>
-      : <ul className="-mx-2">{data.map((item, index) => <li key={index}><button type="button" onClick={() => item.post ? onPost(item.post) : onPerson(item.by.uid)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-secondary"><Face person={item.by} size={38} /><span className="min-w-0 flex-1 text-sm"><strong>{item.by.name}</strong> {item.what === "cheer" ? "cheered your post" : item.what === "follow" ? "started following you" : "commented"}{item.text && <span className="block truncate text-muted-foreground">{item.text}</span>}</span><span className="shrink-0 text-xs text-muted-foreground">{ago(item.at)}</span></button></li>)}</ul>}
+      : <ul className="-mx-2">{data.map((item, index) => <li key={index}><button type="button" onClick={() => item.post ? onPost(item.post) : onPerson(item.by.uid)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-secondary"><Face person={item.by} size={38} /><span className="min-w-0 flex-1 text-sm"><strong>{item.by.name}</strong> {item.what === "cheer" ? "cheered your post" : item.what === "follow" ? "started following you" : item.what === "nudge" ? "cheered you on while you trained" : "commented"}{item.text && <span className="block truncate text-muted-foreground">{item.text}</span>}</span><span className="shrink-0 text-xs text-muted-foreground">{ago(item.at)}</span></button></li>)}</ul>}
   </DialogContent></Dialog>;
 }
 function OnePost({ id, onClose, onPerson }: { id: string; onClose: () => void; onPerson: (uid: string) => void }) {
@@ -119,7 +132,9 @@ function Discover({ onPerson }: { onPerson: (uid: string) => void }) {
   useEffect(() => { const wait = setTimeout(() => setQuery(text.trim()), 300); return () => clearTimeout(wait); }, [text]);
   const people = useQuery({ queryKey: ["social", user?.uid, "people", query], queryFn: () => social.people(query), staleTime: 60_000 }), week = useQuery({ queryKey: ["social", user?.uid, "week"], queryFn: social.week, staleTime: 60_000 });
   return <aside className="space-y-5">
-    {!!week.data?.length && <section className="member-card p-5"><h2 className="flex items-center gap-2 font-bold"><Trophy size={17} className="text-tone-amber" />This week</h2><ol className="mt-3 space-y-1">{week.data.map((person, index) => <li key={person.uid}><button type="button" onClick={() => onPerson(person.uid)} className={`-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl p-2 text-left text-sm hover:bg-secondary ${person.me ? "font-bold" : ""}`}><span className="w-4 text-center tabular-nums text-muted-foreground">{index + 1}</span><Face person={person} size={30} /><span className="min-w-0 flex-1 truncate">{person.me ? "You" : person.name}</span><span className="tabular-nums">{countOf(person.workouts, "workout")}</span></button></li>)}</ol></section>}
+    {!!week.data?.length && <section className="member-card p-5" aria-label="This week's board"><h2 className="font-bold">Most workouts this week</h2>
+      <ol className="podium">{week.data.slice(0, 3).map((person, index) => <li key={person.uid} data-place={index + 1}><button type="button" onClick={() => onPerson(person.uid)} aria-label={`${index + 1}. ${person.me ? "You" : person.name}, ${countOf(person.workouts, "workout")}`}><Face person={person} size={index ? 44 : 56} /><strong>{person.me ? "You" : person.name.split(" ")[0]}</strong><span>{person.workouts}</span></button></li>)}</ol>
+      {week.data.length > 3 && <ol start={4} className="mt-3 space-y-1">{week.data.slice(3).map((person, index) => <li key={person.uid}><button type="button" onClick={() => onPerson(person.uid)} className={`-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl p-2 text-left text-sm hover:bg-secondary ${person.me ? "font-bold" : ""}`}><span className="w-4 text-center tabular-nums text-muted-foreground">{index + 4}</span><Face person={person} size={30} /><span className="min-w-0 flex-1 truncate">{person.me ? "You" : person.name}</span><span className="tabular-nums">{countOf(person.workouts, "workout")}</span></button></li>)}</ol>}</section>}
     <section className="member-card p-5"><h2 className="font-bold">Find people</h2><div className="relative mt-3"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={text} onChange={event => setText(event.target.value)} aria-label="Find people by name" placeholder="Search by name" maxLength={40} className="w-full rounded-xl border border-border bg-secondary py-2.5 pl-10 pr-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50" /></div>
       {people.data?.length ? <ul className="mt-3 space-y-3">{people.data.slice(0, query ? 20 : 5).map(person => <li key={person.uid} className="flex items-center gap-3"><button type="button" onClick={() => onPerson(person.uid)} className="flex min-w-0 flex-1 items-center gap-3 text-left"><Face person={person} size={38} /><span className="min-w-0"><strong className="block truncate text-sm">{person.name}</strong>{person.bio && <span className="block truncate text-xs text-muted-foreground">{person.bio}</span>}</span></button><FollowButton person={person} following={person.following} /></li>)}</ul> : !people.isLoading && <p className="mt-3 text-sm text-muted-foreground">{query ? "Nobody by that name." : "No one new to suggest. More members show up here as they join."}</p>}</section>
   </aside>;
@@ -136,9 +151,10 @@ export default function CommunityFeed() {
   if (!me.joined) return <section aria-labelledby="join-title" className="member-card mx-auto max-w-lg p-6 text-center sm:p-9"><span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-primary/10 text-primary"><Users size={30} /></span><h2 id="join-title" className="mt-5 text-2xl font-extrabold tracking-tight">Train with company</h2><p className="mb-7 mt-2 text-muted-foreground">Share workouts, photos and wins. Follow people, cheer them on and get cheered back.</p><JoinForm me={me} /></section>;
   return <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
     <div className="mx-auto w-full max-w-xl space-y-5">
+      <Pulse weekly={!!me.weekly} live={!!me.live} onPerson={show} onJoinIn={() => setEdit(true)} />
       <div className="member-card flex items-center gap-3 p-3"><button type="button" onClick={() => setPerson(user!.uid)} aria-label="Your community profile"><Face person={{ name: me.name!, photo: me.photo ?? "" }} /></button><button type="button" onClick={() => setShare(true)} className="flex h-11 flex-1 items-center gap-2 rounded-full bg-secondary px-4 text-left text-sm text-muted-foreground hover:text-foreground"><PenLine size={16} />Share something</button><button type="button" onClick={() => setNews(true)} aria-label={me.unseen ? `Activity, ${me.unseen} new` : "Activity"} className="member-icon-button relative"><Bell size={19} />{!!me.unseen && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">{me.unseen > 99 ? "99+" : me.unseen}</span>}</button></div>
       <div role="tablist" aria-label="Posts" className={`grid rounded-2xl bg-secondary p-1 ${wide ? "grid-cols-2" : "grid-cols-3"}`}>{(wide ? ["everyone", "following"] as const : ["everyone", "following", "people"] as const).map(id => <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setTab(id)} className={`rounded-xl py-2.5 text-sm font-semibold ${shown === id ? "bg-card shadow-sm" : "text-muted-foreground"}`}>{{ everyone: "Everyone", following: "Following", people: "People" }[id]}</button>)}</div>
-      {shown === "people" ? <Discover onPerson={show} /> : <PostList key={shown} queryKey={["social", user?.uid, "feed", shown]} load={before => social.feed(shown, before)} onPerson={show} empty={<div className="member-card p-9 text-center"><h2 className="text-lg font-bold">{shown === "following" ? "Follow someone to fill this up" : "Be the first to share"}</h2><p className="mx-auto mt-2 max-w-xs text-sm text-muted-foreground">{shown === "following" ? "Find people by name, or look through everyone's posts." : "A photo, a win, a question. Someone has to start."}</p><button type="button" className="member-action mt-5" onClick={() => shown === "following" ? setTab("everyone") : setShare(true)}>{shown === "following" ? "See everyone" : "Share something"}</button></div>} />}
+      {shown === "people" ? <Discover onPerson={show} /> : <PostList watch={shown === "everyone"} key={shown} queryKey={["social", user?.uid, "feed", shown]} load={before => social.feed(shown, before)} onPerson={show} empty={<div className="member-card p-9 text-center"><h2 className="text-lg font-bold">{shown === "following" ? "Follow someone to fill this up" : "Be the first to share"}</h2><p className="mx-auto mt-2 max-w-xs text-sm text-muted-foreground">{shown === "following" ? "Find people by name, or look through everyone's posts." : "A photo, a win, a question. Someone has to start."}</p><button type="button" className="member-action mt-5" onClick={() => shown === "following" ? setTab("everyone") : setShare(true)}>{shown === "following" ? "See everyone" : "Share something"}</button></div>} />}
     </div>
     {wide && <Discover onPerson={show} />}
     {share && <ShareDialog onClose={() => setShare(false)} />}{person && <PersonDialog key={person} uid={person} onClose={() => setPerson("")} onPerson={setPerson} onEdit={() => { setPerson(""); setEdit(true); }} />}{edit && <EditDialog onClose={() => setEdit(false)} />}

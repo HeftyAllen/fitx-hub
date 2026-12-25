@@ -7,13 +7,14 @@ import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { useSessionMotion } from "@/hooks/useSessionMotion";
 import { useUnits } from "@/hooks/useUnits";
 import { usingPostgres } from "@/lib/data/firestore";
+import { readyWorkout } from "@/lib/ready-workouts";
 import { countOf, plural, showWeight, weightLabel } from "@/lib/units";
 import { amount, bestSet, clock, doneSets, lastTimeFor, volumeOf, type LastTime, type SessionExercise } from "@/lib/workout";
 import "./session.css";
 
 const COLOURS = ["#1c57d6", "#c8202b", "#f0b400", "#178a49", "hsl(var(--primary))"];
 /** What the session came to, and what got better since last time. */
-export default function WorkoutSummary({ name, seconds, exercises, past, notes, onDone }: { name: string; seconds: number; exercises: SessionExercise[]; past: Map<string, LastTime>; notes: Record<string, string>; onDone: () => void }) {
+export default function WorkoutSummary({ id, name, seconds, exercises, past, notes, onDone }: { id?: string; name: string; seconds: number; exercises: SessionExercise[]; past: Map<string, LastTime>; notes: Record<string, string>; onDone: () => void }) {
   const units = useUnits(), label = weightLabel(units), { motionEnabled } = useSessionMotion(), [sharing, setSharing] = useState(false);
   const canShare = useFeatureAccess().getAccess("community").state !== "disabled" && usingPostgres;
   const sets = exercises.reduce((sum, ex) => sum + doneSets(ex).length, 0), volume = volumeOf(exercises), written = Object.entries(notes).filter(([, text]) => text.trim());
@@ -29,6 +30,6 @@ export default function WorkoutSummary({ name, seconds, exercises, past, notes, 
       {written.length > 0 && <div className="session-written"><h2>Your notes</h2>{written.map(([exercise, text]) => <p key={exercise}><strong>{exercise}</strong>{text}</p>)}</div>}
       <div className="session-after">{canShare && sets > 0 && <button type="button" className="session-second" onClick={() => setSharing(true)}><Share2 size={18} />Share with the community</button>}<button type="button" className="session-primary" onClick={onDone}>Back to your training</button></div>
     </main>
-    {sharing && <ShareDialog kind="workout" onClose={() => setSharing(false)} details={{ title: (name || "Workout").slice(0, 120), minutes: Math.max(1, Math.round(seconds / 60)), sets, exercises: exercises.length, ...(volume > 0 ? { volumeKg: Math.round(volume) } : {}) }} />}
+    {sharing && <ShareDialog kind="workout" onClose={() => setSharing(false)} details={{ title: (name || "Workout").slice(0, 120), minutes: Math.max(1, Math.round(seconds / 60)), sets, exercises: exercises.length, ...(volume > 0 ? { volumeKg: Math.round(volume) } : {}), ...(readyWorkout(id) ? { ready: id } : {}) }} />}
   </div>;
 }

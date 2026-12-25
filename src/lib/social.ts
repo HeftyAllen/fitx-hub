@@ -5,26 +5,33 @@ import { eraseFiles } from "@/lib/erase-member";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 
 export interface Person { uid: string; name: string; photo: string }
-export interface Me extends Partial<Person> { open: boolean; joined?: boolean; bio?: string; weekly?: boolean; unseen?: number }
+export interface Me extends Partial<Person> { open: boolean; joined?: boolean; bio?: string; weekly?: boolean; live?: boolean; unseen?: number }
+export type Reaction = "cheer" | "fire" | "strong" | "respect";
+export interface Trainee extends Person { me: boolean; what: string; minutes: number; nudged: boolean }
+export interface PulseNow { here: number; fresh: number; now: Trainee[]; today: (Person & { me: boolean })[]; week: { workouts: number; before: number; mine: number; people: number } }
 export type PostKind = "post" | "workout" | "record" | "meal";
-export interface PostDetails { title?: string; minutes?: number; sets?: number; exercises?: number; volumeKg?: number; weightKg?: number; reps?: number; calories?: number; protein?: number }
-export interface Post { id: string; by: Person; kind: PostKind; body: string; photos: string[]; details: PostDetails; at: string; mine: boolean; cheers: number; cheered: boolean; comments: number; following: boolean }
+export interface PostDetails { title?: string; minutes?: number; sets?: number; exercises?: number; volumeKg?: number; weightKg?: number; reps?: number; calories?: number; protein?: number; ready?: string }
+export interface Post { id: string; by: Person; kind: PostKind; body: string; photos: string[]; details: PostDetails; at: string; mine: boolean; cheers: number; cheered: boolean; comments: number; following: boolean; reactions?: Partial<Record<Reaction, number>>; reaction?: Reaction | null; who?: string[]; talk?: { id: string; by: Person; body: string }[]; training?: boolean }
 export interface Comment { id: string; by: Person; body: string; at: string; mine: boolean }
 export interface Profile extends Person { bio: string; me: boolean; posts: number; followers: number; follows: number; following: boolean }
-export interface News { by: Person; what: "cheer" | "comment" | "follow"; post: string | null; text: string | null; at: string }
+export interface News { by: Person; what: "cheer" | "comment" | "follow" | "nudge"; post: string | null; text: string | null; at: string }
 export interface Report { id: string; reason: string; at: string; by: Person; body: string; photos: string[]; comment: boolean }
 
 const ask = <T,>(name: string, args: Record<string, unknown> = {}) => databaseCall(auth)(`fitx_social_${name}`, args) as Promise<T>;
 export const social = {
   me: () => ask<Me>("me"),
-  join: (name: string, bio: string, photo: string, weekly: boolean) => ask<null>("join", { p_name: name, p_bio: bio, p_photo: photo, p_weekly: weekly }),
+  join: (name: string, bio: string, photo: string, weekly: boolean, live: boolean) => ask<null>("join", { p_name: name, p_bio: bio, p_photo: photo, p_weekly: weekly, p_live: live }),
   leave: () => ask<null>("leave"),
   feed: (tab: "following" | "everyone", before?: string) => ask<Post[]>("feed", { p_tab: tab, p_before: before ?? null }),
   posts: (person: string, before?: string) => ask<Post[]>("feed", { p_person: person, p_before: before ?? null }),
   one: async (id: string) => (await ask<Post[]>("feed", { p_post: id }))[0] ?? null,
   post: (id: string, kind: PostKind, body: string, photos: string[], details: PostDetails) => ask<null>("post", { p_id: id, p_kind: kind, p_body: body, p_photos: photos, p_details: details }),
   remove: (post: string, comment?: string) => ask<null>("remove", { p_post: post, p_comment: comment ?? null }),
-  cheer: (post: string, on: boolean) => ask<null>("cheer", { p_post: post, p_on: on }),
+  react: (post: string, kind: Reaction | null) => ask<null>("cheer", { p_post: post, p_on: !!kind, p_kind: kind ?? "cheer" }),
+  pulse: (since?: string) => ask<PulseNow>("pulse", { p_since: since ?? null }),
+  nudge: (person: string) => ask<null>("nudge", { p_person: person }),
+  /** Answers with the names of people who cheered since last time. */
+  training: (what: string, on: boolean) => ask<string[]>("training", { p_what: what, p_on: on }),
   comments: (post: string) => ask<Comment[]>("comments", { p_post: post }),
   comment: (id: string, post: string, body: string) => ask<null>("comment", { p_id: id, p_post: post, p_body: body }),
   follow: (person: string, on: boolean) => ask<null>("follow", { p_person: person, p_on: on }),
@@ -53,6 +60,12 @@ export const deletePostPhotos = (photos: string[]) => Promise.allSettled(photos.
 
 /** Photos first: if they can't be removed the profile stays, so "leave and delete" never leaves pictures behind unseen. */
 export async function leaveCommunity(uid: string) { await eraseFiles(ref(storage, `users/${uid}/community`)); await social.leave(); }
+
+/** A little more than last week, rounded to a number people remember. Never so small that two people finish it on Monday. */
+export const weekGoal = (before: number) => Math.max(10, Math.ceil(before * 1.1 / 5) * 5);
+/** Something to say when nothing comes to mind. A new set every day. */
+const OPENERS = [["What did you train today?", "Today I trained "], ["Need a training buddy?", "Looking for someone to train with: "], ["One small win", "A small win today: "], ["Ask for advice", "Has anyone tried "], ["What's for lunch?", "My meal today: "], ["Goal for the week", "This week I want to "], ["Song that gets you moving", "The song on repeat at the gym: "], ["Say thanks to someone", "A big thank you to "], ["Where do you train?", "I train at "]];
+export const openers = (day = Math.floor(Date.now() / 864e5)) => [0, 1, 2].map(index => OPENERS[(day * 2 + index) % OPENERS.length]);
 
 export function ago(at: string, now = Date.now()) {
   const minutes = Math.floor((now - new Date(at).getTime()) / 60000);

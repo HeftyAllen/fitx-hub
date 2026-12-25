@@ -145,3 +145,39 @@
   .community-activity-card { padding: 15px; }
   .community-message-bubble { max-width: 85%; padding: 9px 11px 6px; }
 }
+
+/* What is going on right now */
+.pulse-card { position: relative; overflow: hidden; border: 1px solid hsl(var(--primary) / .28); border-radius: var(--radius, 1.25rem); background: radial-gradient(ellipse 80% 120% at 100% 0, hsl(var(--primary) / .2), transparent), hsl(var(--card)); }
+.pulse-top { display: flex; align-items: center; gap: 12px; padding: 20px 20px 14px; }
+.pulse-title { font-size: 15px; font-weight: 650; }
+.pulse-count { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 4px; font-size: 16px; font-weight: 600; } .pulse-count strong { display: inline-block; font-size: 42px; line-height: 1.05; font-weight: 780; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.pulse-bar { width: min(46%, 250px); flex-shrink: 0; }
+.pulse-line { height: 10px; margin-inline: 20px; border-radius: 6px; overflow: hidden; background: hsl(var(--foreground) / .1); } .pulse-line i { display: block; height: 100%; border-radius: 6px; background: hsl(var(--primary)); }
+.pulse-people { display: flex; gap: 14px; min-height: 104px; padding: 18px 20px 4px; overflow-x: auto; scrollbar-width: none; } .pulse-people::-webkit-scrollbar { display: none; }
+.pulse-people li { flex-shrink: 0; } .pulse-people button { display: grid; justify-items: center; gap: 7px; width: 66px; font-size: 13px; font-weight: 600; } .pulse-people button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pulse-quiet { align-self: center; font-size: 15px; color: hsl(var(--muted-foreground)); }
+.pulse-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 44px; padding: 0 20px 12px; font-size: 14px; color: hsl(var(--muted-foreground)); } .pulse-foot button { min-height: 40px; margin-left: auto; font-weight: 650; color: hsl(var(--primary-ink)); }
+.pulse-foot .is-live { display: flex; align-items: center; gap: 8px; font-weight: 650; color: hsl(var(--foreground)); } .pulse-foot .is-live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: hsl(var(--tone-rose)); animation: live-beat 1.6s infinite; }
+@keyframes live-beat { 0% { box-shadow: 0 0 0 0 hsl(var(--tone-rose) / .6); } 80%, 100% { box-shadow: 0 0 0 10px hsl(var(--tone-rose) / 0); } }
+/* A turning ring means training this minute. A still one means done for today. */
+.live-ring, .done-ring { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; }
+.live-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(hsl(var(--tone-rose)), hsl(var(--tone-amber)), hsl(var(--primary)), hsl(var(--tone-rose))); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: live-turn 2.4s linear infinite; }
+.done-ring { box-shadow: inset 0 0 0 3px hsl(var(--primary) / .55); }
+.live-ring b { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: hsl(var(--background)); background: hsl(var(--tone-rose)); border: 3px solid hsl(var(--card)); }
+.live-ring.is-small { width: 50px; height: 50px; margin: -4px; } .live-ring.is-big { width: 108px; height: 108px; margin-top: 10px; }
+@keyframes live-turn { to { transform: rotate(360deg); } }
+.reactions { display: flex; gap: 2px; }
+.reactions button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding-inline: 11px; border-radius: 22px; font-size: 14px; color: hsl(var(--muted-foreground)); transition: background .2s, color .2s; }
+.reactions button:hover { background: hsl(var(--tone) / .12); color: hsl(var(--tone)); } .reactions button[aria-pressed="true"] { background: hsl(var(--tone) / .17); color: hsl(var(--tone)); }
+.reactions b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.reaction-burst { position: absolute; left: 14px; top: 10px; pointer-events: none; z-index: 5; } .reaction-burst i { position: absolute; color: hsl(var(--tone)); }
+.post-win { display: flex; align-items: center; gap: 18px; padding: 18px; border-radius: calc(var(--radius, 1.25rem) * .8); background: linear-gradient(120deg, hsl(var(--primary) / .16), hsl(var(--primary) / .04)); }
+.post-win[data-kind="record"] { background: linear-gradient(120deg, hsl(var(--tone-amber) / .22), hsl(var(--tone-amber) / .05)); } .post-win .load-art { width: min(38%, 172px); flex-shrink: 0; }
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 8px; margin-top: 18px; }
+.podium li[data-place="1"] { order: 2; } .podium li[data-place="2"] { order: 1; } .podium li[data-place="3"] { order: 3; }
+.podium button { display: grid; justify-items: center; gap: 6px; width: 100%; font-size: 14px; } .podium strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium button > span:last-child { display: grid; place-items: center; width: 100%; height: 44px; border-radius: 10px 10px 4px 4px; background: hsl(var(--secondary)); font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.podium li[data-place="1"] button > span:last-child { height: 76px; color: hsl(var(--tone-amber)); background: hsl(var(--tone-amber) / .2); } .podium li[data-place="2"] button > span:last-child { height: 58px; }
+[data-motion="reduced"] :is(.live-ring::before, .pulse-foot .is-live::before) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .live-ring::before, .pulse-foot .is-live::before { animation: none !important; } }
+@media (max-width: 480px) { .pulse-top { padding-inline: 16px; } .pulse-line { margin-inline: 16px; } .pulse-people, .pulse-foot { padding-inline: 16px; } .pulse-bar { width: 42%; } .reactions button { padding-inline: 9px; min-width: 40px; } .post-win { padding: 15px; gap: 14px; } }

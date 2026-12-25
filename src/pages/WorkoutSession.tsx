@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useAuth } from "@/contexts/AuthContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSessionMotion } from "@/hooks/useSessionMotion";
+import { useSeenTraining } from "@/hooks/useSeenTraining";
 import { useUnits } from "@/hooks/useUnits";
 import { collection, getDocs, limit, orderBy, query } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
@@ -97,7 +98,7 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [pausedAt, finished]);
   const resume = () => { const gap = Date.now() - (pausedAt ?? Date.now()); setStartedAt(value => value + gap); setRest(value => value && { ...value, endsAt: value.endsAt + gap }); setWork(value => value && { ...value, startsAt: value.startsAt + gap, endsAt: value.endsAt + gap }); setNow(Date.now()); setPausedAt(null); };
-  useAwake(!finished && !pausedAt);
+  useAwake(!finished && !pausedAt); useSeenTraining(uid, plan.name || "Workout", !finished);
   useEffect(() => {
     if (!rest || pausedAt) return;
     if (restLeft === 0) { setRest(null); navigator.vibrate?.([180, 90, 180]); if (voice) speak("Rest over."); }
@@ -170,7 +171,7 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
     } catch { saved.current = false; toast.error("This workout couldn't be saved. Free up space on this device and try again. Nothing is lost yet."); }
   };
   const summary = useMemo(() => exercises.filter(ex => doneSets(ex).length), [exercises]);
-  if (finished) return <WorkoutSummary name={plan.name} seconds={elapsed} exercises={summary} past={past} notes={notes} onDone={() => navigate("/workout-planner")} />;
+  if (finished) return <WorkoutSummary id={plan.id} name={plan.name} seconds={elapsed} exercises={summary} past={past} notes={notes} onDone={() => navigate("/workout-planner")} />;
 
   const lineup = <nav aria-label="Workout exercises" className="session-lineup">{exercises.map((ex, index) => { const finishedSets = doneSets(ex).length, whole = finishedSets === ex.sets.length;
     return <button key={index} type="button" aria-current={index === at ? "step" : undefined} aria-label={`Go to exercise ${index + 1}: ${ex.name}`} onClick={() => go(index)}><span className={whole ? "is-done" : ""}>{whole ? <Check size={15} strokeWidth={3} /> : index + 1}</span><strong>{ex.name}</strong><small>{finishedSets}/{ex.sets.length}</small></button>; })}</nav>;

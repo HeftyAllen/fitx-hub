@@ -83,3 +83,34 @@ it("shows a shared price only once three people have paid it", async () => {
 it("keeps the tables themselves closed", async () => {
   const { rows } = await db.pool.query("select t, has_table_privilege('authenticated', 'fitx.' || t, 'select') open from unnest(array['people','posts','cheers','comments','follows','blocks','reports','prices']) t"); expect(rows.filter(row => row.open)).toEqual([]);
 });
+
+const trained = (who: string, daysAgo = 0) => add(`users/${who}/workoutLogs/${randomUUID()}`, { date: { $ts: (Date.now() - daysAgo * 864e5) * 1000 } });
+it("counts each reaction, keeps one per person, and names people you follow first", async () => {
+  const id = await share("ann"); await ask("ben", "cheer", { p_post: id, p_on: true }); await ask("ben", "cheer", { p_post: id, p_on: true, p_kind: "fire" }); await ask("cat", "cheer", { p_post: id, p_on: true, p_kind: "strong" });
+  await ask("ann", "follow", { p_person: "ben", p_on: true }); const [post] = await ask("ann", "feed"); expect(post).toMatchObject({ cheers: 2, reactions: { fire: 1, strong: 1 }, reaction: null, who: ["BEN", "CAT"] }); expect((await ask("ben", "feed"))[0]).toMatchObject({ reaction: "fire", cheered: true, who: ["CAT"] });
+  await expect(ask("ben", "cheer", { p_post: id, p_on: true, p_kind: "rude" })).rejects.toMatchObject(bad); await ask("ben", "cheer", { p_post: id, p_on: false }); expect((await ask("ben", "feed"))[0]).toMatchObject({ cheers: 1, reaction: null });
+});
+it("shows the last two comments in the feed, never hidden or blocked ones", async () => {
+  const id = await share("ann"); for (const [who, body] of [["ben", "one"], ["cat", "two"], ["ben", "three"]]) await ask(who, "comment", { p_id: randomUUID(), p_post: id, p_body: body });
+  expect((await ask("ann", "feed"))[0].talk.map((item: any) => item.body)).toEqual(["two", "three"]); await ask("ann", "block", { p_person: "ben", p_on: true }); expect((await ask("ann", "feed"))[0].talk.map((item: any) => item.body)).toEqual(["two"]);
+});
+it("only shows someone training if they chose that, and passes on a cheer once", async () => {
+  expect(await ask("ann", "training", { p_what: "Leg day" })).toEqual([]); expect((await ask("ben", "pulse")).now).toEqual([]); await expect(ask("ben", "nudge", { p_person: "ann" })).rejects.toMatchObject(gone);
+  await ask("ann", "join", { p_name: "ANN", p_live: true }); await ask("ann", "training", { p_what: "Leg day" }); expect((await ask("ben", "pulse")).now).toMatchObject([{ name: "ANN", what: "Leg day", minutes: 0, nudged: false, me: false }]);
+  for (let i = 0; i < 3; i++) await ask("ben", "nudge", { p_person: "ann" }); expect((await ask("ben", "pulse")).now[0].nudged).toBe(true); expect(await ask("ann", "training", { p_what: "Leg day" })).toEqual(["BEN"]); expect(await ask("ann", "training", { p_what: "Leg day" })).toEqual([]);
+  expect(await ask("ann", "me")).toMatchObject({ live: true, unseen: 1 }); expect(await ask("ann", "news")).toMatchObject([{ what: "nudge", by: { name: "BEN" } }]);
+  // Blocked people see nothing. A phone that went quiet, finishing, or turning it off all end it.
+  await ask("ann", "block", { p_person: "cat", p_on: true }); expect((await ask("cat", "pulse")).now).toEqual([]); await expect(ask("cat", "nudge", { p_person: "ann" })).rejects.toMatchObject(gone);
+  await db.pool.query("update fitx.training set seen_at = now() - interval '5 minutes'"); expect((await ask("ben", "pulse")).now).toEqual([]);
+  await ask("ann", "training", { p_what: "Leg day" }); expect((await ask("ben", "pulse")).now).toHaveLength(1); await ask("ann", "training", { p_what: "", p_on: false }); expect((await ask("ben", "pulse")).now).toEqual([]);
+  await ask("ann", "training", { p_what: "Again" }); await ask("ann", "join", { p_name: "ANN" }); expect((await ask("ben", "pulse")).now).toEqual([]); await expect(ask(null, "pulse")).rejects.toMatchObject(no); expect(await ask(null, "training", { p_what: "x" })).toEqual([]);
+});
+it("adds up the week from people on the board only, and counts new posts from others", async () => {
+  await ask("ann", "join", { p_name: "ANN", p_weekly: true }); await ask("ben", "join", { p_name: "BEN", p_weekly: true }); await trained("ann"); await trained("ann"); await trained("ben"); await trained("ben", 7); await trained("cat");
+  const pulse = await ask("ann", "pulse"); expect(pulse.week).toEqual({ workouts: 3, before: 1, mine: 2, people: 2 }); expect(pulse.today.map((item: any) => item.name).sort()).toEqual(["ANN", "BEN"]); expect(pulse.here).toBe(1); await ask("ben", "pulse"); expect((await ask("ann", "pulse")).here).toBe(2);
+  const since = new Date().toISOString(); await share("ben"); await share("ann"); expect((await ask("ann", "pulse", { p_since: since })).fresh).toBe(1); expect((await ask("ann", "pulse")).fresh).toBe(0);
+});
+it("lets a shared workout point at one of the app's own, and nothing else", async () => {
+  const workout = (ready: unknown) => share("ann", "", { p_kind: "workout", p_details: { title: "Bench builder", ready } }); await workout("ready-chest-medium"); expect((await ask("ben", "feed"))[0].details.ready).toBe("ready-chest-medium");
+  for (const wrong of ["https://evil.example", "ready-chest-extreme", 5]) await expect(workout(wrong)).rejects.toMatchObject(bad);
+});
