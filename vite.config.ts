@@ -33,7 +33,8 @@ export default defineConfig(({ mode }) => {
     {
       name: "fitx-offline-manifest",
       apply: "build",
-      generateBundle(_, bundle) {
+      // Written last: files that only held styles are dropped at the end, and one missing file stops the whole offline copy.
+      generateBundle: { order: "post", handler(_, bundle) {
         const assets = [
           `${base}index.html`,
           `${base}manifest.webmanifest`,
@@ -63,7 +64,7 @@ export default defineConfig(({ mode }) => {
           });
           this.emitFile({ type: "asset", fileName: ".nojekyll", source: "" });
         }
-      },
+      } },
     },
   ],
   resolve: {
