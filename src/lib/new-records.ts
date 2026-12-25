@@ -2,13 +2,13 @@ import { LBS_PER_KG } from "./units";
 
 export interface SavedRecord { exerciseName?: string; category?: string; value?: number; unit?: string }
 export interface NewRecord { id: string; exerciseName: string; category: "strength"; value: number; unit: "kg"; notes: string }
-type LoggedExercise = { name: string; sets: { weight: number; reps: number; completed: boolean }[] };
+type LoggedExercise = { name: string; timed?: boolean; sets: { weight: number; reps: number; completed: boolean }[] };
 const same = (name?: string) => (name ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
 /** The heaviest finished set of each exercise, when it beats everything saved before. */
 export function findNewRecords(workoutId: string, exercises: LoggedExercise[], saved: SavedRecord[]): NewRecord[] {
   const best = new Map<string, { name: string; weight: number; reps: number }>();
-  for (const exercise of exercises) for (const set of exercise.sets) {
+  for (const exercise of exercises) for (const set of exercise.timed ? [] : exercise.sets) {
     const key = same(exercise.name), top = best.get(key);
     if (!set.completed || !(set.weight > 0) || !key) continue;
     if (!top || set.weight > top.weight || (set.weight === top.weight && set.reps > top.reps)) best.set(key, { name: exercise.name.trim(), weight: set.weight, reps: set.reps });

@@ -8,8 +8,8 @@ export function Steps({ steps }: { steps: string[] }) {
   return <ol className="exercise-steps">{steps.map((step, index) => <li key={index}><span aria-hidden="true">{index + 1}</span><p>{step}</p></li>)}</ol>;
 }
 /** How to do one exercise. Saved plans don't carry the steps, so they are looked up when this opens. */
-export default function ExerciseGuide({ exercise, onClose, children }: { exercise: ExerciseInfo & { name: string }; onClose: () => void; children?: ReactNode }) {
-  const { data, isFetching } = useExerciseInfo(exercise.name, !exercise.instructions?.length);
+export default function ExerciseGuide({ exercise, onClose, children }: { exercise: ExerciseInfo & { name: string; photo?: string }; onClose: () => void; children?: ReactNode }) {
+  const { data, isFetching } = useExerciseInfo(exercise.photo ?? exercise.name, !exercise.instructions?.length || (!exercise.gifUrl && !!exercise.photo));
   const steps = exercise.instructions?.length ? exercise.instructions : data?.instructions ?? [], also = exercise.secondaryMuscles?.length ? exercise.secondaryMuscles : data?.secondaryMuscles ?? [];
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}><DialogContent className="member-shell !min-h-0 flex max-h-[92svh] max-w-lg flex-col gap-0 overflow-hidden rounded-3xl p-0">
     <div className="overflow-y-auto p-5 sm:p-6">

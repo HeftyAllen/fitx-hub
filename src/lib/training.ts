@@ -4,7 +4,7 @@ import { localDay } from "@/lib/member-metrics";
 export { planMinutes } from "@/lib/workout";
 
 export interface CatalogExercise { id: string; name: string; gifUrl?: string; bodyPart: string; equipment: string; target: string; instructions?: string[]; secondaryMuscles?: string[] }
-export interface PlanExercise extends CatalogExercise { sets: number; reps: number; restSeconds: number }
+export interface PlanExercise extends CatalogExercise { sets: number; reps: number; restSeconds: number; timed?: boolean; photo?: string }
 export interface WorkoutPlan { id: string; name: string; exercises: PlanExercise[]; createdAt?: { seconds?: number }; days?: string[] }
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** The service's names on the left, what people say on the right. */

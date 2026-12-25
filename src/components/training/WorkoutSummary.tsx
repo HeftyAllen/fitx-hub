@@ -8,7 +8,7 @@ import { useSessionMotion } from "@/hooks/useSessionMotion";
 import { useUnits } from "@/hooks/useUnits";
 import { usingPostgres } from "@/lib/data/firestore";
 import { countOf, plural, showWeight, weightLabel } from "@/lib/units";
-import { bestSet, clock, doneSets, lastTimeFor, volumeOf, type LastTime, type SessionExercise } from "@/lib/workout";
+import { amount, bestSet, clock, doneSets, lastTimeFor, volumeOf, type LastTime, type SessionExercise } from "@/lib/workout";
 import "./session.css";
 
 const COLOURS = ["#1c57d6", "#c8202b", "#f0b400", "#178a49", "hsl(var(--primary))"];
@@ -25,7 +25,7 @@ export default function WorkoutSummary({ name, seconds, exercises, past, notes, 
       <p className="session-place">{name}</p><h1>{sets ? "Another session in the books." : "Nothing logged this time."}</h1><SyncStatus />
       <dl className="session-facts">{facts.map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl>
       {exercises.length > 0 && <ul className="session-results">{exercises.map((exercise, index) => { const best = bestSet(doneSets(exercise))!, before = bestSet(lastTimeFor(past, exercise.name)?.sets ?? []), up = before && before.weight > 0 ? best.weight - before.weight : 0;
-        return <li key={index}><div><strong>{exercise.name}</strong><small>{countOf(doneSets(exercise).length, "set")}</small></div><p>{best.weight ? `${showWeight(best.weight, units)} ${label} × ${best.reps}` : countOf(best.reps, "rep")}{up > .05 && <span><ArrowUp size={13} strokeWidth={3} />{showWeight(up, units)} {label}</span>}</p></li>; })}</ul>}
+        return <li key={index}><div><strong>{exercise.name}</strong><small>{countOf(doneSets(exercise).length, "set")}</small></div><p>{best.weight ? `${showWeight(best.weight, units)} ${label} × ${best.reps}` : amount(best.reps, exercise.timed)}{up > .05 && <span><ArrowUp size={13} strokeWidth={3} />{showWeight(up, units)} {label}</span>}</p></li>; })}</ul>}
       {written.length > 0 && <div className="session-written"><h2>Your notes</h2>{written.map(([exercise, text]) => <p key={exercise}><strong>{exercise}</strong>{text}</p>)}</div>}
       <div className="session-after">{canShare && sets > 0 && <button type="button" className="session-second" onClick={() => setSharing(true)}><Share2 size={18} />Share with the community</button>}<button type="button" className="session-primary" onClick={onDone}>Back to your training</button></div>
     </main>

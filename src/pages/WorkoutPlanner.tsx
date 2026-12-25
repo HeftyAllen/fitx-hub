@@ -8,6 +8,7 @@ import MemberPageHeader from "@/components/member/MemberPageHeader";
 import AddToPlan from "@/components/training/AddToPlan";
 import ExerciseBrowser from "@/components/training/ExerciseBrowser";
 import PlanEditor from "@/components/training/PlanEditor";
+import ReadyWorkouts from "@/components/training/ReadyWorkouts";
 import { useAuth } from "@/contexts/AuthContext";
 import { collection, deleteDoc, doc, onSnapshot } from "@/lib/data/firestore";
 import { logActivity } from "@/lib/activity";
@@ -17,7 +18,7 @@ import { createPlan, planMinutes, toPlanExercise, type CatalogExercise, type Wor
 import { countOf } from "@/lib/units";
 import { LibrarySection } from "@/pages/Library";
 
-const TABS = [["plans", "My plans"], ["exercises", "Exercises"], ["coach", "From your coach"]] as const;
+const TABS = [["plans", "My plans"], ["ready", "Ready-made"], ["exercises", "Exercises"], ["coach", "From your coach"]] as const;
 
 function PlanCard({ plan, onStart, onEdit, onCopy, onDelete }: { plan: WorkoutPlan; onStart: () => void; onEdit: () => void; onCopy: () => void; onDelete: () => void }) {
   const names = (plan.exercises ?? []).map(exercise => exercise.name), more = names.length - 4;
@@ -45,11 +46,12 @@ export default function WorkoutPlanner() {
     <MemberPageHeader eyebrow="Your training" title="Training" description="Pick a plan and go, or build one that fits your week." actions={<><Link to="/calendar" className="member-action secondary"><CalendarDays size={17} />Calendar</Link><button type="button" className="member-action" onClick={() => setEditing("new")}><Plus size={18} />New plan</button></>} />
     {draft && <section aria-label="Workout in progress" className="plan-resume"><div className="min-w-0"><strong>{draft.plan.name}</strong><p>You left this one unfinished. Your sets are saved.</p></div><div><button type="button" onClick={() => setDropping(true)}>Discard</button><button type="button" className="is-main" onClick={() => navigate("/workout-session")}><Play size={17} fill="currentColor" />Resume workout</button></div></section>}
     <div role="tablist" aria-label="Training sections" className="flex gap-6 overflow-x-auto border-b border-border scrollbar-hide">{TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setParams(id === "plans" ? {} : { tab: id }, { replace: true })} className={`-mb-px min-h-12 whitespace-nowrap border-b-2 px-0.5 text-[15px] font-semibold ${tab === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</button>)}</div>
-    {tab === "coach" ? <LibrarySection defaultTab="workouts" showTabs={false} />
+    {tab === "ready" ? <ReadyWorkouts area={params.get("area")} saved={new Set(plans.map(plan => plan.id))} onArea={area => setParams({ tab: "ready", area }, { replace: true })} onStart={start} />
+      : tab === "coach" ? <LibrarySection defaultTab="workouts" showTabs={false} />
       : tab === "exercises" ? <ExerciseBrowser onAdd={setAdding} onStart={exercise => start({ id: `quick-${exercise.id}`, name: `${exercise.name[0].toUpperCase()}${exercise.name.slice(1)}`, exercises: [toPlanExercise(exercise)] })} />
       : state === "loading" ? <div role="status" aria-label="Loading your plans" className="grid gap-4 md:grid-cols-2">{[1, 2].map(key => <div key={key} className="h-44 animate-pulse rounded-3xl bg-secondary" />)}</div>
       : state === "failed" ? <div role="alert" className="member-card p-8 text-center"><p>Your plans couldn't load. Check your connection.</p><button type="button" className="member-action mt-4" onClick={() => setAgain(value => value + 1)}>Try again</button></div>
-      : !plans.length ? <div className="member-card px-6 py-12 text-center"><h2 className="text-xl font-bold">Build your first plan</h2><p className="mx-auto mb-6 mt-2 max-w-sm text-[15px] text-muted-foreground">Choose a few exercises, say how many sets, and FitX walks you through it set by set.</p><button type="button" className="member-action" onClick={() => setEditing("new")}><Plus size={18} />New plan</button></div>
+      : !plans.length ? <div className="member-card px-6 py-12 text-center"><h2 className="text-xl font-bold">Build your first plan</h2><p className="mx-auto mb-6 mt-2 max-w-sm text-[15px] text-muted-foreground">Choose a few exercises, say how many sets, and FitX walks you through it set by set. Or start one we made for you.</p><div className="flex flex-wrap justify-center gap-2"><button type="button" className="member-action" onClick={() => setParams({ tab: "ready" }, { replace: true })}><Play size={16} fill="currentColor" />Ready-made workouts</button><button type="button" className="member-action secondary" onClick={() => setEditing("new")}><Plus size={18} />New plan</button></div></div>
       : <div className="grid items-start gap-4 md:grid-cols-2">{plans.map(plan => <PlanCard key={plan.id} plan={plan} onStart={() => start(plan)} onEdit={() => setEditing(plan)} onCopy={() => void copy(plan)} onDelete={() => setDeleting(plan)} />)}</div>}
     {editing && <PlanEditor plan={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     {adding && <AddToPlan exercise={adding} plans={plans} onClose={() => setAdding(null)} />}

@@ -5,6 +5,8 @@ export interface WorkoutPayload {
   exercises: {
     name: string;
     bodyPart: string;
+    /** The reps of each set are seconds. */
+    timed?: boolean;
     sets: { weight: number; reps: number; completed: boolean; note?: string }[];
   }[];
   duration: number;
