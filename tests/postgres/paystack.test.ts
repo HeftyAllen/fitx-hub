@@ -22,7 +22,7 @@ const ORDER = { action: "checkout", plan: "plus", months: 1, once: false, way: "
 const shown = async (plan: string, months: number) => priceFor(normalizeAccessConfig((await db.pool.query("select data from fitx.docs where path = 'siteSettings/access'")).rows[0].data), plan as "plus", months);
 
 /** The real server function and database against a pretend Paystack that behaves like theirs. */
-function world({ slow = false, refuses = [] as string[] } = {}) {
+function world({ slow = false, refuses = [] as string[], charge = null as null | ((body: any) => [number, any]) } = {}) {
   const plans: any[] = [], pages = new Map<string, any>(), payments = new Map<string, any>(), subs: any[] = [], calls: string[] = [];
   let clock = Date.now() - 1e6; const customer = (email: string) => ({ id: email.length * 1000 + email.charCodeAt(0), customer_code: `CUS_${email.split("@")[0]}`, email });
   const api = (method: string, path: string, body: any, auth: string): [number, any] => {
@@ -31,6 +31,12 @@ function world({ slow = false, refuses = [] as string[] } = {}) {
     if (method === "POST" && route === "/plan") { plans.push({ ...body, plan_code: `PLN_${plans.length}` }); return ok(plans.at(-1)); }
     if (route === "/plan") return ok(plans);
     if (route === "/transaction/initialize") { if (body.channels.some((way: string) => refuses.includes(way))) return [400, { status: false }]; pages.set(body.reference, body); return ok({ authorization_url: `https://checkout.paystack.com/${body.reference}`, access_code: `code-${body.reference}` }); }
+    if (route === "/charge") {
+      const [status, answer] = charge ? charge(body) : body.qr ? [200, { status: true, data: { reference: body.reference, status: "pay_offline", qr_code: "000201", url: "https://files.paystack.co/qr/one.png" } }]
+        // Their real answer for Capitec Pay has no "status" of its own.
+        : [200, { type: "success", code: "ok", message: "Charge pending", data: { status: "success", timeToLive: 120, transaction: { reference: body.reference } } }];
+      if (status === 200) pages.set(answer.data.transaction?.reference ?? answer.data.reference, body); return [status, answer];
+    }
     if (route.startsWith("/transaction/verify/")) { const found = payments.get(route.split("/").pop()!) ?? (pages.has(route.split("/").pop()!) ? { status: "abandoned", plan: pages.get(route.split("/").pop()!).plan ?? null } : null); return found ? ok(found) : [404, { status: false }]; }
     if (route === "/subscription") return ok(subs.filter(sub => String(sub.customer.id) === new URLSearchParams(query).get("customer") && !sub.hidden));
     if (route === "/subscription/disable") { const sub = subs.find(item => item.subscription_code === body.code && item.email_token === body.token); if (!sub || sub.status === "non-renewing") return [400, { status: false }]; sub.status = "non-renewing"; return ok({}); }
@@ -158,4 +164,32 @@ it("someone whose renewal failed can pay again at once, and the failed one stops
   old.status = "attention"; await w.tell("invoice.payment_failed", { subscription: { subscription_code: old.subscription_code } }); expect((await mine("ann")).sub.status).toBe("attention");
   const two = await w.start("ann"), now = w.pay(two); await w.ask("ann", { action: "confirm", reference: two });
   expect(old.status).toBe("non-renewing"); expect(now.status).toBe("active"); expect((await mine("ann")).sub.status).toBe("active"); expect(await book()).toHaveLength(2);
+});
+it("asks Capitec directly and opens the plan once it's approved, keeping no number", async () => {
+  const w = world(), order = { ...ORDER, once: true, way: "capitec_pay", own: true };
+  expect((await w.ask("ann", order)).body.error).toBe("phone"); expect((await w.ask("ann", { ...order, phone: "0112345678" })).body.error).toBe("phone"); expect(w.calls).toEqual([]);
+  const { body } = await w.ask("ann", { ...order, phone: "0821234567" }); expect(body).toEqual({ reference: expect.stringMatching(/^fitx-/), seconds: 120 });
+  expect(w.pages.get(body.reference)).toMatchObject({ amount: "12000", currency: "ZAR", capitec_pay: { identifier_key: "CELLPHONE", identifier_value: "0821234567" } }); expect(w.calls).toEqual(["POST /charge"]);
+  expect((await w.ask("ann", { action: "confirm", reference: body.reference })).body.status).toBe("pending"); expect(await access()).toBeUndefined();
+  w.payOnce(body.reference); expect((await w.ask("ann", { action: "confirm", reference: body.reference })).body.status).toBe("paid"); expect((await access()).plan).toBe("plus"); expect(await tellOnce(w, body.reference)).toBe(200); expect(await book()).toHaveLength(1);
+  expect(JSON.stringify((await db.pool.query("select to_jsonb(c) as row from fitx.pay_checkouts c")).rows)).not.toContain("0821234567");
+});
+const tellOnce = (w: ReturnType<typeof world>, reference: string) => w.tell("charge.success", { reference });
+it("says why Capitec turned a request away, without trying anything else", async () => {
+  for (const [code, error] of [["not_found", "capitec-none"], ["charge_restricted", "capitec-blocked"], ["amount_exceed_limit", "capitec-repeat"]]) {
+    const w = world({ charge: () => [400, { status: false, type: "validation_error", code, message: "no" }] }), answer = await w.ask("ann", { ...ORDER, once: true, way: "capitec_pay", own: true, phone: "0821234567" });
+    expect(answer).toEqual({ status: 409, body: { error } }); expect(w.calls).toEqual(["POST /charge"]);
+  }
+});
+it("shows the scan code itself, and uses Paystack's window when it can't", async () => {
+  const order = { ...ORDER, once: true, way: "qr", own: true }, w = world(), { body } = await w.ask("ann", order); expect(body).toEqual({ reference: expect.stringMatching(/^fitx-/), image: "https://files.paystack.co/qr/one.png" });
+  w.payOnce(body.reference, "qr"); await tellOnce(w, body.reference); expect((await access()).plan).toBe("plus");
+  const refused = world({ charge: () => [400, { status: false }] }), other = await refused.ask("ben", order); expect(other.body).toMatchObject({ url: expect.any(String), code: expect.any(String) }); expect(refused.calls).toEqual(["POST /charge", "POST /transaction/initialize"]);
+  // When it isn't clear whether a request went out, nothing else is started, so nobody is asked twice.
+  const unsure = world({ charge: () => [500, {}] }); expect((await unsure.ask("ben", { ...order, way: "capitec_pay", phone: "0821234567" })).body.error).toBe("unavailable"); expect(unsure.calls).toEqual(["POST /charge"]);
+});
+it("finds the payment even when Paystack uses a reference of its own", async () => {
+  const w = world({ charge: () => [200, { type: "success", code: "ok", data: { status: "success", timeToLive: 90, transaction: { reference: "nvh8o4pwtivwkx4" } } }] });
+  const { body } = await w.ask("ann", { ...ORDER, once: true, way: "capitec_pay", own: true, phone: "0821234567" }); expect(body).toEqual({ reference: "nvh8o4pwtivwkx4", seconds: 90 });
+  w.payOnce(body.reference); expect((await w.ask("ann", { action: "confirm", reference: body.reference })).body.status).toBe("paid"); expect((await access()).plan).toBe("plus");
 });

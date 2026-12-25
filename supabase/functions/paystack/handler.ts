@@ -11,6 +11,8 @@ const HEADERS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Head
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 /** Paystack can charge these again by itself. The others are paid once, by hand. */
 const RENEWS = ["card", "apple_pay", "google_pay"];
+/** What Paystack answers when Capitec turns a request away, as the app names it. */
+const TURNED_AWAY: Record<string, string> = { not_found: "capitec-none", charge_restricted: "capitec-blocked", amount_exceed_limit: "capitec-repeat" };
 class Refused extends Error { constructor(public status: number, public code: string) { super(code); } }
 
 /**
@@ -54,7 +56,10 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const response = await env.fetch(`${API}${path}`, { method, headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const answer = await response.json().catch(() => ({})) as Json;
     if (response.status === 401) throw new Refused(503, "wrong-key");
-    if (!response.ok || answer.status !== true) { console.error(`Paystack ${method} ${path.split("?")[0].replace(/[A-Z]+_\w+/g, "…")} answered ${response.status}: ${String(answer.message ?? "").slice(0, 160)}`); throw Object.assign(new Refused(502, "unavailable"), { missing: response.status === 404 || response.status === 400 }); }
+    const code = String(answer.code ?? answer.data?.code ?? "");
+    if (path === "/charge" && TURNED_AWAY[code]) throw new Refused(409, TURNED_AWAY[code]);
+    // Capitec Pay answers with a type where everything else answers with a status.
+    if (!response.ok || (answer.status !== true && answer.type !== "success")) { console.error(`Paystack ${method} ${path.split("?")[0].replace(/[A-Z]+_\w+/g, "…")} answered ${response.status}: ${String(answer.message ?? "").slice(0, 160)}`); throw Object.assign(new Refused(502, "unavailable"), { missing: response.status === 404 || response.status === 400 }); }
     return answer.data ?? {};
   };
   const stop = async (list: { code: string; token: string }[]) => {
@@ -114,6 +119,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       // Nobody is ever charged a price other than the one on their screen.
       if (body.cents !== cents) return reply(409, { error: "price-changed" });
       if (body.way !== "card" && !(who.ways as string[] ?? []).includes(body.way)) return reply(409, { error: "way-off" });
+      const phone = String(body.phone ?? "");
+      if (body.own && body.way === "capitec_pay" && !/^0[6-8]\d{8}$/.test(phone)) return reply(400, { error: "phone" });
       await unlock();
       const once = body.once, price = { p_live: live, p_plan: body.plan, p_months: body.months, p_cents: cents };
       let code = once ? null : await server("fitx_pay_plan", price) as string | null;
@@ -122,8 +129,20 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         const made = await paystack("POST", "/plan", { name, amount: cents, interval: body.months === 12 ? "annually" : "monthly", currency: "ZAR" });
         code = await server("fitx_pay_plan", { ...price, p_code: made.plan_code });
       }
-      const reference = `fitx-${crypto.randomUUID()}`;
-      await server("fitx_pay_checkout", { p_ref: reference, p_live: live, p_uid: who.uid, p_plan: body.plan, p_months: body.months, p_cents: cents, p_once: once });
+      const open = async (reference: string) => { await server("fitx_pay_checkout", { p_ref: reference, p_live: live, p_uid: who.uid, p_plan: body.plan, p_months: body.months, p_cents: cents, p_once: once }); return reference; };
+      // These two need no card details, so the app shows its own screen for them. If Paystack won't take it this way, its own window still can.
+      if (body.own && once && (body.way === "capitec_pay" || body.way === "qr")) {
+        const reference = await open(`fitx-${crypto.randomUUID()}`);
+        const asked = await paystack("POST", "/charge", { email: who.email, amount: String(cents), currency: "ZAR", reference, ...(body.way === "qr" ? { qr: { provider: "scan-to-pay" } } : { capitec_pay: { identifier_key: "CELLPHONE", identifier_value: phone } }) })
+          .catch(error => { if ((error as { missing?: boolean }).missing) return null; throw error; });
+        const image = String(asked?.url ?? ""), theirs = String(asked?.transaction?.reference ?? asked?.reference ?? reference);
+        if (asked && asked.status !== "failed" && (body.way === "capitec_pay" || image.startsWith("https://"))) {
+          // Their samples show a reference of their own. If they ever use one, the payment still has to find its way back to this person.
+          if (theirs !== reference) await open(theirs);
+          return reply(200, body.way === "qr" ? { reference: theirs, image } : { reference: theirs, seconds: Math.min(Math.max(Number(asked.timeToLive) || 120, 30), 600) });
+        }
+      }
+      const reference = await open(`fitx-${crypto.randomUUID()}`);
       // Both wallets sit on Paystack's card screen, so they need the card channel beside them.
       const channels = RENEWS.includes(body.way) && body.way !== "card" ? [body.way, "card"] : [body.way];
       const page = await paystack("POST", "/transaction/initialize", { email: who.email, amount: String(cents), currency: "ZAR", ...(code ? { plan: code } : {}), reference, callback_url: body.back, channels })
@@ -134,7 +153,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (!who) return reply(401, { error: "signed-out" });
     if (body.action === "check") { if (!who.admin) return reply(403, { error: "denied" }); await unlock(); await paystack("GET", "/plan?perPage=1"); return reply(200, { live }); }
     if (body.action === "confirm") {
-      if (!/^fitx-[0-9a-f-]{36}$/.test(String(body.reference))) return reply(400, { error: "invalid" });
+      if (!/^[\w-]{6,80}$/.test(String(body.reference))) return reply(400, { error: "invalid" });
       await unlock(); const done = await settle(body.reference);
       // A bank payment can still be on its way while Paystack calls it abandoned, so nobody is told it failed.
       if (!["paid", "again"].includes(done.result)) return reply(200, { status: ["failed", "reversed"].includes(done.result) || (done.result === "abandoned" && planCode(done.paid)) ? "failed" : "pending" });
