@@ -28,7 +28,7 @@ export function upstream(body: Record<string, unknown>, now = Date.now()): Upstr
     case "recipes.get": { const id = whole(body.id, 1, 1e9); return id ? recipes(`/recipes/${id}/information`, { includeNutrition: "true" }) : null; }
     case "exercises.name": case "exercises.bodyPart": case "exercises.equipment": {
       const value = text(body.value).toLowerCase();
-      return value ? exercises(`/exercises/${String(body.action).split(".")[1]}/${encodeURIComponent(value)}?limit=60`) : null;
+      return value ? exercises(`/exercises/${String(body.action).split(".")[1]}/${encodeURIComponent(value)}?limit=400`) : null;
     }
     case "exercises.bodyParts": return exercises("/exercises/bodyPartList");
     default: return null;

@@ -101,7 +101,7 @@ const M: Record<string, Move> = {
   crunch: ["Crunch", "waist", "abs", "body weight", "Lie with your knees bent, hands at your temples.|Lift your shoulders off the floor.|Lower slowly. Don't pull on your neck.", "crunch floor"],
   march: ["Bridge march", "waist", "core and glutes", "body weight", "Lift into a glute bridge.|Raise one knee without dropping your hips.|Put it down and swap.", "glute bridge march"],
   plank: ["Plank", "waist", "whole core", "body weight", "Rest on your forearms, elbows under your shoulders.|Make one straight line from head to heels.|Squeeze your glutes and keep breathing.", null],
-  sidePlank: ["Side plank", "waist", "obliques", "body weight", "Rest on one forearm with your feet stacked.|Lift your hips into a straight line.|Swap sides halfway.", "bodyweight incline side plank"],
+  sidePlank: ["Side plank", "waist", "obliques", "body weight", "Rest on one forearm with your feet stacked.|Lift your hips into a straight line.|Reach your top arm to the ceiling. The timer tells you when to swap.", "bodyweight incline side plank"],
   twist: ["Russian twist", "waist", "obliques", "body weight", "Sit back with your heels just off the floor.|Turn your shoulders to touch the floor on each side.|Keep your chest up."],
   reverse: ["Reverse crunch", "waist", "lower abs", "body weight", "Lie back with your knees above your hips.|Curl your hips off the floor towards your chest.|Lower without swinging."],
   climber: ["Mountain climber", "waist", "core and lungs", "body weight", "Start at the top of a push-up.|Drive one knee to your chest, then the other.|Keep your hips low and find a rhythm."],
@@ -111,6 +111,22 @@ const M: Record<string, Move> = {
   jackknife: ["Jackknife", "waist", "abs", "body weight", "Lie flat with your arms behind your head.|Lift your arms and legs to meet in the middle.|Lower without touching the floor.", "jackknife sit-up"],
   cableCrunch: ["Kneeling cable crunch", "waist", "abs", "cable", "Kneel under a high cable, rope beside your head.|Curl your elbows towards your knees.|Come up slowly.", "cable kneeling crunch"],
   vsit: ["V-sit hold", "waist", "abs", "body weight", "Balance on your seat with your legs and chest lifted.|Reach your arms beside your knees.|Hold it. Bend your knees if you shake too much.", "v-sit on floor"],
+  // Stretches
+  neck: ["Neck side stretch", "neck", "neck", "body weight", "Sit or stand tall with your shoulders down.|Let your ear drop towards your shoulder.|Breathe slowly. Don't pull on your head."],
+  sideBend: ["Standing side stretch", "back", "sides and lats", "body weight", "Stand with your feet shoulder width apart.|Reach one arm up and lean over to the other side.|Keep your hips still and feel it down your side.", "standing lateral stretch"],
+  chestOpen: ["Chest and shoulder stretch", "chest", "chest and front shoulders", "body weight", "Stand tall and hold your hands behind your back.|Draw your shoulder blades together.|Lift your hands a little until your chest opens.", "chest and front of shoulder stretch"],
+  ham: ["Hamstring stretch", "upper legs", "back of the thigh", "body weight", "Put one foot a step ahead of you with that leg straight.|Bend at your hips with a flat back.|Stop when you feel the back of your thigh."],
+  calfWall: ["Calf stretch at the wall", "lower legs", "calves", "body weight", "Put your hands on a wall and step one foot back.|Keep the back leg straight and its heel down.|Lean in until your calf pulls.", "calf stretch with hands against wall"],
+  runner: ["Runner's stretch", "upper legs", "front of the hip", "body weight", "Take a long step forward and bend that knee.|Keep the back leg long and straight.|Sink your hips until the front of the back hip opens.", "runners stretch"],
+  gluteSit: ["Seated glute stretch", "upper legs", "glutes", "body weight", "Sit down and cross one ankle over the other thigh.|Sit up tall.|Press the bent knee away gently."],
+  lat: ["Kneeling lat stretch", "back", "lats", "body weight", "Kneel with your arms stretched above your head.|Lean slowly to one side.|Reach long through your fingertips."],
+  lowBack: ["Seated lower back stretch", "back", "lower back", "body weight", "Sit on the edge of a chair, feet flat.|Fold forward from your hips.|Let your arms and head hang."],
+  greatest: ["World's greatest stretch", "upper legs", "hips, back and shoulders", "body weight", "Step into a long lunge with your hands beside your front foot.|Turn your chest towards the front knee.|Reach that arm up and look at your hand.", "world greatest stretch"],
+  quad: ["Side-lying thigh stretch", "upper legs", "front of the thigh", "body weight", "Lie on your side and hold your top foot.|Pull your heel towards your glutes.|Keep your knees together.", "lying (side) quads stretch"],
+  butterfly: ["Butterfly stretch", "upper legs", "inner thighs", "body weight", "Sit with the soles of your feet together.|Hold your ankles and sit tall.|Let your knees sink towards the floor.", "butterfly yoga pose"],
+  piriformis: ["Seated twist stretch", "upper legs", "glutes and lower back", "body weight", "Sit with one leg straight and cross the other foot over it.|Hug the raised knee.|Turn your chest towards it.", "seated piriformis stretch"],
+  updog: ["Upward dog", "back", "stomach and chest", "body weight", "Lie on your front with your hands beside your ribs.|Straighten your arms and lift your chest.|Roll your shoulders back. Ease off if your lower back pinches.", "upward facing dog"],
+  tri: ["Overhead triceps stretch", "upper arms", "triceps", "body weight", "Reach one hand down behind your neck.|Hold that elbow with your other hand.|Draw it gently behind your head."],
   // Cardio and whole body
   incWalk: ["Incline walk", "cardio", "heart and lungs", "treadmill", "Set the treadmill to a hill of 6 to 10 percent.|Walk fast enough to feel warm but still talk.|Don't hold on to the rails.", "walking on incline treadmill"],
   step: ["Side step touch", "cardio", "heart and lungs", "body weight", "Step to one side and bring your feet together.|Go back the other way.|Swing your arms and speed up as you warm up.", null],
@@ -129,8 +145,8 @@ const M: Record<string, Move> = {
   thruster: ["Kettlebell thruster", "shoulders", "whole body", "kettlebell", "Hold a kettlebell at each shoulder and squat.|Stand up fast and press them above your head.|Bring them down as you squat again.", "kettlebell thruster"],
   bear: ["Bear crawl", "cardio", "whole body", "body weight", "Start on your hands and toes, knees just off the floor.|Crawl forward with the opposite hand and foot.|Keep your back flat enough to carry a cup of coffee."],
 };
-/** [move, sets, reps, rest]. A number ending in "s" is how long to hold it instead of how many to do. */
-type Line = [string, number, number | `${number}s`, number];
+/** [move, sets, reps, rest]. A number ending in "s" is how long to hold it instead of how many to do, and "s each" is that long on each side. */
+type Line = [string, number, number | `${number}s` | `${number}s each`, number];
 type Plan = [name: string, line: string, moves: Line[]];
 export const AREAS: { id: string; name: string; tone: string; plans: Record<Level, Plan> }[] = [
   { id: "full", name: "Full body", tone: "mint", plans: {
@@ -159,12 +175,16 @@ export const AREAS: { id: string; name: string; tone: string; plans: Record<Leve
     hard: ["No excuses", "The one people skip. Not you", [["squat", 5, 5, 180], ["rdl", 4, 8, 120], ["hack", 4, 10, 120], ["bulgarian", 3, 10, 90], ["legExt", 3, 15, 60], ["seatCurl", 3, 12, 60], ["seatCalf", 4, 15, 45], ["jumpSquat", 3, 10, 60]]] } },
   { id: "core", name: "Core", tone: "amber", plans: {
     easy: ["Switch it on", "Wake up the muscles that hold you up", [["dead", 3, 10, 30], ["crunch", 3, 12, 30], ["march", 2, 12, 30], ["plank", 3, "20s", 30]]],
-    medium: ["Middle ground", "Holds, twists and a fast finish", [["plank", 3, "40s", 30], ["twist", 3, 20, 30], ["reverse", 3, 12, 30], ["sidePlank", 2, "30s", 30], ["climber", 3, "30s", 30]]],
+    medium: ["Middle ground", "Holds, twists and a fast finish", [["plank", 3, "40s", 30], ["twist", 3, 20, 30], ["reverse", 3, 12, 30], ["sidePlank", 2, "20s each", 30], ["climber", 3, "30s", 30]]],
     hard: ["Iron middle", "Hang, roll, fold and hold", [["hang", 4, 10, 60], ["wheel", 3, 10, 60], ["plateTwist", 3, 20, 45], ["jackknife", 3, 15, 45], ["cableCrunch", 3, 15, 45], ["vsit", 3, "25s", 30], ["plank", 3, "60s", 45]]] } },
   { id: "cardio", name: "Cardio", tone: "rose", plans: {
     easy: ["Warm and moving", "You should still be able to talk", [["incWalk", 1, "300s", 60], ["step", 3, "40s", 20], ["knee", 3, 12, 30], ["bike", 1, "300s", 0]]],
     medium: ["Skip and sweat", "Short bursts, short rests", [["skip", 4, "45s", 30], ["star", 3, "30s", 20], ["highKnee", 3, "30s", 20], ["skater", 3, "30s", 20], ["swing", 3, 15, 45], ["climber", 3, "30s", 30]]],
     hard: ["Lungs of steel", "Leave a puddle", [["burpee", 4, 12, 45], ["ropes", 4, "30s", 30], ["slam", 3, 12, 45], ["skip", 3, "60s", 30], ["tire", 3, 8, 60], ["thruster", 3, 12, 60], ["bear", 3, "30s", 30], ["bikeSprint", 5, "30s", 60]]] } },
+  { id: "stretch", name: "Stretch", tone: "violet", plans: {
+    easy: ["Desk undo", "Five minutes to undo a day of sitting", [["neck", 1, "20s each", 10], ["sideBend", 1, "20s each", 10], ["chestOpen", 2, "20s", 10], ["ham", 1, "20s each", 10]]],
+    medium: ["Rest day reset", "For the day after a heavy one", [["calfWall", 1, "30s each", 10], ["runner", 1, "30s each", 10], ["ham", 1, "30s each", 10], ["gluteSit", 1, "30s each", 10], ["lat", 1, "30s each", 10], ["lowBack", 2, "30s", 10]]],
+    hard: ["Deep and slow", "Long holds, head to calves", [["greatest", 2, "30s each", 15], ["runner", 2, "45s each", 15], ["quad", 1, "45s each", 15], ["butterfly", 2, "45s", 15], ["piriformis", 1, "45s each", 15], ["updog", 2, "30s", 15], ["tri", 1, "30s each", 15], ["calfWall", 1, "45s each", 15]]] } },
   { id: "home", name: "No equipment", tone: "mint", plans: {
     easy: ["Living room start", "Quiet enough for the flat below", [["chairSquat", 3, 10, 45], ["wallPush", 3, 10, 45], ["bridge", 3, 12, 30], ["dead", 2, 10, 30], ["step", 3, "40s", 20]]],
     medium: ["Loadshedding circuit", "No power, no gym, no problem", [["push", 3, 12, 45], ["lunge", 3, 12, 45], ["widePush", 3, 10, 45], ["superman", 3, 12, 30], ["star", 3, "30s", 20], ["plank", 3, "40s", 30]]],
@@ -172,8 +192,8 @@ export const AREAS: { id: string; name: string; tone: string; plans: Record<Leve
 ];
 
 const exercise = ([key, sets, count, restSeconds]: Line): PlanExercise => {
-  const [name, bodyPart, target, equipment, steps, photo] = M[key], timed = typeof count === "string";
-  return { id: `ready-${key}`, name, bodyPart, target, equipment, sets, reps: timed ? parseInt(count, 10) : count, restSeconds, instructions: steps.split("|"), ...(timed ? { timed } : {}), ...(photo === null ? {} : { photo: photo ?? name.toLowerCase() }) };
+  const [name, bodyPart, target, equipment, steps, photo] = M[key], timed = typeof count === "string", sides = timed && count.endsWith("each");
+  return { id: `ready-${key}`, name, bodyPart, target, equipment, sets, reps: timed ? parseInt(count, 10) : count, restSeconds, instructions: steps.split("|"), ...(timed ? { timed, sides } : {}), ...(photo === null ? {} : { photo: photo ?? name.toLowerCase() }) };
 };
 export const READY: ReadyWorkout[] = AREAS.flatMap(({ id: area, plans }) => LEVELS.map(([level]) => { const [name, line, moves] = plans[level]; return { id: `ready-${area}-${level}`, area, level, name, line, exercises: moves.map(exercise) }; }));
 export const readyWorkout = (id?: string) => READY.find(workout => workout.id === id);

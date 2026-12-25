@@ -42,7 +42,7 @@ function ServiceUsage() {
     <p className="text-xs text-muted-foreground">Counts every member together and starts again at midnight UTC. Answers already saved today are not counted.</p></Card>;
 }
 export default function AdminSettings() {
-  return <div className="space-y-6"><AdminHeader title="System">How much of the recipe and exercise services you've used, and switches for developers.</AdminHeader><div className="grid items-start gap-5 lg:grid-cols-2"><ServiceUsage /><LegacyFlags /></div></div>;
+  return <div className="space-y-6"><AdminHeader title="System">How much of the recipe and exercise services you've used, and switches for developers.</AdminHeader><div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2"><ServiceUsage /><LegacyFlags /></div></div>;
 }
 export function BrandPage() {
   return <div className="space-y-6"><AdminHeader title="Brand studio">Pick one colour and the whole app follows, from the front page to every team workspace.</AdminHeader><BrandEditor /></div>;

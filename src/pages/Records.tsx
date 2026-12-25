@@ -164,9 +164,9 @@ export default function Records() {
               { label: "Completed", value: challenges.filter(c => c.completed).length, icon: Medal, color: "text-primary" },
               { label: "Active", value: joinedChallenges.filter(c => !c.completed).length, icon: Zap, color: "text-accent" },
             ].map((s) => (
-              <div key={s.label} className="rounded-2xl bg-black/25 border border-white/[0.05] px-4 py-3">
-                <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
-                  <s.icon size={11} className={s.color} /> {s.label}
+              <div key={s.label} className="rounded-2xl bg-black/25 border border-white/[0.05] px-3 py-3 sm:px-4">
+                <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                  <s.icon size={12} className={`hidden sm:block ${s.color}`} /> {s.label}
                 </div>
                 <p className="text-xl md:text-2xl font-heading font-bold mt-1">{s.value}</p>
               </div>
@@ -176,17 +176,17 @@ export default function Records() {
 
 
         {/* Tabs */}
-        <div className="flex gap-1 p-1 bg-secondary/40 rounded-2xl w-fit border border-white/[0.05]">
+        <div className="flex gap-1 p-1 bg-secondary/40 rounded-2xl border border-white/[0.05] sm:w-fit">
           {([
             { id: "prs", label: "Gym PRs", icon: Dumbbell },
             { id: "pbs", label: "Personal Bests", icon: Trophy },
             { id: "challenges", label: "Challenges", icon: Zap },
           ] as const).map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+              className={`flex min-h-10 flex-auto items-center justify-center gap-2 whitespace-nowrap px-2 py-2 rounded-xl text-[13px] font-medium transition-all sm:px-4 sm:text-sm ${
                 tab === t.id ? "gradient-bg text-primary-foreground shadow-lg" : "text-muted-foreground hover:text-foreground"
               }`}>
-              <t.icon size={14} /> {t.label}
+              <t.icon size={14} className="hidden min-[400px]:block" /> {t.label}
             </button>
           ))}
         </div>
@@ -213,7 +213,7 @@ export default function Records() {
               {joinedChallenges.length > 0 && (
                 <div className="space-y-3">
                   <h2 className="text-sm font-heading font-bold uppercase tracking-wider text-muted-foreground">Your Challenges</h2>
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     {joinedChallenges.map((c, i) => (
                       <ChallengeCard key={c.id} challenge={c} index={i} onComplete={completeChallenge} />
                     ))}
@@ -227,7 +227,7 @@ export default function Records() {
                   <h2 className="text-sm font-heading font-bold uppercase tracking-wider text-muted-foreground">
                     {joinedChallenges.length > 0 ? "More Challenges" : "All Challenges"}
                   </h2>
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     {availableChallenges.map((c, i) => (
                       <ChallengeCard key={c.id} challenge={c} index={i} onJoin={joinChallenge} />
                     ))}
@@ -275,7 +275,7 @@ function RecordsList({ records, category, loading, onDelete, onAdd, label, empty
 }) {
   if (loading) {
     return (
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {[1, 2, 3, 4].map(i => <div key={i} className="glass-card h-24 rounded-2xl shimmer" />)}
       </div>
     );
@@ -298,7 +298,7 @@ function RecordsList({ records, category, loading, onDelete, onAdd, label, empty
   }
 
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {records.map((record, i) => {
         const dateStr = record.date?.toDate ? format(record.date.toDate(), "MMM d, yyyy") : "—";
         return (

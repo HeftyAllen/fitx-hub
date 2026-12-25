@@ -366,7 +366,7 @@ export default function Settings() {
                     </div>
                   </div>
 
-                  <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field label="Display Name" htmlFor="profile-name">
                       <TextInput id="profile-name" maxLength={80} value={profile.name} onChange={set("name")} placeholder="Your name" />
                     </Field>
@@ -397,7 +397,7 @@ export default function Settings() {
               <section>
                 <SectionHeader label="Body Metrics" desc="Used to personalise your workouts and track progress" />
                 <div className="glass-card p-6 space-y-5">
-                  <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field label="Date of Birth">
                       <TextInput type="date" value={profile.dob} onChange={set("dob")} />
                     </Field>
@@ -425,7 +425,7 @@ export default function Settings() {
               <section>
                 <SectionHeader label="Fitness Preferences" desc="Shape your plans and progress tracking" />
                 <div className="glass-card p-6 space-y-5">
-                  <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field label="Primary Goal">
                       <SelectInput value={profile.goal} onChange={set("goal")} options={FITNESS_GOALS.map(goal => goal.label)} />
                     </Field>

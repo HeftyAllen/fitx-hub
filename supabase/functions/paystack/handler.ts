@@ -171,7 +171,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       const reference = await open(`fitx-${crypto.randomUUID()}`);
       // Both wallets sit on Paystack's card screen, so they need the card channel beside them.
       const channels = RENEWS.includes(body.way) && body.way !== "card" ? [body.way, "card"] : [body.way];
-      const page = await paystack("POST", "/transaction/initialize", { email: who.email, amount: String(cents), currency: "ZAR", ...(code ? { plan: code } : {}), reference, callback_url: body.back, channels })
+      const page = await paystack("POST", "/transaction/initialize", { email: who.email, amount: String(cents), currency: "ZAR", ...(code ? { plan: code } : {}), reference, callback_url: body.back, channels, metadata: { cancel_action: `${body.back}?again=${body.plan}-${body.months}` } })
         .catch(error => { throw body.way !== "card" && (error as { missing?: boolean }).missing ? new Refused(409, "way-off") : error; });
       return reply(200, { url: page.authorization_url, code: page.access_code, reference });
     }

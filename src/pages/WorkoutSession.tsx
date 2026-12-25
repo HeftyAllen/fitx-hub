@@ -17,6 +17,7 @@ import { useSeenTraining } from "@/hooks/useSeenTraining";
 import { useUnits } from "@/hooks/useUnits";
 import { collection, getDocs, limit, orderBy, query } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
+import { countBy, holdAt, SWITCH, type Hold } from "@/lib/holds";
 import { gearFor, loadWords, MOVING, nextWeight } from "@/lib/equipment";
 import { clearWorkoutDraft, loadWorkoutDraft, saveWorkoutDraft, type WorkoutDraft } from "@/lib/offline/drafts";
 import { queueWorkout } from "@/lib/offline/queue";
@@ -88,21 +89,23 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
   const [startedAt, setStartedAt] = useState(() => Date.now() - (draft?.elapsedSeconds ?? 0) * 1000), [pausedAt, setPausedAt] = useState<number | null>(null), [now, setNow] = useState(Date.now);
   const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(() => draft?.restEndsAt && draft.restEndsAt > Date.now() ? { endsAt: draft.restEndsAt, total: draft.restTotal ?? 60 } : null);
   // A timed set: a moment to get into position, then the seconds themselves.
-  const [work, setWork] = useState<{ startsAt: number; endsAt: number; total: number } | null>(null);
+  const [work, setWork] = useState<Hold | null>(null);
   const time = pausedAt ?? now, elapsed = Math.max(0, Math.floor((time - startedAt) / 1000)), restLeft = rest ? Math.max(0, Math.ceil((rest.endsAt - time) / 1000)) : 0;
-  const ready = work ? Math.max(0, Math.ceil((work.startsAt - time) / 1000)) : 0, workLeft = work ? Math.min(work.total, Math.max(0, Math.ceil((work.endsAt - time) / 1000))) : 0;
+  const hold = work && holdAt(work, time);
   useEffect(() => {
     if (pausedAt || finished) return;
     const tick = () => setNow(Date.now()); tick();
     const timer = setInterval(tick, 500); document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [pausedAt, finished]);
-  const resume = () => { const gap = Date.now() - (pausedAt ?? Date.now()); setStartedAt(value => value + gap); setRest(value => value && { ...value, endsAt: value.endsAt + gap }); setWork(value => value && { ...value, startsAt: value.startsAt + gap, endsAt: value.endsAt + gap }); setNow(Date.now()); setPausedAt(null); };
+  const resume = () => { const gap = Date.now() - (pausedAt ?? Date.now()); setStartedAt(value => value + gap); setRest(value => value && { ...value, endsAt: value.endsAt + gap }); setWork(value => value && { ...value, startsAt: value.startsAt + gap }); setNow(Date.now()); setPausedAt(null); };
   useAwake(!finished && !pausedAt); useSeenTraining(uid, plan.name || "Workout", !finished);
+  const afterRest = useRef(() => {}), byTimer = useRef(-1); let selfStart = false;
   useEffect(() => {
     if (!rest || pausedAt) return;
-    if (restLeft === 0) { setRest(null); navigator.vibrate?.([180, 90, 180]); if (voice) speak("Rest over."); }
+    if (restLeft === 0) { afterRest.current(); navigator.vibrate?.([180, 90, 180]); if (voice && !selfStart) speak("Rest over."); }
     else if (restLeft <= 3 && voice) speak(String(restLeft));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rest, restLeft, pausedAt, voice]);
   useEffect(() => () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }, []);
 
@@ -120,11 +123,11 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
   }, [uid, sessionId, plan, exercises, at, elapsed, notes, rest, restLeft]);
 
   const exercise = exercises[at], next = exercise.sets.findIndex(set => !set.completed), active = chosen !== null && chosen < exercise.sets.length ? chosen : next, set = active >= 0 ? exercise.sets[active] : null;
-  const weighted = usesWeight(exercise), last = lastTimeFor(past, exercise.name), kind = gearFor(exercise), gear = weighted && MOVING.has(kind) ? "plate" : kind, timed = !!exercise.timed;
+  const weighted = usesWeight(exercise), last = lastTimeFor(past, exercise.name), kind = gearFor(exercise), gear = weighted && MOVING.has(kind) ? "plate" : kind, timed = !!exercise.timed, sides = timed && !!exercise.sides, before = !!last && !!last.timed === timed ? last : undefined;
   const total = exercises.reduce((sum, ex) => sum + ex.sets.length, 0), done = exercises.reduce((sum, ex) => sum + doneSets(ex).length, 0), allDone = done === total;
   const upcoming = exercises.findIndex((ex, index) => index > at && ex.sets.some(item => !item.completed)), following = upcoming >= 0 ? upcoming : exercises.findIndex(ex => ex.sets.some(item => !item.completed));
   const shown = useCallback((kg: number) => units === "imperial" ? Math.round(kgToLbs(kg) * 10) / 10 : kg, [units]), label = weightLabel(units);
-  const saying = (item: { weight: number; reps: number }, withWeight = weighted) => withWeight && item.weight ? `${shown(item.weight)} ${label} × ${item.reps}` : amount(item.reps, timed);
+  const saying = (item: { weight: number; reps: number }, withWeight = weighted) => withWeight && item.weight ? `${shown(item.weight)} ${label} × ${item.reps}` : amount(item.reps, timed, sides);
   const info = useExerciseInfo(exercise.photo ?? exercise.name, wide && (exercise.gifUrl ? !exercise.instructions?.length : !!exercise.photo)), steps = exercise.instructions?.length ? exercise.instructions : info.data?.instructions ?? [];
 
   // Some kit is worth seeing even without a number. Where there's no photo, the drawing takes the photo's place.
@@ -138,21 +141,31 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
   const logSet = () => {
     // A double tap must not log the next set too.
     if (active < 0 || Date.now() - lastPress.current < 700) return;
-    lastPress.current = Date.now();
+    lastPress.current = Date.now(); if (!work) byTimer.current = -1;
     change(ex => ({ ...ex, sets: ex.sets.map((item, index, all) => index === active ? { ...item, completed: true } : index > active && !item.completed && !item.weight ? { ...item, weight: all[active].weight } : item) }));
     setChosen(null); setWork(null); navigator.vibrate?.(40);
     if (done + 1 === total) { setRest(null); if (voice) speak("That's every set. Well done."); return; }
     setNow(Date.now()); setRest(exercise.restSeconds > 0 ? { endsAt: Date.now() + exercise.restSeconds * 1000, total: exercise.restSeconds } : null);
+    const another = exercise.sets.find((item, index) => index !== active && !item.completed);
+    // Without a rest there is nothing to wait for, so the next one follows straight on.
+    if (work && another && !exercise.restSeconds) { begin(another); return; }
     if (voice) speak(CHEERS[Math.floor(Math.random() * CHEERS.length)]);
   };
-  const begin = () => { if (!set) return; const startsAt = Date.now() + 3000; setRest(null); setNow(Date.now()); setWork({ startsAt, endsAt: startsAt + set.reps * 1000, total: set.reps }); navigator.vibrate?.(40); if (voice) speak("Get ready."); };
+  const begin = (next = set) => { if (!next) return; byTimer.current = at; setRest(null); setNow(Date.now()); setWork({ startsAt: Date.now() + 3000, total: next.reps, ...(sides ? { sides } : {}) }); navigator.vibrate?.(40); if (voice) speak(sides ? "Get ready. Left side first." : "Get ready."); };
+  /** Once a timed exercise is under way the next set starts by itself, so nobody has to get up off the floor to press Start. Not for someone ticking sets off by hand. */
+  selfStart = timed && byTimer.current === at && active >= 0 && chosen === null && doneSets(exercise).length > 0;
+  afterRest.current = () => { setRest(null); if (selfStart) begin(); };
   /** Stopping early keeps the seconds that were really done. */
-  const endEarly = () => { if (!work) return; const held = work.total - workLeft; if (ready || held < 1) { setWork(null); return; } editSet(active, { reps: held }); logSet(); };
+  const endEarly = () => { if (!work) return; const { phase, held } = holdAt(work, Date.now()); if (phase === "ready" || held < 1) { setWork(null); return; } editSet(active, { reps: held }); logSet(); };
   const finishWork = useRef(logSet); finishWork.current = logSet;
   useEffect(() => {
-    if (!work || pausedAt) return;
-    if (workLeft === 0) { navigator.vibrate?.([180, 90, 180]); finishWork.current(); } else if (voice && workLeft <= 3) speak(String(workLeft)); else if (voice && !ready && workLeft === work.total) speak("Go.");
-  }, [work, workLeft, ready, pausedAt, voice]);
+    if (!work || pausedAt || !hold) return;
+    if (hold.phase === "done") { navigator.vibrate?.([180, 90, 180]); finishWork.current(); }
+    else if (hold.phase === "switch") { if (hold.left === SWITCH) { navigator.vibrate?.([120, 70, 120]); if (voice) speak("Switch sides."); } }
+    else if (hold.phase === "hold" && voice) { if (hold.left <= 3) speak(String(hold.left)); else if (hold.left === work.total) speak(hold.right ? "Right side. Go." : "Go."); }
+    // Only the second and the part of the set matter here, not every tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [work, hold?.phase, hold?.right, hold?.left, pausedAt, voice]);
   const submit = (event: FormEvent) => { event.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); if (set?.completed) setChosen(null); else if (work) endEarly(); else if (timed) begin(); else logSet(); };
   const nudge = (by: number) => setRest(value => value && { endsAt: value.endsAt + by * 1000, total: Math.max(1, value.total + by) });
   const toggleVoice = () => { const on = !voice; setVoice(on); if (!on && "speechSynthesis" in window) window.speechSynthesis.cancel(); try { localStorage.setItem(VOICE, on ? "on" : "off"); } catch { /* Only remembered where storage works. */ } };
@@ -161,7 +174,7 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
     if (saved.current) return;
     saved.current = true;
     try {
-      await queueWorkout(uid, sessionId, { dateMs: Date.now(), planId: plan.id || null, planName: plan.name || "Quick workout", exercises: exercises.map(ex => ({ name: ex.name, bodyPart: ex.bodyPart || "unknown", ...(ex.timed ? { timed: true } : {}), sets: doneSets(ex) })), duration: elapsed, totalVolume: volumeOf(exercises), notes });
+      await queueWorkout(uid, sessionId, { dateMs: Date.now(), planId: plan.id || null, planName: plan.name || "Quick workout", exercises: exercises.map(ex => ({ name: ex.name, bodyPart: ex.bodyPart || "unknown", ...(ex.timed ? { timed: true, ...(ex.sides ? { sides: true } : {}) } : {}), sets: doneSets(ex) })), duration: elapsed, totalVolume: volumeOf(exercises), notes });
       try { clearWorkoutDraft(uid); } catch { /* The finished workout is already safe. */ }
       setRest(null); setFinished(true); window.scrollTo({ top: 0 });
       if (!navigator.onLine) toast.success("Workout saved offline. It will sync when you reconnect.");
@@ -207,31 +220,35 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
         <form className="session-stage" onSubmit={submit}>
           <AnimatePresence initial={false}>{rest && <motion.div key="rest" className="session-rest" role="timer" aria-label="Rest timer" initial={{ opacity: 0, height: motionEnabled ? 0 : "auto" }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: motionEnabled ? 0 : "auto" }} transition={{ duration: motionEnabled ? .22 : 0 }}>
             <i aria-hidden="true" style={{ transform: `scaleX(${Math.min(1, restLeft / rest.total)})` }} />
-            <div className="session-rest-in"><p><small>Rest</small><strong aria-label="Rest time remaining">{clock(restLeft)}</strong></p>
-              <div><button type="button" aria-label="15 seconds less" onClick={() => nudge(-15)}>−15</button><button type="button" aria-label="15 seconds more" onClick={() => nudge(15)}>+15</button><button type="button" className="is-skip" aria-label="Skip rest" onClick={() => setRest(null)}>Skip</button></div></div>
+            <div className="session-rest-in"><p><small>{selfStart ? "Rest, then it starts" : "Rest"}</small><strong aria-label="Rest time remaining">{clock(restLeft)}</strong></p>
+              <div><button type="button" aria-label="15 seconds less" onClick={() => nudge(-15)}>−15</button><button type="button" aria-label="15 seconds more" onClick={() => nudge(15)}>+15</button><button type="button" className="is-skip" aria-label="Skip rest" onClick={() => afterRest.current()}>Skip</button></div></div>
           </motion.div>}</AnimatePresence>
 
-          {work && <div className="session-work" role="timer" aria-label="Set timer"><i aria-hidden="true" style={{ transform: `scaleX(${ready ? 0 : 1 - workLeft / work.total})` }} /><p><small>{ready ? "Get ready" : "Keep going"}</small><strong aria-label="Time remaining">{ready || clock(workLeft)}</strong></p>{art(held, "session-work-art")}</div>}
+          {work && hold && <div className={`session-work ${hold.right ? "is-right" : ""} ${hold.phase === "switch" ? "is-switch" : ""}`} role="timer" aria-label="Set timer"><i aria-hidden="true" style={{ transform: `scaleX(${hold.phase === "ready" ? 0 : hold.phase === "switch" ? 1 - hold.left / SWITCH : 1 - hold.left / work.total})` }} />
+            <p><small>{hold.phase === "ready" ? "Get ready" : hold.phase === "switch" ? "Switch sides" : "Keep going"}</small><strong aria-label="Time remaining">{hold.phase === "hold" ? clock(hold.left) : hold.left}</strong></p>{art(held, `session-work-art ${hold.right && gear === "body" ? "is-flipped" : ""}`)}
+            {work.sides && <div className="session-sides"><span className={hold.right ? "is-done" : "is-on"}>{hold.right && <Check size={14} strokeWidth={3.5} />}Left side</span><span className={hold.right ? "is-on" : ""}>Right side</span></div>}</div>}
           {work ? null : set ? <div className="session-now">
-            <p className="session-now-title">{set.completed ? `Changing set ${active + 1}` : `Set ${active + 1} of ${exercise.sets.length}`}{last && !set.completed && <span>Last time, {daysAgo(last.dateMs)}: <b>{saying(last.sets[active] ?? last.sets.at(-1)!)}</b></span>}</p>
+            <p className="session-now-title">{set.completed ? `Changing set ${active + 1}` : `Set ${active + 1} of ${exercise.sets.length}`}{before && !set.completed && <span>Last time, {daysAgo(before.dateMs)}: <b>{saying(before.sets[active] ?? before.sets.at(-1)!)}</b></span>}</p>
             <div className={`session-dials ${weighted ? "has-two" : ""}`} key={`${at}-${active}`}>
               {weighted && <NumberDial label="Weight" unit={label} name={`Weight for set ${active + 1}`} value={shown(set.weight)} next={(value, way) => nextWeight(gear, value, way, units)} min={0} onChange={value => editSet(active, { weight: units === "imperial" ? lbsToKg(value) : value })} />}
-              <NumberDial label={timed ? "Seconds" : "Reps"} name={`${timed ? "Seconds" : "Reps"} for set ${active + 1}`} value={set.reps} next={(value, way) => timed ? value + way * (value >= 120 ? 30 : 5) : value + way} min={timed ? 5 : 1} whole onChange={value => editSet(active, { reps: value })} />
+              <NumberDial label={timed ? "Seconds" : "Reps"} unit={sides ? "each side" : undefined} name={`${timed ? "Seconds" : "Reps"} for set ${active + 1}`} value={set.reps} next={(value, way) => timed ? value + way * (value >= 120 ? 30 : 5) : value + way} min={timed ? 5 : 1} whole onChange={value => editSet(active, { reps: value })} />
             </div>
             <div className="session-under">{showLoad ? <p className="session-load">{!bigArt && art(shown(set.weight))}<span>{words.strong && <strong>{words.strong}</strong>} {words.rest}</span></p> : <span />}<button type="button" className="session-quiet" onClick={() => change(ex => ({ ...ex, trackWeight: !weighted }))}>{weighted ? "No weight" : "Add weight"}</button></div>
           </div> : <div className="session-complete" role="status"><Check strokeWidth={3} /><div><strong>{allDone ? "Every set is done." : "That's this one done."}</strong><p>{countOf(doneSets(exercise).length, "set")}{weighted && volumeOf([exercise]) > 0 ? `, ${Math.round(shown(volumeOf([exercise]))).toLocaleString("en-ZA")} ${label} lifted` : ""}</p></div></div>}
 
           <div className="session-action">
             {set?.completed ? <><button type="button" className="session-second" onClick={() => { editSet(active, { completed: false }); setChosen(null); }}><RotateCcw size={16} />Not done</button><button type="submit" className="session-primary">Save set {active + 1}</button></>
-              : work ? <button type="submit" className="session-second flex-1">{ready ? "Cancel" : "Stop here"}</button>
-              : set && timed ? <><button type="button" className="session-second" aria-label={`Complete set ${active + 1}`} onClick={logSet}><Check size={18} strokeWidth={3} />Done it</button><button type="submit" className="session-primary"><Play size={20} fill="currentColor" />Start {amount(set.reps, true)}</button></>
+              : work ? <button type="submit" className="session-second flex-1">{hold?.phase === "ready" ? "Cancel" : "Stop here"}</button>
+              : set && timed ? <><button type="button" className="session-second" aria-label={`Complete set ${active + 1}`} onClick={logSet}><Check size={18} strokeWidth={3} />Done it</button><button type="submit" className="session-primary"><Play size={20} fill="currentColor" />Start {sides ? "left side" : amount(set.reps, true)}</button></>
               : set ? <button type="submit" className="session-primary" aria-label={`Complete set ${active + 1}`}><Check size={22} strokeWidth={3} />Log set {active + 1}</button>
               : allDone ? <button type="button" className="session-primary" aria-label="Finish workout" onClick={() => void finish()}><Trophy size={20} />Finish workout</button>
               : <button type="button" className="session-primary" onClick={() => go(following)}><span className="truncate">Next: {exercises[following].name}</span><ChevronRight size={20} /></button>}
           </div>
         </form>
 
-        <div className="session-extras">{exercise.sets.length > 1 && !exercise.sets.at(-1)!.completed && <button type="button" className="session-quiet" aria-label="Remove last set" onClick={() => { setChosen(null); change(ex => ({ ...ex, sets: ex.sets.slice(0, -1) })); }}>Remove set {exercise.sets.length}</button>}{noteBox}</div>
+        <div className="session-extras">{exercise.sets.length > 1 && !exercise.sets.at(-1)!.completed && <button type="button" className="session-quiet" aria-label="Remove last set" onClick={() => { setChosen(null); change(ex => ({ ...ex, sets: ex.sets.slice(0, -1) })); }}>Remove set {exercise.sets.length}</button>}
+          {!work && doneSets(exercise).length === 0 && <button type="button" className="session-quiet" onClick={() => { const { reps, ...how } = countBy(exercise, !timed); change(ex => ({ ...ex, ...how, sets: ex.sets.map(item => ({ ...item, reps })) })); }}>{timed ? "Count reps instead" : "Use a timer instead"}</button>}
+          {!work && timed && doneSets(exercise).length === 0 && <button type="button" className="session-quiet" onClick={() => change(ex => ({ ...ex, sides: !sides }))}>{sides ? "Both sides at once" : "Do left, then right"}</button>}{noteBox}</div>
       </section>
 
       <aside className="session-side" aria-label="This workout"><h2>This workout</h2>{lineup}<p className="session-tally"><span><strong>{done}</strong> of {total} sets</span>{volumeOf(exercises) > 0 && <span><strong>{Math.round(shown(volumeOf(exercises))).toLocaleString("en-ZA")}</strong> {label} lifted</span>}</p></aside>

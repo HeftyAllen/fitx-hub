@@ -2,8 +2,8 @@ import type { UnitSystem } from "./units";
 /** What someone is holding, and how its weight is really made up. Drives the picture, the hint and the size of a step. */
 export type Gear = "barbell" | "ez" | "trap" | "smith" | "dumbbell" | "kettlebell" | "stack" | "machine" | "sled" | "ball" | "plate" | "band"
   | "ropes" | "skip" | "tyre" | "hammer" | "wheel" | "foam" | "gymball" | "bike" | "treadmill" | "stairs" | "elliptical" | "body";
-export type Pose = "pushup" | "plank" | "squat" | "lunge" | "crunch" | "bridge" | "hang" | "pull" | "dip" | "jump" | "run" | "calf" | "press" | "curl";
-const POSES: [RegExp, Pose][] = [[/push[- ]?up|bear crawl|inchworm|burpee/, "pushup"], [/plank|mountain climb|shoulder tap/, "plank"], [/(hanging|captain).*(raise|pike|hold)|toes to bar/, "hang"], [/pull[- ]?up|chin[- ]?up|body row|inverted row|muscle[- ]?up/, "pull"], [/\bdips?\b/, "dip"], [/bridge|hip (thrust|raise|lift)|back extension|hyperextension|superman/, "bridge"],
+export type Pose = "pushup" | "plank" | "squat" | "lunge" | "crunch" | "bridge" | "hang" | "pull" | "dip" | "jump" | "run" | "calf" | "press" | "curl" | "sideplank" | "reach" | "wallsit";
+const POSES: [RegExp, Pose][] = [[/side (plank|bridge)(?! hip)/, "sideplank"], [/stretch|\bpose\b|\bdog\b/, "reach"], [/wall[- ]sit|march sit/, "wallsit"], [/push[- ]?up|bear crawl|inchworm|burpee/, "pushup"], [/plank|mountain climb|shoulder tap/, "plank"], [/(hanging|captain).*(raise|pike|hold)|toes to bar/, "hang"], [/pull[- ]?up|chin[- ]?up|body row|inverted row|muscle[- ]?up/, "pull"], [/\bdips?\b/, "dip"], [/bridge|hip (thrust|raise|lift)|back extension|hyperextension|superman/, "bridge"],
   [/crunch|sit[- ]?up|dead bug|twist|jackknife|v-(sit|up)|leg raise|flutter|toucher|air bike/, "crunch"], [/lunge|split squat|step[- ]?up/, "lunge"], [/calf|calves/, "calf"], [/run|high knee|skater|sprint|step touch|walk/, "run"], [/jump|jack|\bhop|star/, "jump"]];
 /** Which small figure shows a body-weight exercise best. A squat stands in for anything unknown. */
 export const poseFor = (name = ""): Pose => POSES.find(([test]) => test.test(name.toLowerCase()))?.[1] ?? "squat";

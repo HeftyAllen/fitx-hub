@@ -70,7 +70,7 @@ function HowItWorks() {
   const zoom = useTransform(photo.scrollYProgress, [0, 1], [1.28, 1.02]);
   return (
     <section ref={ref} id="how" className="scroll-mt-[72px] bg-card py-20 md:py-28">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl items-center gap-12 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
         <div>
           <h2 className="landing-heading">Set up in minutes</h2>
           <ol className="relative mt-12 space-y-10">
@@ -184,7 +184,7 @@ export default function Landing() {
         <HowItWorks />
         <PricingSection config={config} startTo={startTo} startLabel={startLabel} />
         <section id="questions" className="landing-faq scroll-mt-[72px] pb-20 md:pb-28">
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 md:px-8 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
+          <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-5 md:px-8 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
             <h2 className="text-3xl font-bold leading-tight md:text-5xl">Before you start</h2>
             <div>{questions.map(({ q, a }) => <details key={q}><summary>{q}<Plus size={22} aria-hidden="true" /></summary><p>{a}</p></details>)}</div>
           </div>

@@ -222,12 +222,12 @@ export default function Rewards() {
           ].map(({ icon: Icon, label, value, tint, fg }, i) => (
             <motion.div key={label}
               initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}
-              className="relative rounded-2xl p-4 overflow-hidden border border-white/10 bg-card/40 backdrop-blur">
+              className="relative rounded-2xl p-3 sm:p-4 overflow-hidden border border-white/10 bg-card/40 backdrop-blur">
               <div className={`absolute inset-0 bg-gradient-to-br ${tint}`} />
               <div className="relative z-10">
                 <Icon size={16} className={fg} />
                 <p className="text-xl font-black mt-2 leading-none">{value}</p>
-                <p className="text-[11px] text-muted-foreground uppercase tracking-wider mt-1">{label}</p>
+                <p className="mt-1 text-[13px] text-muted-foreground">{label}</p>
               </div>
             </motion.div>
           ))}
@@ -242,7 +242,7 @@ export default function Rewards() {
                 Manage <ChevronRight size={12} />
               </Link>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {activeChallenges.slice(0, 6).map((c, i) => {
                 const pct = Math.min((c.progress / c.target) * 100, 100);
                 return (

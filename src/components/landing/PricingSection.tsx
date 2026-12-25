@@ -56,7 +56,7 @@ export default function PricingSection({ config, startTo, startLabel }: { config
           )}
         </div>
 
-        <ul className={`mt-12 grid items-stretch gap-5 ${plans.length > 1 ? "lg:grid-cols-3" : "max-w-xl"}`}>
+        <ul className={`mt-12 grid grid-cols-1 items-stretch gap-5 ${plans.length > 1 ? "lg:grid-cols-3" : "max-w-xl"}`}>
           {plans.map(({ id, name, price, monthly, pitch, items }, index) => {
             const shown = monthly && canBillYearly && billing === "year" ? yearlyPrice(monthly, membership.yearMonths) : monthly;
             const soon = upcoming && id !== "free";

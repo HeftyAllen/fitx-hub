@@ -5,10 +5,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useAuth } from "@/contexts/AuthContext";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { logActivity } from "@/lib/activity";
+import { withTiming } from "@/lib/holds";
 import { countOf } from "@/lib/units";
 import { BODY_PARTS, createPlan, DAYS, EQUIPMENT, scheduleInCalendar, toPlanExercise, updatePlan, type PlanExercise, type WorkoutPlan } from "@/lib/training";
 import ExerciseBrowser from "./ExerciseBrowser";
 import ExercisePicture from "./ExercisePicture";
+import CountBy from "./CountBy";
 import NumberBox from "./NumberBox";
 
 const field = "w-full rounded-2xl border border-border bg-secondary px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50";
@@ -23,7 +25,7 @@ function OwnExercise({ onAdd }: { onAdd: (exercise: PlanExercise) => void }) {
 
 export default function PlanEditor({ plan, onClose }: { plan: WorkoutPlan | null; onClose: () => void }) {
   const { user } = useAuth(), access = useFeatureAccess().getAccess("calendar"), calendar = access.state === "allowed" && !access.loading && !access.error;
-  const [name, setName] = useState(plan?.name ?? ""), [exercises, setExercises] = useState<PlanExercise[]>(plan?.exercises ?? []), [days, setDays] = useState<string[]>(plan?.days ?? []), [book, setBook] = useState(false), [weeks, setWeeks] = useState(4);
+  const [name, setName] = useState(plan?.name ?? ""), [exercises, setExercises] = useState<PlanExercise[]>(() => (plan?.exercises ?? []).map(withTiming)), [days, setDays] = useState<string[]>(plan?.days ?? []), [book, setBook] = useState(false), [weeks, setWeeks] = useState(4);
   const [adding, setAdding] = useState<"list" | "own" | null>(plan ? null : "list"), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const add = (exercise: PlanExercise) => { setExercises(list => [...list, exercise]); setError(""); toast.success(`${exercise.name[0].toUpperCase()}${exercise.name.slice(1)} added`); };
   const edit = (index: number, change: Partial<PlanExercise>) => setExercises(list => list.map((item, i) => i === index ? { ...item, ...change } : item));
@@ -49,6 +51,7 @@ export default function PlanEditor({ plan, onClose }: { plan: WorkoutPlan | null
           <ExercisePicture name={exercise.name} url={exercise.gifUrl} photo={exercise.photo} decorative className="h-14 w-14 rounded-2xl" />
           <strong>{exercise.name}</strong>
           <span className="plan-row-tools"><button type="button" aria-label={`Move ${exercise.name} up`} disabled={!index} onClick={() => move(index, -1)}><ArrowUp size={17} /></button><button type="button" aria-label={`Move ${exercise.name} down`} disabled={index === exercises.length - 1} onClick={() => move(index, 1)}><ArrowDown size={17} /></button><button type="button" aria-label={`Remove ${exercise.name}`} onClick={() => setExercises(list => list.filter((_, i) => i !== index))}><Trash2 size={17} /></button></span>
+          <CountBy exercise={exercise} name={exercise.name} onChange={change => edit(index, change)} />
           <span className="plan-row-numbers"><NumberBox label={`Sets for ${exercise.name}`} value={exercise.sets} min={1} max={20} onChange={sets => edit(index, { sets })} /><NumberBox label={`${exercise.timed ? "Seconds" : "Reps"} for ${exercise.name}`} value={exercise.reps} min={1} max={exercise.timed ? 3600 : 500} onChange={reps => edit(index, { reps })} /><NumberBox label={`Rest (sec) for ${exercise.name}`} value={exercise.restSeconds} min={0} max={900} onChange={restSeconds => edit(index, { restSeconds })} /></span></li>)}</ol>}
         {adding ? <div className="mt-4 rounded-3xl bg-secondary/40 p-4"><div className="mb-3 flex items-center justify-between gap-3"><h4 className="text-[15px] font-bold">{adding === "own" ? "Your own exercise" : "Pick an exercise"}</h4><button type="button" className="member-icon-button" aria-label="Close exercise list" onClick={() => setAdding(null)}><X size={18} /></button></div>
           {adding === "own" ? <OwnExercise onAdd={exercise => { add(exercise); setAdding(null); }} /> : <ExerciseBrowser small onAdd={exercise => add(toPlanExercise(exercise))} />}</div>

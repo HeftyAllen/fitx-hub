@@ -186,7 +186,7 @@ export default function BarbellStory({ showNutrition, startTo, startLabel }: { s
       <div className="mx-auto max-w-6xl px-5 md:px-8">
         {intro}
         <Barbell plates={plates} loaded={stages.length} moving={false} className="mt-12 w-full" />
-        <ol className="mt-14 space-y-20">{stages.map(stage => <li key={stage.plate.label} className="grid items-center gap-9 lg:grid-cols-2 lg:gap-20"><div>{copy(stage)}</div><div className="landing-slot h-[400px]"><div className="landing-slot-item">{stage.visual(false)}</div></div></li>)}</ol>
+        <ol className="mt-14 space-y-20">{stages.map(stage => <li key={stage.plate.label} className="grid grid-cols-1 items-center gap-9 lg:grid-cols-2 lg:gap-20"><div>{copy(stage)}</div><div className="landing-slot h-[400px]"><div className="landing-slot-item">{stage.visual(false)}</div></div></li>)}</ol>
       </div>
     </section>
   );

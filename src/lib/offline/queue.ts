@@ -7,6 +7,8 @@ export interface WorkoutPayload {
     bodyPart: string;
     /** The reps of each set are seconds. */
     timed?: boolean;
+    /** The seconds were done on each side. */
+    sides?: boolean;
     sets: { weight: number; reps: number; completed: boolean; note?: string }[];
   }[];
   duration: number;
@@ -34,6 +36,8 @@ function database() {
           req.result.close();
           opening = undefined;
         };
+        // A browser short of space can empty this at any time. The next workout then opens a new one.
+        req.result.onclose = () => { opening = undefined; };
         resolve(req.result);
       };
       req.onerror = () => {

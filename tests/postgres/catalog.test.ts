@@ -48,7 +48,7 @@ it("stops one person, and the whole app, at the daily limit but still answers fr
 });
 it("only makes the requests it knows, and says so when a key is missing or the service is down", async () => {
   for (const body of [{}, { action: "recipes.get", id: "1/../../x" }, { action: "https://evil.test" }, { action: "exercises.name", value: "" }]) expect(upstream(body)).toBeNull();
-  expect(upstream({ action: "exercises.name", value: "../../admin?x=1" })!.url).toBe("https://exercisedb.p.rapidapi.com/exercises/name/..%2F..%2Fadmin%3Fx%3D1?limit=60");
+  expect(upstream({ action: "exercises.name", value: "../../admin?x=1" })!.url).toBe("https://exercisedb.p.rapidapi.com/exercises/name/..%2F..%2Fadmin%3Fx%3D1?limit=400");
   const at = (hour: number) => upstream({ action: "exercises.name", value: "squat" }, Date.UTC(2026, 11, 24, hour))!.key; expect(at(1)).toBe(at(5)); expect(at(5)).not.toBe(at(7));
   expect(upstream({ action: "recipes.search", query: "a&apiKey=1", number: 9999 })!.url).toMatch(/query=a%26apiKey%3D1/);
   await db.pool.query("delete from vault.decrypted_secrets where name = 'SPOONACULAR_KEY'"); expect((await setup().ask("ann", { action: "recipes.get", id: 9 })).body).toEqual({ error: "not-configured" });

@@ -436,8 +436,8 @@ function MealRow({ meal, target, items, onAdd, onRemove }: {
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-sm">{meal.label}</span>
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground">target {target} cal</span>
-              <span className="px-2 py-0.5 rounded-full font-bold tabular-nums"
+              <span className="hidden whitespace-nowrap text-muted-foreground min-[370px]:inline">target {target} cal</span>
+              <span className="whitespace-nowrap px-2 py-0.5 rounded-full font-bold tabular-nums"
                 style={{ background: `color-mix(in srgb, ${meal.color} 13%, transparent)`, color: meal.color }}>
                 {totalCals} / {target}
               </span>
@@ -466,7 +466,7 @@ function MealRow({ meal, target, items, onAdd, onRemove }: {
                       {item.image && <img src={item.image} alt="" className="w-6 h-6 rounded-md object-cover flex-shrink-0" />}
                       <span className="min-w-0 break-words text-sm font-medium first-letter:uppercase">{item.name}</span>
                     </div>
-                    <div className="flex w-full items-center gap-2 text-muted-foreground sm:w-auto">
+                    <div className="flex w-full items-center gap-1.5 whitespace-nowrap text-muted-foreground sm:w-auto sm:gap-2">
                       {item.protein > 0 && <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">{Math.round(item.protein)}g P</span>}
                       {item.carbs   > 0 && <span className="px-1.5 py-0.5 rounded bg-tone-amber/10 text-tone-amber font-bold">{Math.round(item.carbs)}g C</span>}
                       {item.fat     > 0 && <span className="px-1.5 py-0.5 rounded bg-tone-violet/10 text-tone-violet font-bold">{Math.round(item.fat)}g F</span>}
@@ -588,7 +588,7 @@ function DiaryTab() {
   // portalled dialog and unmount the editor mid-interaction.
 
   return (
-    <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
 
       {/* Left column: diary */}
       <div className="space-y-4 min-w-0">

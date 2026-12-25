@@ -3,14 +3,15 @@ import type { Batch, CachedDoc, Persistence } from "./client";
 const DAY = 86_400_000;
 type StoredDoc = CachedDoc & { key: string; uid: string; path: string; saved: number };
 
-function open(): Promise<IDBDatabase> {
+function open(gone: () => void): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("fitx-data", 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore("docs", { keyPath: "key" }).createIndex("uid", "uid");
       request.result.createObjectStore("batches", { keyPath: "id" }).createIndex("uid", "uid");
     };
-    request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
+    // A browser short of space can empty this at any time. The next change then opens a new one.
+    request.onsuccess = () => { request.result.onversionchange = () => { request.result.close(); gone(); }; request.result.onclose = gone; resolve(request.result); };
     request.onerror = () => reject(request.error);
   });
 }
@@ -20,7 +21,7 @@ const result = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) =
 /** Keeps each account's data and unsent changes on this device, apart from every other account's. */
 export function browserPersistence(): Persistence {
   let opening: Promise<IDBDatabase> | undefined;
-  const database = () => (opening ??= open().catch(error => { opening = undefined; throw error; }));
+  const database = () => (opening ??= open(() => { opening = undefined; }).catch(error => { opening = undefined; throw error; }));
   return {
     async load(uid) {
       const tx = (await database()).transaction(["docs", "batches"], "readwrite");

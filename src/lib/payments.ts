@@ -61,19 +61,23 @@ export const WEBHOOK = `${URL_BASE}/functions/v1/paystack`;
 export const VAULT = `https://supabase.com/dashboard/project/${/\/\/([a-z0-9]+)\./.exec(URL_BASE ?? "")?.[1] ?? "_"}/integrations/vault/secrets`;
 /** Paystack sends people back to the front of the app with a reference. This carries it to the plans page before anything loads. */
 export function returnFromPaystack() {
-  const reference = new URLSearchParams(window.location.search).get("reference") ?? "";
+  const asked = new URLSearchParams(window.location.search), reference = asked.get("reference") ?? "", again = /^(plus|pro)-(1|12)$/.exec(asked.get("again") ?? "");
+  // They pressed cancel over there, so they land back where they were.
+  if (again) window.history.replaceState(null, "", appRoute(`/membership/checkout?plan=${again[1]}${again[2] === "12" ? "&yearly=1" : ""}`));
   if (/^fitx-[0-9a-f-]{36}$/.test(reference)) window.history.replaceState(null, "", appRoute(`/membership?paid=${reference}`));
 }
 
 /** One window for the whole visit. Paystack's script keeps the first callbacks it was given for a payment, so they always look up the current try here. */
 let popup: { resumeTransaction(code: string, on: object): unknown } | null = null, now: { loaded: () => void; end: (how: "paid" | "closed" | "broken") => void } | null = null;
+/** Phones and tablets. A bank's page inside a window inside our page comes out tiny there, so they get Paystack's own full page. */
+const handheld = () => window.matchMedia?.("(max-width: 820px), (pointer: coarse)").matches ?? false;
 /**
  * Opens Paystack's secure window on top of the app. "closed" means they shut it, which for a bank payment doesn't prove they didn't pay.
- * If the window can't load, they go to Paystack's full page instead and never come back to this function.
+ * On a phone, or if the window can't load, they go to Paystack's full page instead and never come back to this function.
  */
 export async function openPaystack({ code, url }: Opened): Promise<"paid" | "closed"> {
   let how: "paid" | "closed" | "broken" = "broken";
-  try {
+  if (!handheld()) try {
     popup ??= new (await import("@paystack/inline-js")).default();
     how = await new Promise(resolve => {
       const slow = setTimeout(() => resolve("broken"), 15_000);

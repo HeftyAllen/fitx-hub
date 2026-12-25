@@ -175,7 +175,7 @@ export default function AdminAnnouncements() {
         </Card>
       )}
 
-      <div className="grid lg:grid-cols-[1fr_360px] gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-4">
         <Card className="p-6 space-y-4">
           <div className="flex items-center gap-2 text-sm font-bold">
             <Sparkles size={16} className="text-primary" /> Compose
@@ -196,7 +196,7 @@ export default function AdminAnnouncements() {
             <p className="text-xs text-muted-foreground mt-1 text-right">{body.length}/400</p>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-muted-foreground">Type</label>
               <div className="flex gap-1.5 mt-1.5">

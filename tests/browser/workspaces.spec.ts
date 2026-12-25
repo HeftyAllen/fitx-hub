@@ -296,7 +296,7 @@ test("members pay in FitX's own checkout, get an open plan, and can stop it", as
   await page.goto("/membership/checkout?plan=plus&yearly=1"); await expect(page.getByText("You already pay for Pro every year")).toBeVisible(); await page.getByRole("link", { name: "See my plan" }).click();
   await page.setViewportSize({ width: 390, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await card.getByRole("button", { name: "Stop renewing" }).click(); await page.getByRole("alertdialog").getByRole("button", { name: "Stop renewing" }).click(); await expect(card).toContainText("Pro won't renew");
-  mine = { open: true, test: true, ways: ["eft"], sub: null }; await page.goto("/membership/checkout?plan=pro"); await page.getByRole("radio", { name: /^Instant EFT/ }).click(); await page.getByRole("button", { name: "Pay R199" }).click(); await expect(async () => { await paystack.getByRole("button", { name: "Close test" }).click({ timeout: 1000 }); await expect(page).toHaveURL(new RegExp(`paid=${ref}`), { timeout: 1000 }); }).toPass();
+  await page.setViewportSize({ width: 1440, height: 1000 }); mine = { open: true, test: true, ways: ["eft"], sub: null }; await page.goto("/membership/checkout?plan=pro"); await page.getByRole("radio", { name: /^Instant EFT/ }).click(); await page.getByRole("button", { name: "Pay R199" }).click(); await expect(async () => { await paystack.getByRole("button", { name: "Close test" }).click({ timeout: 1000 }); await expect(page).toHaveURL(new RegExp(`paid=${ref}`), { timeout: 1000 }); }).toPass();
   mine = { open: false, test: true, ways: [], sub: null }; await page.goto("/membership/checkout?plan=plus"); await expect(page.getByRole("region", { name: "Pro plan" }).getByRole("link", { name: "Ask about Pro" })).toBeVisible();
 });
 test("the plan card says the same thing as the plans, in every state", async ({ page }) => {
@@ -1483,6 +1483,63 @@ test("ready-made workouts start with one tap, time their holds, and land in the 
   await page.getByRole("button", { name: "Finish workout" }).click(); await page.getByRole("button", { name: "Finish anyway" }).click(); await expect(page.getByText("Another session in the books.")).toBeVisible(); await expect(page.getByText("5 sec")).toBeVisible();
   await expect.poll(async () => { let found: any; const { getDocs, collection } = await import("firebase/firestore"); await env.withSecurityRulesDisabled(async ctx => { found = (await getDocs(collection(ctx.firestore(), "users", identities.member2, "workoutLogs"))).docs.map(item => item.data()).find(log => log.planName === "Switch it on"); }); return found?.exercises.find((item: any) => item.name === "Plank"); }).toMatchObject({ timed: true, sets: [{ reps: 5 }, {}] });
   await page.getByRole("button", { name: "Back to your training" }).click(); await expect(page.getByRole("heading", { name: "Bench builder" })).toBeVisible();
+});
+test("a full device or a busy server never signs anyone out, but a blocked account does", async ({ page }) => {
+  await login(page, "member"); const lookup = "**/accounts:lookup*", name = page.getByRole("heading", { level: 1 });
+  // The browser throws away its databases when the disk is nearly full.
+  await page.evaluate(() => Promise.all(["firebaseLocalStorageDb", "fitx-data", "fitx-offline-v1"].map(id => new Promise(done => { const request = indexedDB.deleteDatabase(id); request.onsuccess = request.onerror = request.onblocked = done; }))));
+  await page.waitForTimeout(2500); await expect(page).toHaveURL(/dashboard$/); await page.reload(); await expect(page).toHaveURL(/dashboard$/); await expect(name).toBeVisible();
+  // Someone who signed in before this change still has it in the old place.
+  await page.evaluate(async () => {
+    const key = Object.keys(localStorage).find(item => item.startsWith("firebase:authUser"))!, value = JSON.parse(localStorage.getItem(key)!);
+    const base = await new Promise<IDBDatabase>((done, fail) => { const request = indexedDB.open("firebaseLocalStorageDb", 1); request.onupgradeneeded = () => request.result.createObjectStore("firebaseLocalStorage", { keyPath: "fbase_key" }); request.onsuccess = () => done(request.result); request.onerror = () => fail(request.error); });
+    await new Promise(done => { const tx = base.transaction("firebaseLocalStorage", "readwrite"); tx.objectStore("firebaseLocalStorage").put({ fbase_key: key, value }); tx.oncomplete = done; }); base.close(); localStorage.removeItem(key); location.reload();
+  });
+  await page.waitForLoadState(); await expect(name).toBeVisible(); await expect(page).toHaveURL(/dashboard$/); await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some(item => item.startsWith("firebase:authUser")))).toBe(true);
+  await page.route(lookup, route => route.fulfill({ status: 503, json: { error: { code: 503, message: "UNAVAILABLE" } } })); await page.reload(); await expect(name).toBeVisible(); await expect(page).toHaveURL(/dashboard$/);
+  await page.unroute(lookup); await page.route(lookup, route => route.fulfill({ status: 400, json: { error: { code: 400, message: "USER_DISABLED" } } })); await page.reload(); await expect(page).toHaveURL(/\/auth/);
+});
+test("on a phone Paystack opens as its own page, and cancelling comes back to the checkout", async ({ page }) => {
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { recipes: { mode: "premium", requiredPlan: "plus" } } }));
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "memberAccess", identities.member), { plan: "free", features: [], expiresAt: null, trialStartedAt: null, updatedAt: Timestamp.now(), updatedBy: identities.admin }));
+  await page.route("**/rpc/fitx_pay_mine", route => route.fulfill({ json: { open: true, test: true, ways: ["eft"], sub: null } })); let home = "";
+  await page.route("https://checkout.paystack.com/**", route => route.fulfill({ contentType: "text/html", body: `<h1>Paystack page</h1><a href="${home}/?again=plus-12">Cancel</a>` }));
+  await page.route("**/functions/v1/paystack", route => route.fulfill({ json: { url: "https://checkout.paystack.com/abc123", code: "abc123", reference: "fitx-0a1b2c3d-1111-4222-8333-444455556666" } }));
+  await page.setViewportSize({ width: 375, height: 667 }); await login(page, "member"); home = new URL(page.url()).origin; await page.goto("/membership/checkout?plan=plus&yearly=1");
+  await page.getByRole("radio", { name: /^Instant EFT/ }).click(); await page.getByRole("button", { name: "Pay R990" }).click(); await expect(page.getByRole("heading", { name: "Paystack page" })).toBeVisible();
+  await page.getByRole("link", { name: "Cancel" }).click(); await expect(page).toHaveURL(/membership\/checkout\?plan=plus&yearly=1$/); await expect(page.getByRole("button", { name: "Pay R990" })).toBeEnabled();
+});
+test("finding exercises: muscle and equipment work together, and nothing is cut off", async ({ page }) => {
+  const make = (id: number, name: string, equipment: string, bodyPart = "chest") => ({ id: String(id), name, equipment, bodyPart, target: "pectorals", instructions: ["Do it."], secondaryMuscles: [] }), chest = [make(1, "barbell bench press", "barbell"), make(2, "cable fly", "cable"), make(3, "cable crossover", "cable"), make(4, "band press", "resistance band"), make(5, "push-up (male)", "body weight")], asked: string[] = [];
+  await page.route("**/functions/v1/catalog", route => { const { action, value } = route.request().postDataJSON(); asked.push(`${action}:${value}`); return route.fulfill({ json: { data: value === "chest" ? chest : value === "cable" ? [...chest.slice(1, 3), make(6, "cable row", "cable", "back")] : value === "stretch" ? [make(7, "hamstring stretch", "body weight", "upper legs"), make(8, "spine stretch", "body weight", "back")] : value === "press" ? [chest[0], make(9, "dumbbell press", "dumbbell", "shoulders")] : [] } }); });
+  await login(page, "member2"); const cards = page.locator(".exercise-card"), muscles = page.getByRole("group", { name: "Muscle" });
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 }); await page.goto("/workout-planner?tab=exercises"); await expect(cards).toHaveCount(5); await page.getByRole("button", { name: "Any equipment" }).click(); await expect(page.getByRole("group", { name: "Equipment" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.screenshot({ path: `test-results/finder-${width}.png` });
+  }
+  await page.setViewportSize({ width: 375, height: 667 }); const kit = page.getByRole("group", { name: "Equipment" }); await expect(kit.getByRole("button")).toHaveCount(5); await expect(kit.getByRole("button", { name: "Kettlebell" })).toHaveCount(0);
+  await kit.getByRole("button", { name: "Cable" }).click(); await expect(cards).toHaveCount(2); await expect(muscles.getByRole("button", { name: "Chest" })).toHaveAttribute("aria-pressed", "true"); expect(asked.at(-1)).toBe("exercises.bodyPart:chest");
+  await muscles.getByRole("button", { name: "All" }).click(); await expect(cards).toHaveCount(3); expect(asked.at(-1)).toBe("exercises.equipment:cable");
+  await muscles.getByRole("button", { name: "Neck" }).click(); await page.getByRole("button", { name: "Use any equipment" }).click(); await expect(page.getByText("Nothing here yet")).toBeVisible();
+  await muscles.getByRole("button", { name: "Stretches" }).click(); await expect(cards).toHaveCount(2); await expect(cards.first()).toContainText("Timer, left and right"); await expect(cards.nth(1)).toContainText("Timer");
+  await page.getByLabel("Search exercises").fill("press"); await page.keyboard.press("Enter"); await expect(cards).toHaveCount(2); await muscles.getByRole("button", { name: "Shoulders" }).click(); await expect(cards).toHaveCount(1); await page.getByRole("button", { name: "Clear search" }).click(); await expect(cards).toHaveCount(5); await expect(page.getByText("push-up", { exact: true })).toBeVisible();
+  // A stretch starts on a timer, for both sides, and can be switched to counting.
+  await muscles.getByRole("button", { name: "Stretches" }).click(); await page.getByRole("button", { name: "Add hamstring stretch" }).click(); const box = page.getByRole("dialog"); await expect(box.getByLabel("Seconds")).toHaveValue("30"); await expect(box.getByLabel("Each side")).toBeChecked(); await page.waitForTimeout(400); await page.screenshot({ path: "test-results/add-stretch.png" });
+  await box.getByRole("button", { name: "Reps", exact: true }).click(); await expect(box.getByLabel("Reps", { exact: true })).toHaveValue("10");
+});
+test("a stretch counts down the left, then the right, and the next set starts by itself", async ({ page }) => {
+  await page.route("**/functions/v1/catalog", route => route.fulfill({ json: { data: [] } }));
+  // Saved before FitX could time a hold: ten "reps", and nothing about sides.
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "users", identities.member2, "workoutPlans", "loosen"), { name: "Loosen up", createdAt: Timestamp.now(), exercises: [{ id: "1", name: "hamstring stretch", bodyPart: "upper legs", target: "hamstrings", equipment: "body weight", sets: 2, reps: 10, restSeconds: 2 }, { id: "2", name: "barbell squat", bodyPart: "upper legs", target: "glutes", equipment: "barbell", sets: 1, reps: 5, restSeconds: 0 }] }));
+  await page.setViewportSize({ width: 375, height: 667 }); await login(page, "member2"); await page.goto("/workout-planner"); await page.locator("div.glass-card").filter({ hasText: "Loosen up" }).getByRole("button", { name: /Start/ }).click(); await page.getByRole("button", { name: "Turn voice coach off" }).click();
+  await expect(page.getByRole("list", { name: "Exercise sets" })).toContainText("30 sec"); for (const set of [1, 2]) { if (set === 2) await page.getByRole("button", { name: "Go to set 2" }).click(); await page.getByLabel(`Seconds for set ${set}`, { exact: true }).fill("5"); } await page.getByRole("button", { name: "Go to set 1" }).click();
+  await page.screenshot({ path: "test-results/sides-1.png" }); await page.getByRole("button", { name: "Start left side" }).click(); const timer = page.getByRole("timer", { name: "Set timer" });
+  await expect(timer).toContainText("Get ready"); await expect(timer).toContainText("Keep going"); await page.screenshot({ path: "test-results/sides-2.png" }); await expect(timer).toContainText("Switch sides", { timeout: 8000 }); await page.screenshot({ path: "test-results/sides-3.png" });
+  await expect(timer).toContainText("Keep going", { timeout: 8000 }); await expect(timer.locator(".is-done")).toHaveText("Left side"); await page.screenshot({ path: "test-results/sides-4.png" });
+  await expect(page.getByRole("button", { name: "Edit completed set 1" })).toContainText("5 sec", { timeout: 9000 }); await expect(page.getByRole("timer", { name: "Rest timer" })).toContainText("then it starts"); await expect(timer).toContainText("Get ready", { timeout: 5000 });
+  // Halfway through, five seconds on the left alone is two or three each.
+  await expect(timer).toContainText("Switch sides", { timeout: 12000 }); await page.getByRole("button", { name: "Stop here" }).click(); await expect(page.getByRole("button", { name: "Edit completed set 2" })).toContainText("3 sec");
+  await page.getByRole("button", { name: /^Next: barbell squat/ }).click(); await expect(page.getByLabel("Reps for set 1", { exact: true })).toHaveValue("5"); await page.getByRole("button", { name: "Use a timer instead" }).click(); await expect(page.getByLabel("Seconds for set 1", { exact: true })).toHaveValue("30");
 });
 test("a member moves their renewal day and sees the price first", async ({ page }) => {
   const asked: Record<string, unknown>[] = []; let next = "2027-01-24T17:23:00Z", answer: { status?: number; json: unknown } = { status: 409, json: { error: "declined" } };

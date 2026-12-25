@@ -274,15 +274,15 @@ export default function AdminContent() {
 
               {/* provider search */}
               <div className="p-3 space-y-2 bg-secondary/30">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
+                <div className="flex flex-wrap gap-2">
+                  <div className="relative basis-full sm:flex-1 sm:basis-0">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <Input className="pl-9" placeholder={isWorkout ? "Search exercises…" : "Search recipes…"}
                       value={q} onChange={e => setQ(e.target.value)}
                       onKeyDown={e => e.key === "Enter" && runSearch()} />
                   </div>
                   <select
-                    className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                    className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm sm:flex-none"
                     value={filter} onChange={e => setFilter(e.target.value)}
                   >
                     {(isWorkout ? BODY_PARTS : DIETS).map(o => (
@@ -299,9 +299,8 @@ export default function AdminContent() {
                   {results.map((r, i) => (
                     <div key={`${r.name}-${i}`} className="flex items-center gap-2 px-3 py-2">
                       <ItemIcon size={13} className="text-muted-foreground shrink-0" />
-                      <span className="text-sm font-semibold truncate">{r.name}</span>
-                      {r.meta && <span className="text-[11px] text-muted-foreground truncate">{r.meta}</span>}
-                      <Button size="sm" variant="outline" className="ml-auto h-7 text-[11px] px-2"
+                      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-snug">{r.name}</span>{r.meta && <span className="block text-xs text-muted-foreground">{r.meta}</span>}</span>
+                      <Button size="sm" variant="outline" className="ml-auto h-9 shrink-0 px-3 text-xs"
                         onClick={() => addItem(r)}>
                         <Plus size={11} className="mr-1" /> Add
                       </Button>

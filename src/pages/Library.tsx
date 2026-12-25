@@ -113,7 +113,7 @@ export function LibrarySection({ defaultTab = "workouts", showTabs = true }: { d
           Nothing published yet. Your coach hasn't shared any plans — check back soon.
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {plans.map(p => {
             const accepted = optedIn.has(p.id);
             return (

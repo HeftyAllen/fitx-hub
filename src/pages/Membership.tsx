@@ -68,7 +68,7 @@ export default function Membership() {
       <PlanStatus config={config} member={member} sub={sub} allFree={allFree} test={!!pay?.test} onWaiting={reference => setParams({ paid: reference }, { replace: true })} />
       <section aria-labelledby="plans-title"><div className="flex flex-wrap items-center justify-between gap-4"><h2 id="plans-title" className="text-xl font-semibold tracking-tight">{held === "free" || trial || allFree ? "Choose a plan" : "All plans"}</h2>
         {plans.length > 1 && <div role="radiogroup" aria-label="How often to pay" className="flex rounded-full border border-border bg-card p-1">{([[false, "Monthly"], [true, free ? `Yearly, ${free} ${free === 1 ? "month" : "months"} free` : "Yearly"]] as const).map(([value, label]) => <button key={label} role="radio" aria-checked={yearly === value} onClick={() => setYearly(value)} className={`min-h-10 rounded-full px-4 text-sm font-semibold sm:px-5 ${yearly === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{label}</button>)}</div>}</div>
-      <div className={`mt-5 grid ${plans.length > 1 ? "lg:grid-cols-3" : "max-w-xl"} items-stretch gap-5`}>
+      <div className={`mt-5 grid grid-cols-1 ${plans.length > 1 ? "lg:grid-cols-3" : "max-w-xl"} items-stretch gap-5`}>
         {plans.map(plan => {
           const future = allFree && plan !== "free", below = plan === "pro" ? "plus" : plan === "plus" ? "free" : null;
           const already = below ? planFeatures(advertised, below).map(feature => feature.id) : [], included = planFeatures(advertised, plan).filter(feature => !already.includes(feature.id));

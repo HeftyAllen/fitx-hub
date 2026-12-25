@@ -155,7 +155,7 @@
 .pulse-line { height: 10px; margin-inline: 20px; border-radius: 6px; overflow: hidden; background: hsl(var(--foreground) / .1); } .pulse-line i { display: block; height: 100%; border-radius: 6px; background: hsl(var(--primary)); }
 .pulse-people { display: flex; gap: 14px; min-height: 104px; padding: 18px 20px 4px; overflow-x: auto; scrollbar-width: none; } .pulse-people::-webkit-scrollbar { display: none; }
 .pulse-people li { flex-shrink: 0; } .pulse-people button { display: grid; justify-items: center; gap: 7px; width: 66px; font-size: 13px; font-weight: 600; } .pulse-people button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pulse-quiet { align-self: center; font-size: 15px; color: hsl(var(--muted-foreground)); }
+.pulse-people .pulse-quiet { flex-shrink: 1; } .pulse-quiet { align-self: center; font-size: 15px; color: hsl(var(--muted-foreground)); }
 .pulse-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 44px; padding: 0 20px 12px; font-size: 14px; color: hsl(var(--muted-foreground)); } .pulse-foot button { min-height: 40px; margin-left: auto; font-weight: 650; color: hsl(var(--primary-ink)); }
 .pulse-foot .is-live { display: flex; align-items: center; gap: 8px; font-weight: 650; color: hsl(var(--foreground)); } .pulse-foot .is-live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: hsl(var(--tone-rose)); animation: live-beat 1.6s infinite; }
 @keyframes live-beat { 0% { box-shadow: 0 0 0 0 hsl(var(--tone-rose) / .6); } 80%, 100% { box-shadow: 0 0 0 10px hsl(var(--tone-rose) / 0); } }

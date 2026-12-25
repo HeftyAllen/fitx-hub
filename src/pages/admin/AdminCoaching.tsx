@@ -190,7 +190,7 @@ export default function AdminCoaching() {
             <Plus size={16} /> Assign a member
           </h2>
           {team && !coaches.length && <p className="mb-4 rounded-xl bg-secondary p-4 text-sm">Nobody has the Coach role yet. Give someone the role in <Link to="/admin/users" className="font-semibold text-primary underline">Members & team</Link> first, then come back here.</p>}
-          <div className="grid md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <label className="text-xs">
               Member
               <select
@@ -243,7 +243,7 @@ export default function AdminCoaching() {
           </p>
         </section>
       )}
-      <div className="grid lg:grid-cols-[320px_1fr] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-5 items-start">
         <section className="workspace-card p-5">
           <div className="flex items-center gap-2 mb-5">
             <Users size={16} className="workspace-accent" />

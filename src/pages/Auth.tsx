@@ -102,7 +102,7 @@ export default function Auth() {
   const longEnough = password.length >= MIN_PASSWORD;
 
   return (
-    <div className="member-shell grid min-h-screen lg:grid-cols-[1fr_minmax(0,46%)]">
+    <div className="member-shell grid grid-cols-1 min-h-screen lg:grid-cols-[1fr_minmax(0,46%)]">
       <main className="flex flex-col px-5 py-6 sm:px-10">
         <Link to="/" className="inline-flex items-center gap-2 self-start py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft size={16} /> Back to Home
@@ -131,7 +131,7 @@ export default function Auth() {
                 <div className="mb-2 flex items-center justify-between">
                   <label htmlFor="auth-password" className="block text-sm font-medium">Password</label>
                   {!isSignUp && (
-                    <button type="button" onClick={() => { setMode("reset"); setError(""); setNotice(""); }} className="text-xs font-medium text-primary hover:underline">
+                    <button type="button" onClick={() => { setMode("reset"); setError(""); setNotice(""); }} className="-my-2 min-h-10 text-sm font-medium text-primary hover:underline">
                       Forgot password?
                     </button>
                   )}
@@ -186,7 +186,7 @@ export default function Auth() {
               {!isSignUp && <p className="mt-3 text-xs text-muted-foreground">Use the same sign-in method you used to create your account.</p>}
               <p className="mt-7 text-sm text-muted-foreground">
                 {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-                <button type="button" disabled={!isSignUp && !settings.signupEnabled} onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); }} className="font-semibold text-primary hover:underline">
+                <button type="button" disabled={!isSignUp && !settings.signupEnabled} onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); }} className="min-h-10 px-1 font-semibold text-primary hover:underline">
                   {isSignUp ? "Sign In" : "Sign Up"}
                 </button>
               </p>

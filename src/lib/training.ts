@@ -1,19 +1,31 @@
 import { addDoc, collection, doc, getDocs, Timestamp, updateDoc } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
+import { timingFor } from "@/lib/holds";
 import { localDay } from "@/lib/member-metrics";
 export { planMinutes } from "@/lib/workout";
 
 export interface CatalogExercise { id: string; name: string; gifUrl?: string; bodyPart: string; equipment: string; target: string; instructions?: string[]; secondaryMuscles?: string[] }
-export interface PlanExercise extends CatalogExercise { sets: number; reps: number; restSeconds: number; timed?: boolean; photo?: string }
+export interface PlanExercise extends CatalogExercise { sets: number; reps: number; restSeconds: number; timed?: boolean; sides?: boolean; photo?: string }
 export interface WorkoutPlan { id: string; name: string; exercises: PlanExercise[]; createdAt?: { seconds?: number }; days?: string[] }
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** The service's names on the left, what people say on the right. */
 export const BODY_PARTS: [string, string][] = [["chest", "Chest"], ["back", "Back"], ["shoulders", "Shoulders"], ["upper arms", "Upper arms"], ["lower arms", "Forearms"], ["waist", "Core"], ["upper legs", "Thighs and glutes"], ["lower legs", "Calves"], ["cardio", "Cardio"], ["neck", "Neck"]];
+/** Kit that is worth finding but nobody picks for an exercise of their own. */
+export const MORE_EQUIPMENT: [string, string][] = [["stability ball", "Exercise ball"], ["roller", "Foam roller"], ["rope", "Rope"], ["assisted", "With a partner"]];
+/** The service has a few names for the same kit. */
+const SAME: Record<string, string> = { "olympic barbell": "barbell", "resistance band": "band", "bosu ball": "stability ball" };
+export const gearId = (equipment = "") => SAME[equipment] ?? equipment;
 export const EQUIPMENT: [string, string][] = [["body weight", "No equipment"], ["barbell", "Barbell"], ["dumbbell", "Dumbbells"], ["ez barbell", "EZ bar"], ["kettlebell", "Kettlebell"], ["trap bar", "Trap bar"], ["cable", "Cable"], ["leverage machine", "Machine"], ["smith machine", "Smith machine"], ["band", "Band"], ["medicine ball", "Medicine ball"], ["weighted", "Added weight"]];
 
+export type Amounts = Pick<PlanExercise, "sets" | "reps" | "restSeconds" | "timed" | "sides">;
+/** Where an exercise starts: holds and stretches on a timer, everything else on three sets of ten. */
+export const startingAmounts = (exercise: { name?: string; equipment?: string }): Amounts => {
+  const found = timingFor(exercise);
+  return !found ? { sets: 3, reps: 10, restSeconds: 60 } : { sets: found.stretch ? 2 : 3, reps: found.seconds, restSeconds: found.stretch ? 15 : 45, timed: true, ...(found.sides ? { sides: true } : {}) };
+};
 /** Keeps the steps with the plan, so the guide also works without a signal. */
-export const toPlanExercise = (exercise: CatalogExercise, sets = 3, reps = 10, restSeconds = 60): PlanExercise => ({
-  id: String(exercise.id), name: exercise.name, bodyPart: exercise.bodyPart ?? "", equipment: exercise.equipment ?? "", target: exercise.target ?? "", sets, reps, restSeconds,
+export const toPlanExercise = (exercise: CatalogExercise, { sets, reps, restSeconds, timed, sides }: Amounts = startingAmounts(exercise)): PlanExercise => ({
+  id: String(exercise.id), name: exercise.name, bodyPart: exercise.bodyPart ?? "", equipment: exercise.equipment ?? "", target: exercise.target ?? "", sets, reps, restSeconds, ...(timed === undefined ? {} : { timed }), ...(timed && sides ? { sides } : {}),
   ...(exercise.gifUrl ? { gifUrl: exercise.gifUrl } : {}), ...(exercise.instructions?.length ? { instructions: exercise.instructions.slice(0, 12) } : {}), ...(exercise.secondaryMuscles?.length ? { secondaryMuscles: exercise.secondaryMuscles.slice(0, 8) } : {}) });
 /** The coming dates for the chosen weekdays, today included, in the member's own time zone. */
 export function trainingDates(days: string[], weeks: number, from = new Date()) {

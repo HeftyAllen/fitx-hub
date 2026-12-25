@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, CalendarClock, Check, CreditCard, Crown, Landmark, Lock, QrCode, Smartphone, Wallet, Zap, type LucideIcon } from "lucide-react";
@@ -29,6 +29,8 @@ const LOOK: Record<Choice, { name: string; hint: string; icon: LucideIcon; tone:
 export default function Checkout() {
   const { config, member, loading } = useFeatureAccess(), online = useOnline(), go = useNavigate(), [params, setParams] = useSearchParams(), { data: pay, isLoading } = useMyPayments();
   const [way, setWay] = useState<Choice>("card"), [renew, setRenew] = useState(true), [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), opened = useRef<{ key: string; page: Opened } | null>(null), asked = useRef<{ key: string; request: Waiting } | null>(null), number = useRef<HTMLInputElement>(null), { user, userProfile } = useAuth(), { motionEnabled } = useSessionMotion(), [phone, setPhone] = useState(""), [waiting, setWaiting] = useState<Waiting | null>(null);
+  // Pressing Back on Paystack's page can bring this one back exactly as it was left, still waiting.
+  useEffect(() => { const back = (event: PageTransitionEvent) => { if (event.persisted) setBusy(false); }; window.addEventListener("pageshow", back); return () => window.removeEventListener("pageshow", back); }, []);
   const plan = params.get("plan") as PaidPlan, months = params.get("yearly") ? 12 : 1, each = months === 12 ? "year" : "month", valid = plan === "plus" || plan === "pro";
   if (loading || isLoading) return <AppLayout><p role="status" className="p-7 text-sm text-muted-foreground">Opening checkout…</p></AppLayout>;
   const cents = valid && parseMonthlyPrice(plan === "plus" ? config.membership.plusPrice : config.membership.proPrice)?.symbol === "R" ? priceFor(config, plan, months) : null;
@@ -62,7 +64,7 @@ export default function Checkout() {
   return <AppLayout><div className="mx-auto max-w-5xl px-4 pb-10 md:px-7">
     <Link to="/membership" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-muted-foreground"><ArrowLeft size={16} />Plans</Link>
     <h1 className="mt-2 text-3xl font-semibold tracking-tight">Get {name}</h1>
-    <div className="mt-6 grid items-start gap-5 lg:grid-cols-[1fr_22rem]">
+    <div className="mt-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_22rem]">
       <section aria-label="Your order" data-plan={plan} className="pay-pass relative lg:sticky lg:top-24 lg:order-2">
         <span className="pay-pass-shine" aria-hidden="true" key={`${plan}${months}`} />
         <div className="pay-pass-top"><PlanIcon className="pay-pass-mark" strokeWidth={1.1} aria-hidden="true" />
@@ -87,7 +89,7 @@ export default function Checkout() {
             <input ref={number} id="capitec-number" type="tel" inputMode="tel" autoComplete="tel" placeholder="082 123 4567" maxLength={20} value={phone} disabled={busy} aria-describedby="capitec-note" onChange={event => { setPhone(event.target.value); setProblem(""); }} onKeyDown={event => { if (event.key === "Enter" && online) void payNow(); }} className="pay-number mt-2" />
             <p id="capitec-note" className="mt-2 text-sm text-muted-foreground">The request to pay goes to the Capitec app on this number. We don't keep it.</p></div></motion.div>}</AnimatePresence></div>; })}</div>
         <h2 className="mt-7 text-lg font-semibold">When your {each} is up</h2>
-        {way === "card" || renews(way) ? <div role="radiogroup" aria-label={`When your ${each} is up`} className="mt-4 grid gap-2.5 sm:grid-cols-2">{([[true, `Renew every ${each}`, "Stop any time. You can choose the day once you've paid"], [false, `Pay once for one ${each}`, "Ends by itself"]] as const).map(([value, label, hint]) => <button key={label} type="button" role="radio" aria-checked={renew === value} disabled={busy} onClick={() => setRenew(value)} className={`rounded-2xl border p-4 text-left transition-colors ${renew === value ? "border-primary bg-primary/10" : "border-border"}`}><span className="block font-semibold">{label}</span><span className="mt-0.5 block text-sm text-muted-foreground">{hint}</span></button>)}</div>
+        {way === "card" || renews(way) ? <div role="radiogroup" aria-label={`When your ${each} is up`} className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">{([[true, `Renew every ${each}`, "Stop any time. You can choose the day once you've paid"], [false, `Pay once for one ${each}`, "Ends by itself"]] as const).map(([value, label, hint]) => <button key={label} type="button" role="radio" aria-checked={renew === value} disabled={busy} onClick={() => setRenew(value)} className={`rounded-2xl border p-4 text-left transition-colors ${renew === value ? "border-primary bg-primary/10" : "border-border"}`}><span className="block font-semibold">{label}</span><span className="mt-0.5 block text-sm text-muted-foreground">{hint}</span></button>)}</div>
           : <p className="mt-2 text-sm text-muted-foreground">{LOOK[way].name} can't renew by itself, so this pays for one {each}. We'll remind you before it ends.</p>}
         {note && <p className="mt-5 rounded-xl bg-tone-amber/10 p-3.5 text-sm">{note}</p>}{pay.test && <p className="mt-3 rounded-xl bg-tone-amber/10 p-3.5 text-sm">{way === "card" || renews(way) ? "Test mode: use Paystack's test card. No real money moves." : "Test mode: no real money moves."}</p>}
         {problem && <p role="alert" className="mt-5 text-sm text-destructive">{problem}</p>}

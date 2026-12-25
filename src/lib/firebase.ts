@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, connectAuthEmulator } from "firebase/auth";
+import { GoogleAuthProvider, connectAuthEmulator } from "firebase/auth";
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -9,6 +9,7 @@ import {
 } from "firebase/firestore";
 import { usingPostgres } from "@/lib/data/firestore";
 import { createLiveClient } from "@/lib/data/live";
+import { openAuth } from "@/lib/session";
 import { getStorage } from "firebase/storage";
 
 // Firebase web config — public identifier (security enforced via Firestore/Storage rules).
@@ -29,7 +30,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+export const auth = openAuth(app);
 if (emulators) connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
 
 // The app's data: PostgreSQL when VITE_DATA_BACKEND is "postgres", otherwise Firestore with offline storage (multi-tab safe).

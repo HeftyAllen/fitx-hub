@@ -17,6 +17,7 @@ import {
   EmailAuthProvider,
 } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp, onSnapshot, runTransaction } from "@/lib/data/firestore";
+import { protectStorage } from "@/lib/session";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { eraseMember } from "@/lib/erase-member";
 import { unregisterPushBeforeSignOut } from "@/lib/pushNotifications";
@@ -115,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (user) {
         // Do not wait for a server-acknowledged write during offline startup.
         if (navigator.onLine) void syncUserDoc(user);
+        void protectStorage();
         stopProfile = onSnapshot(doc(db, "users", user.uid, "profile", "data"), { includeMetadataChanges: true }, snap => {
           if (auth.currentUser?.uid !== user.uid) return;
           if (snap.metadata.fromCache && !snap.exists() && navigator.onLine) return;
