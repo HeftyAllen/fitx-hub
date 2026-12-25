@@ -1,3 +1,5 @@
+import { poseOf } from "@/components/run/figure";
+import { postsFor } from "@/components/run/scenery";
 import { describe, expect, it } from "vitest";
 import { decodeLine, decodeTrack, encodeLine, encodeTrack, fitTo, hideEnds, metresBetween, shapeOnly, simplify, sketch, type Place, type Point } from "./geo";
 import { aheadOf, allBests, bestsOf, caloriesOf, climbOf, heat, lengthOf, medalsOf, monday, nameFor, newBests, showDistance, showPace, showTime, splitsOf, weekStreak, weeksOf, type RunSummary } from "./stats";
@@ -46,6 +48,11 @@ describe("following someone", () => {
     expect(addFix(t, { ...HOME, at: T0 + 2500, accuracy: 6 })).toBe(false);
   });
   it("survives the phone's clock being set back", () => { const t = newTracker("run", T0); lap(t, { seconds: 100 }); lap(t, { from: 300, start: T0 - 3600e3, seconds: 100 }); expect(t.distance).toBeGreaterThan(560); expect(t.distance).toBeLessThan(630); expect(movingSeconds(t, T0 - 3500e3)).toBeGreaterThan(95); });
+  it("marks out a plan without crowding it", () => {
+    expect(postsFor(5, "").map(mark => mark.label)).toEqual(["1", "2", "3", "4"]); expect(postsFor(1, "")).toEqual([]); expect(postsFor(10, "").map(mark => mark.label)).toEqual(["2", "4", "6", "8"]); expect(postsFor(3.3, "").map(mark => mark.label)).toEqual(["1", "2"]);
+    for (const size of [2, 4.4, 13.1, 21.1, 42.2, 100]) { const posts = postsFor(size, ""); expect(posts.length).toBeLessThan(6); expect(posts.every(post => post.at > 0 && post.at < 1)).toBe(true); }
+  });
+  it("draws someone who always has a foot on or above the ground", () => { for (const sport of ["run", "walk", "hike", "ride", "treadmill"] as const) for (let turn = 0; turn < 7; turn += .3) for (const effort of [0, .5, 1]) { const pose = poseOf(sport, turn, effort, effort ? 0 : 1), low = Math.max(...`${pose.leg}${pose.backLeg}`.match(/ -?[\d.]+/g)!.map(Number)); expect(low).toBeLessThanOrEqual(0); expect(low).toBeGreaterThan(sport === "ride" ? -14 : -8); expect(JSON.stringify(pose)).not.toMatch(/NaN|null/); } });
   it("knows how fast you are going now", () => { const t = newTracker("run", T0); expect(speedNow(t, T0)).toBeNull(); lap(t, { seconds: 120, wobble: 3 }); expect(speedNow(t, T0 + 120e3)).toBeGreaterThan(2.7); expect(speedNow(t, T0 + 120e3)).toBeLessThan(3.3); expect(speedNow(t, T0 + 150e3)).toBeNull(); });
   it("only keeps time on a treadmill", () => { const t = newTracker("treadmill", T0); addFix(t, { ...HOME, at: T0 + 1000, accuracy: 5 }); expect(t.points).toEqual([]); expect(movingSeconds(t, T0 + 90e3)).toBe(90); });
 });

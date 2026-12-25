@@ -31,12 +31,3 @@ export default function RouteArt({ line, points, metres = 0, width = 200, height
     </>}
   </svg>;
 }
-
-/** Every way out of the door someone has ever taken, all leaving from the same spot. */
-export function AllRoutes({ lines }: { lines: string[] }) {
-  const paths = useMemo(() => {
-    const flat = lines.map(text => decodeLine(text)).filter(line => line.length > 1).slice(0, 40).map(line => { const wide = Math.cos(line[0].lat * Math.PI / 180); return line.map(point => [(point.lng - line[0].lng) * wide, line[0].lat - point.lat] as [number, number]); });
-    const reach = flat.map(line => Math.max(...line.map(([x, y]) => Math.hypot(x, y)))).sort((a, b) => a - b), scale = 330 / (reach[Math.floor(reach.length * .7)] || 1); return flat.map(line => path(line.map(([x, y]) => [x * scale, y * scale])));
-  }, [lines]);
-  return <svg aria-hidden="true" viewBox="-400 -300 800 600" preserveAspectRatio="xMidYMid slice" className="all-routes">{paths.map((d, i) => <path key={i} d={d} style={{ opacity: Math.max(.16, .75 - i * .06) }} />)}</svg>;
-}
