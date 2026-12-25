@@ -61,5 +61,7 @@ export function standing(access: MemberAccess, paying: boolean, now = Date.now()
   if (trialDaysLeft(access, now)) return { standing: "trial", plan: currentPlan(access, now), ends: now + trialDaysLeft(access, now) * 864e5 };
   return { standing: "free", plan: "free", ends: null };
 }
+/** 1st, 22nd, 28th. */
+export const nth = (day: number) => `${day}${day % 100 > 10 && day % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][day % 10] ?? "th"}`;
 export const shortDay = (value: string | number | Date) => new Date(typeof value === "string" && value.length === 10 ? `${value}T12:00:00` : value).toLocaleDateString("en-ZA", { day: "numeric", month: "short", ...(new Date(value).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 export const monthName = (month: string, style: "short" | "long" = "short") => new Date(`${month}-15T12:00:00`).toLocaleDateString("en-ZA", { month: style });

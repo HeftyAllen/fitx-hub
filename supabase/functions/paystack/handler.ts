@@ -31,6 +31,20 @@ export function priceCents(saved: Json, plan: "plus" | "pro", months: 1 | 12): n
   const monthly = found ? Math.round(Number(found[1].replace(/[\s,]/g, "")) * 100) : 0, year = Number(membership.yearMonths ?? 10);
   return monthly > 0 ? months === 1 ? monthly : monthly * (Number.isInteger(year) && year >= 1 && year <= 12 ? year : 10) : null;
 }
+export interface DayChoice { day: number; date: string; days: number; cents: number }
+/** Paystack bills everyone from the 29th on the 28th, because of February, so that's the latest day there is. */
+const DAYS = [1, 15, 25, 28];
+/** Every day a plan could renew on: when that would first be, and what the days until then cost at the plan's own price, rounded down to a whole rand. */
+export function dayChoices(next: string, cents: number, months: number, joined: number): DayChoice[] {
+  // South Africa is two hours ahead all year, so the calendar day is read there.
+  const at = new Date(Date.parse(next) + 72e5), year = at.getUTCFullYear(), month = at.getUTCMonth(), today = at.getUTCDate(), start = Date.UTC(year, month, today);
+  const whole = months === 12 ? 365 : Math.round((Date.UTC(year, month + 1, Math.min(today, 28)) - Date.UTC(year, month, Math.min(today, 28))) / 864e5);
+  return [...new Set([...DAYS, Math.min(28, Math.max(1, joined))])].sort((a, b) => a - b).map(day => {
+    const date = Date.UTC(year, month + (day < today ? 1 : 0), day), days = Math.round((date - start) / 864e5);
+    // Eight in the morning, so nobody is charged in the middle of the night.
+    return { day, date: new Date(date + 6 * 36e5).toISOString(), days, cents: days ? Math.max(100, Math.floor(cents * days / whole / 100) * 100) : 0 };
+  });
+}
 export async function signature(secret: string, body: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
   return [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)))].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -85,8 +99,20 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return { ...done, result: done.result as string, paid } as Json & { result: string; paid: Json };
   };
   const theirs = async (paid: Json): Promise<Json[]> => { const list = await paystack("GET", `/subscription?perPage=50&customer=${encodeURIComponent(String(paid.customer?.id ?? ""))}`); return Array.isArray(list) ? list : []; };
+  /** Extra days are paid for, so a subscription that starts on the new date takes over from the old one. */
+  const shift = async (reference: string) => {
+    const move = await server("fitx_pay_moving", { p_ref: reference, p_live: live }) as { uid: string; from: string; to: string } | null; if (!move) return;
+    const old = await paystack("GET", `/subscription/${encodeURIComponent(move.from)}`);
+    // If they stopped renewing in the meantime, it stays stopped. The days they paid for are theirs.
+    if (old.status === "active") {
+      const made = await paystack("POST", "/subscription", { customer: old.customer?.customer_code, plan: planCode(old), authorization: old.authorization?.authorization_code, start_date: move.to });
+      await keep(await paystack("GET", `/subscription/${encodeURIComponent(made.subscription_code)}`)); await replaced(move.uid);
+    }
+    await server("fitx_pay_moved", { p_ref: reference });
+  };
   /** After a payment: picks up the subscription Paystack made for it, and ends the ones it replaced. */
   const follow = async (done: Json & { paid: Json }) => {
+    if (done.moves) { await shift(done.paid.reference); return true; }
     if (done.once) { await stop(await server("fitx_pay_older", { p_ref: done.paid.reference, p_live: live })); return true; }
     if (!done.paid.customer?.id) return;
     const subs = await theirs(done.paid);
@@ -160,6 +186,27 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       // Paystack makes the subscription a moment after the payment. If it takes longer, its own message brings it.
       for (let turn = 0; turn < 3; turn++) { if (await follow(done).catch(() => false)) break; await (env.wait ?? (ms => new Promise(done => setTimeout(done, ms))))(1200); }
       return reply(200, { status: "paid" });
+    }
+    if (body.action === "days" || body.action === "move") {
+      const mine = await member("fitx_pay_day") as Json;
+      if (mine.status !== "ok") return reply(({ "signed-out": 401, closed: 403, none: 404, limit: 429 } as Record<string, number>)[mine.status] ?? 409, { error: mine.status });
+      await unlock(); const sub = await paystack("GET", `/subscription/${encodeURIComponent(mine.code)}`), card = sub.authorization ?? {};
+      if (sub.status !== "active" || !sub.next_payment_date || !card.authorization_code || card.reusable === false) return reply(409, { error: "day-closed" });
+      // Paystack prepares a payment three days before it is due, and moving it after that could charge someone twice.
+      if (Date.parse(sub.next_payment_date) - Date.now() < 3 * 864e5) return reply(409, { error: "day-soon" });
+      const choices = dayChoices(sub.next_payment_date, mine.cents, mine.months, mine.joined);
+      if (body.action === "days") return reply(200, { choices, joined: Math.min(28, mine.joined), next: sub.next_payment_date });
+      const choice = choices.find(item => item.day === body.day); if (!choice || !choice.days) return reply(400, { error: "invalid" });
+      if (body.cents !== choice.cents) return reply(409, { error: "price-changed" });
+      const reference = `fitx-${crypto.randomUUID()}`, waiting = () => reply(200, { status: "pending", reference });
+      await server("fitx_pay_move", { p_ref: reference, p_live: live, p_uid: mine.uid, p_plan: mine.plan, p_months: mine.months, p_cents: choice.cents, p_days: choice.days, p_to: choice.date, p_from: mine.code });
+      const charged = await paystack("POST", "/transaction/charge_authorization", { authorization_code: card.authorization_code, email: sub.customer?.email, amount: String(choice.cents), currency: "ZAR", reference })
+        .catch(error => (error as { missing?: boolean }).missing ? { status: "failed" } as Json : null);
+      if (charged?.status === "failed") { await server("fitx_pay_move_failed", { p_ref: reference }); return reply(409, { error: "declined" }); }
+      if (charged?.paused && charged.authorization_url) return reply(200, { status: "open", reference, url: charged.authorization_url });
+      // From here the card may have been charged, so an error must never sound like nothing happened. Paystack's own message finishes it.
+      try { const done = await settle(reference); if (!["paid", "again"].includes(done.result)) return waiting(); await follow(done); return reply(200, { status: "paid", reference, next: choice.date }); }
+      catch (error) { console.error(error instanceof Error ? error.message : "move failed"); return waiting(); }
     }
     if (body.action === "cancel" || body.action === "card") {
       const uid = body.uid && body.uid !== who.uid ? who.admin && body.action === "cancel" ? String(body.uid) : null : who.uid; if (!uid) return reply(403, { error: "denied" });

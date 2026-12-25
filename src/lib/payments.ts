@@ -19,6 +19,8 @@ export interface Opened { url: string; code: string; reference: string }
 export interface Direct { reference: string; seconds?: number; image?: string }
 /** "+27 82 123 4567" and "082 123 4567" are the same number. Null when it isn't a South African cellphone. */
 export function cellphone(text: string) { const digits = text.replace(/\D/g, "").replace(/^(00)?27(?=\d{9}$)/, "0"); return /^0[6-8]\d{8}$/.test(digits) ? digits : null; }
+/** `days` is how far it is past the time already paid for. It is 0 for the day they have now. */
+export interface DayChoice { day: number; date: string; days: number; cents: number }
 export interface PayAdmin { key: "live" | "test" | "wrong" | "none"; heard: string | null; testers: string[]; ways: Way[]; subs: (Subscription & { uid: string })[] }
 
 const SAYS: Record<string, string> = {
@@ -26,7 +28,8 @@ const SAYS: Record<string, string> = {
   "price-changed": "The price has changed since you opened this page. Refresh to see the new one. You weren't charged.", "way-off": "That way to pay isn't ready yet. Choose another one. You weren't charged.",
   "no-price": "This plan doesn't have a price yet. Ask support for help.", "not-configured": "The Paystack key hasn't been added yet.", "wrong-key": "Paystack didn't accept the key. Copy the secret key again and replace the one that's saved.", phone: "Enter a South African cellphone number, like 082 123 4567.",
   "capitec-none": "Capitec couldn't find an app for that number. Check the number, and that your Capitec app is installed and up to date. You weren't charged.", "capitec-blocked": "Your Capitec app is blocking requests from us. Ask Capitec to unblock them, or choose another way to pay. You weren't charged.",
-  "capitec-repeat": "Capitec already had a request for this amount. Look for it in your Capitec app, or wait a few minutes and try again.", none: "There's no card payment to change.", denied: "Only an administrator can do that.",
+  "capitec-repeat": "Capitec already had a request for this amount. Look for it in your Capitec app, or wait a few minutes and try again.", "day-soon": "Your next payment is only a few days away. Change the day once it has gone through.", moving: "Your renewal day is already being changed. Give it a few minutes, then look again.", "day-closed": "This card can't be moved to another day. Change your card first, then try again.", declined: "Your card said no, so nothing changed. Check it with your bank, or change your card first.",
+  none: "There's no card payment to change.", denied: "Only an administrator can do that.",
 };
 export class PaymentError extends Error { constructor(public code: string) { super(SAYS[code] ?? "We couldn't reach Paystack. Nothing was changed. Try again in a moment."); } }
 /** Talks to our own server function. The Paystack key stays there. */
@@ -49,6 +52,9 @@ export const payments = {
   confirm: (reference: string) => send<{ status: "paid" | "pending" | "failed" }>({ action: "confirm", reference }),
   cancel: (uid?: string) => send<{ stopped: number }>({ action: "cancel", ...(uid ? { uid } : {}) }),
   card: () => send<{ url: string }>({ action: "card" }),
+  /** The days a plan could renew on, with what the days until then cost. */
+  days: () => send<{ choices: DayChoice[]; joined: number; next: string }>({ action: "days" }),
+  move: (day: number, cents: number) => send<{ status: "paid" | "pending" | "open"; reference: string; next?: string; url?: string }>({ action: "move", day, cents }),
   check: () => send<{ live: boolean }>({ action: "check" }),
 };
 export const WEBHOOK = `${URL_BASE}/functions/v1/paystack`;

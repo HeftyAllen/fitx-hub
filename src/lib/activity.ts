@@ -32,6 +32,7 @@ export const ACTIVITY_LABELS = {
   "admin.payment.stop": "Stopped a member's card payments",
   "payment.start": "Opened the payment page",
   "payment.stop": "Stopped their card payments",
+  "payment.day": "Changed the day their plan renews",
   "library.plan.create": "Created a library plan",
   "library.plan.publish": "Published a library plan",
   "library.plan.delete": "Deleted a library plan",

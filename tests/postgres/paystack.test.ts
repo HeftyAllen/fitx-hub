@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { handle, priceCents, signature, type Env } from "../../supabase/functions/paystack/handler";
+import { dayChoices, handle, priceCents, signature, type Env } from "../../supabase/functions/paystack/handler";
 import { parseMonthlyPrice, yearlyPrice } from "../../src/lib/plan-pricing";
 import { normalizeAccessConfig } from "../../src/lib/feature-access";
 import { priceFor } from "../../src/lib/money";
@@ -22,7 +22,7 @@ const ORDER = { action: "checkout", plan: "plus", months: 1, once: false, way: "
 const shown = async (plan: string, months: number) => priceFor(normalizeAccessConfig((await db.pool.query("select data from fitx.docs where path = 'siteSettings/access'")).rows[0].data), plan as "plus", months);
 
 /** The real server function and database against a pretend Paystack that behaves like theirs. */
-function world({ slow = false, refuses = [] as string[], charge = null as null | ((body: any) => [number, any]) } = {}) {
+function world({ slow = false, refuses = [] as string[], charge = null as null | ((body: any) => [number, any]), again = "success" as "success" | "failed" | "lost" | "late", nextIn = 30 } = {}) {
   const plans: any[] = [], pages = new Map<string, any>(), payments = new Map<string, any>(), subs: any[] = [], calls: string[] = [];
   let clock = Date.now() - 1e6; const customer = (email: string) => ({ id: email.length * 1000 + email.charCodeAt(0), customer_code: `CUS_${email.split("@")[0]}`, email });
   const api = (method: string, path: string, body: any, auth: string): [number, any] => {
@@ -38,6 +38,12 @@ function world({ slow = false, refuses = [] as string[], charge = null as null |
       if (status === 200) pages.set(answer.data.transaction?.reference ?? answer.data.reference, body); return [status, answer];
     }
     if (route.startsWith("/transaction/verify/")) { const found = payments.get(route.split("/").pop()!) ?? (pages.has(route.split("/").pop()!) ? { status: "abandoned", plan: pages.get(route.split("/").pop()!).plan ?? null } : null); return found ? ok(found) : [404, { status: false }]; }
+    if (route === "/transaction/charge_authorization") {
+      if (again === "failed") return ok({ status: "failed" }); const who = subs.find(sub => sub.authorization.authorization_code === body.authorization_code).customer; expect(body.email).toBe(who.email);
+      const paid = { status: "success", reference: body.reference, amount: Number(body.amount), currency: "ZAR", channel: "card", plan: null, customer: who }; if (again !== "late") payments.set(body.reference, paid); else pages.set(body.reference, body);
+      return again === "lost" ? [500, {}] : ok(again === "late" ? { status: "pending" } : paid);
+    }
+    if (route === "/subscription" && method === "POST") { const like = subs.find(sub => sub.authorization.authorization_code === body.authorization); expect(body.plan).toBe(like.plan.plan_code); subs.push({ ...like, subscription_code: `SUB_${subs.length}`, email_token: `tok${subs.length}`, status: "active", next_payment_date: new Date(body.start_date).toISOString(), createdAt: new Date(clock += 1000).toISOString(), hidden: false }); return ok(subs.at(-1)); }
     if (route === "/subscription") return ok(subs.filter(sub => String(sub.customer.id) === new URLSearchParams(query).get("customer") && !sub.hidden));
     if (route === "/subscription/disable") { const sub = subs.find(item => item.subscription_code === body.code && item.email_token === body.token); if (!sub || sub.status === "non-renewing") return [400, { status: false }]; sub.status = "non-renewing"; return ok({}); }
     if (route.endsWith("/manage/link")) return ok({ link: "https://paystack.com/manage" });
@@ -55,7 +61,7 @@ function world({ slow = false, refuses = [] as string[], charge = null as null |
   const ask = async (who: string, body: unknown) => { const response = await handle(new Request("http://fn", { method: "POST", headers: { authorization: `Bearer ${who}` }, body: JSON.stringify(body) }), env); return { status: response.status, body: await response.json() }; };
   const tell = async (event: string, data: unknown, secret = KEY) => { const raw = JSON.stringify({ event, data }); return (await handle(new Request("http://fn", { method: "POST", headers: { "x-paystack-signature": await signature(secret, raw) }, body: raw }), env)).status; };
   const pay = (reference: string, change: object = {}) => { const page = pages.get(reference), plan = plans.find(item => item.plan_code === page.plan), who = customer(page.email); payments.set(reference, { status: "success", reference, amount: plan.amount, currency: "ZAR", channel: "card", plan: page.plan, customer: who, ...change });
-    subs.push({ subscription_code: `SUB_${subs.length}`, email_token: `tok${subs.length}`, status: "active", customer: who, plan, authorization: { brand: "visa", last4: "4081" }, next_payment_date: new Date(Date.now() + 30 * 864e5).toISOString(), createdAt: new Date(clock += 1000).toISOString(), hidden: slow }); return subs.at(-1); };
+    subs.push({ subscription_code: `SUB_${subs.length}`, email_token: `tok${subs.length}`, status: "active", customer: who, plan, authorization: { brand: "visa", last4: "4081", authorization_code: `AUTH_${who.customer_code}`, reusable: true }, next_payment_date: new Date(Date.now() + nextIn * 864e5).toISOString(), createdAt: new Date(clock += 1000).toISOString(), hidden: slow }); return subs.at(-1); };
   /** A payment with no plan behind it, so Paystack makes no subscription. */
   const payOnce = (reference: string, channel = "capitec_pay") => { const page = pages.get(reference); payments.set(reference, { status: "success", reference, amount: Number(page.amount), currency: "ZAR", channel, plan: null, customer: customer(page.email) }); };
   const start = async (who: string, plan = "plus", months = 1, once = false, way = "card") => { const answer = await ask(who, { ...ORDER, plan, months, once, way, cents: await shown(plan, months) }); return String(answer.body.url).split("/").pop()!; };
@@ -129,7 +135,7 @@ it("says what is missing, and refuses odd requests", async () => {
   await useKey(" \"sk_live_fine\" "); KEY = "sk_live_fine"; const w = world(); expect((await w.ask("boss", { action: "check" })).body).toEqual({ live: true }); expect((await w.ask("ann", { action: "check" })).status).toBe(403); KEY = "sk_live_other"; expect((await w.ask("boss", { action: "check" })).body.error).toBe("wrong-key"); KEY = "sk_live_fine";
   for (const change of [{ plan: "gold" }, { once: "yes" }, { once: undefined }, { way: undefined }, { way: "eft" }, { months: 3 }, { back: "https://evil.test/" }, { back: "https://heftyallen.github.io.evil.test/fitx-hub/" }]) expect((await w.ask("ann", { ...ORDER, ...change })).status).toBe(400);
   for (let i = 0; i < 10; i++) await w.start("ben"); expect((await w.ask("ben", ORDER)).status).toBe(429);
-  const { rows } = await db.pool.query("select proname from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname = 'public' and proname like 'fitx\\_pay\\_%' and has_function_privilege('anon', p.oid, 'execute') order by 1"); expect(rows.map(row => row.proname)).toEqual(["fitx_pay_admin", "fitx_pay_mine", "fitx_pay_start", "fitx_pay_testers", "fitx_pay_ways", "fitx_pay_who"]);
+  const { rows } = await db.pool.query("select proname from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname = 'public' and proname like 'fitx\\_pay\\_%' and has_function_privilege('anon', p.oid, 'execute') order by 1"); expect(rows.map(row => row.proname)).toEqual(["fitx_pay_admin", "fitx_pay_day", "fitx_pay_mine", "fitx_pay_start", "fitx_pay_testers", "fitx_pay_ways", "fitx_pay_who"]);
 });
 it("paying once opens the plan for exactly that long, with no renewal", async () => {
   const w = world(), ref = await w.start("ann", "plus", 1, true); expect(w.pages.get(ref)).toMatchObject({ amount: "12000", currency: "ZAR", channels: ["card"] }); expect(w.pages.get(ref).plan).toBeUndefined(); expect(w.plans).toEqual([]);
@@ -192,4 +198,45 @@ it("finds the payment even when Paystack uses a reference of its own", async () 
   const w = world({ charge: () => [200, { type: "success", code: "ok", data: { status: "success", timeToLive: 90, transaction: { reference: "nvh8o4pwtivwkx4" } } }] });
   const { body } = await w.ask("ann", { ...ORDER, once: true, way: "capitec_pay", own: true, phone: "0821234567" }); expect(body).toEqual({ reference: "nvh8o4pwtivwkx4", seconds: 90 });
   w.payOnce(body.reference); expect((await w.ask("ann", { action: "confirm", reference: body.reference })).body.status).toBe("paid"); expect((await access()).plan).toBe("plus");
+});
+it("works out each renewal day and what the days until then cost", () => {
+  // The 24th of January, late enough in the evening that it is still the 24th in South Africa.
+  expect(dayChoices("2027-01-24T17:23:00Z", 9900, 1, 24)).toEqual([
+    { day: 1, date: "2027-02-01T06:00:00.000Z", days: 8, cents: 2500 }, { day: 15, date: "2027-02-15T06:00:00.000Z", days: 22, cents: 7000 }, { day: 24, date: "2027-01-24T06:00:00.000Z", days: 0, cents: 0 },
+    { day: 25, date: "2027-01-25T06:00:00.000Z", days: 1, cents: 300 }, { day: 28, date: "2027-01-28T06:00:00.000Z", days: 4, cents: 1200 }]);
+  expect(dayChoices("2027-01-24T22:30:00Z", 9900, 1, 31).map(item => [item.day, item.days])).toEqual([[1, 7], [15, 21], [25, 0], [28, 3]]);
+  // A year costs less a day than a month does, across a new year too.
+  expect(dayChoices("2027-12-24T10:00:00Z", 199000, 12, 24)[0]).toEqual({ day: 1, date: "2028-01-01T06:00:00.000Z", days: 8, cents: 4300 });
+  // The furthest move is just under a month, and never costs more than the month itself.
+  expect(dayChoices("2027-02-01T06:00:00Z", 9900, 1, 1).at(-1)).toMatchObject({ day: 28, days: 27, cents: 9500 });
+});
+const joinedPro = async (w: ReturnType<typeof world>) => { const reference = await w.start("ann"); w.pay(reference); await w.ask("ann", { action: "confirm", reference }); return (await access()).expiresAt.$ts; };
+const farthest = (choices: any[]) => choices.reduce((a, b) => b.days > a.days ? b : a);
+it("moves the renewal day: charges only the extra days, adds them, and hands over to a new subscription", async () => {
+  const w = world(), before = await joinedPro(w), { body } = await w.ask("ann", { action: "days" }), choice = farthest(body.choices);
+  expect((await w.ask("ann", { action: "move", day: choice.day, cents: choice.cents - 100 })).body.error).toBe("price-changed"); expect((await w.ask("ann", { action: "move", day: 30, cents: 100 })).body.error).toBe("invalid");
+  const done = await w.ask("ann", { action: "move", day: choice.day, cents: choice.cents }); expect(done.body).toMatchObject({ status: "paid", next: choice.date });
+  expect((await access()).expiresAt.$ts - before).toBe(choice.days * 864e8); expect(w.subs.map(sub => sub.status)).toEqual(["non-renewing", "active"]);
+  expect((await mine("ann")).sub).toMatchObject({ plan: "plus", cents: 12000, status: "active" }); expect(Date.parse((await mine("ann")).sub.next)).toBe(Date.parse(choice.date));
+  const [row] = await book(); expect(row).toMatchObject({ kind: "payment", cents: choice.cents, plan: null, months: null }); expect(row.note).toMatch(/extra days?, to renew on the \d+$/);
+  // Paystack's own message about the same payment changes nothing, and the next renewal is an ordinary month.
+  expect(await w.tell("charge.success", { reference: done.body.reference })).toBe(200); expect(w.subs).toHaveLength(2); expect(await book()).toHaveLength(2);
+  const then = (await access()).expiresAt.$ts; await w.renew(w.subs[1], "renewal-1"); expect((await access()).expiresAt.$ts - then).toBeGreaterThan(27 * 864e8); expect((await book())[0]).toMatchObject({ plan: "plus", months: 1, cents: 12000 });
+  expect((await w.ask("ann", { action: "cancel" })).body.stopped).toBe(1); expect(w.subs.every(sub => sub.status === "non-renewing")).toBe(true); expect((await w.ask("ann", { action: "days" })).body.error).toBe("none");
+});
+it("a card that says no changes nothing, and it can be tried again", async () => {
+  const w = world({ again: "failed" }), before = await joinedPro(w), choice = farthest((await w.ask("ann", { action: "days" })).body.choices), move = { action: "move", day: choice.day, cents: choice.cents };
+  expect((await w.ask("ann", move)).body.error).toBe("declined"); expect((await access()).expiresAt.$ts).toBe(before); expect(w.subs).toHaveLength(1); expect(await book()).toHaveLength(1); expect((await w.ask("ann", move)).body.error).toBe("declined");
+});
+it("never says nothing happened when the card may have been charged, and finishes when the answer comes", async () => {
+  // The charge went through but its answer got lost: looking it up settles it at once.
+  const lost = world({ again: "lost" }); await joinedPro(lost); const first = farthest((await lost.ask("ann", { action: "days" })).body.choices); expect((await lost.ask("ann", { action: "move", day: first.day, cents: first.cents })).body.status).toBe("paid"); expect(lost.subs[1].status).toBe("active");
+  await db.pool.query("truncate fitx.money, fitx.pay_checkouts, fitx.pay_subs, fitx.pay_plans"); await db.pool.query("delete from fitx.docs where path = 'memberAccess/ann'");
+  const late = world({ again: "late" }), before = await joinedPro(late), choice = farthest((await late.ask("ann", { action: "days" })).body.choices), { body } = await late.ask("ann", { action: "move", day: choice.day, cents: choice.cents });
+  expect(body.status).toBe("pending"); expect((await late.ask("ann", { action: "days" })).body.error).toBe("moving"); expect((await access()).expiresAt.$ts).toBe(before);
+  late.payOnce(body.reference, "card"); await Promise.all([late.tell("charge.success", { reference: body.reference }), late.ask("ann", { action: "confirm", reference: body.reference })]);
+  expect(late.subs.filter(sub => sub.status === "active")).toHaveLength(1); expect(late.subs).toHaveLength(2); expect((await access()).expiresAt.$ts - before).toBe(choice.days * 864e8);
+});
+it("won't move a payment that is about to be taken, or one that isn't renewing", async () => {
+  const soon = world({ nextIn: 2 }); await joinedPro(soon); expect((await soon.ask("ann", { action: "days" })).body.error).toBe("day-soon"); expect((await soon.ask("ben", { action: "days" })).body.error).toBe("none"); expect((await soon.ask("", { action: "days" })).body.error).toBe("signed-out");
 });

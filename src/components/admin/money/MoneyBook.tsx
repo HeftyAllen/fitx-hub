@@ -19,7 +19,7 @@ export default function MoneyBook({ data, onRecord }: { data: Money; onRecord: (
   const { user } = useAuth(), { config } = useFeatureAccess(), [kind, setKind] = useState<EntryKind | "all">("all"), [cancel, setCancel] = useState<Entry | null>(null), [exporting, setExporting] = useState(false);
   const book = useInfiniteQuery({ queryKey: ["money", user?.uid, "book", kind], queryFn: ({ pageParam }) => money.list({ kind: kind === "all" ? undefined : kind, skip: pageParam, limit: PAGE }), initialPageParam: 0, getNextPageParam: (last, pages) => last.length === PAGE ? pages.length * PAGE : undefined });
   const entries = book.data?.pages.flat() ?? [];
-  const what = (entry: Entry) => entry.kind === "cost" ? entry.note || "Cost" : `${entry.name || entry.note || "Not linked to a member"}${entry.plan ? `, ${planName(config, entry.plan)} for ${entry.months} ${entry.months === 1 ? "month" : "months"}` : ""}`;
+  const what = (entry: Entry) => entry.kind === "cost" ? entry.note || "Cost" : `${entry.name || entry.note || "Not linked to a member"}${entry.plan ? `, ${planName(config, entry.plan)} for ${entry.months} ${entry.months === 1 ? "month" : "months"}` : entry.kind === "payment" && entry.provider !== "manual" && entry.note ? `, ${entry.note}` : ""}`;
   async function download() {
     setExporting(true);
     try {
