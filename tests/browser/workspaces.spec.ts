@@ -315,7 +315,9 @@ test("the plan card says the same thing as the plans, in every state", async ({ 
 test("an administrator picks who can try test payments", async ({ page }) => {
   await page.route("**/rpc/fitx_pay_admin", async route => { const response = await route.fetch(); return route.fulfill({ json: { ...await response.json(), key: "test" } }); });
   await login(page, "admin"); await page.goto("/admin/money?tab=connect"); const testers = page.getByRole("region", { name: "Testers" });
-  await testers.getByLabel("Add a tester").selectOption(identities.member); await expect(testers.getByRole("button", { name: /^Remove/ })).toBeVisible(); await expect(page.getByText("The list could not be saved", { exact: false })).toHaveCount(0);
+  await testers.getByLabel("Add a tester").selectOption(identities.member); await expect(testers.getByRole("button", { name: /^Remove/ })).toBeVisible(); await expect(testers).not.toContainText("Nobody is on the list"); await expect(page.getByText("The list could not be saved", { exact: false })).toHaveCount(0);
+  await expect(page.getByText(/can now try paying/)).toBeVisible();
+  await testers.getByRole("button", { name: /^Remove/ }).click(); await expect(testers).toContainText("Nobody is on the list"); await page.getByRole("button", { name: "Undo" }).click(); await expect(testers.getByRole("button", { name: /^Remove/ })).toBeVisible();
   await testers.getByRole("button", { name: /^Remove/ }).click(); await expect(testers.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
   const ways = page.getByRole("region", { name: "Ways to pay" }); await expect(ways.getByRole("switch", { name: "Card" })).toBeDisabled(); await expect(ways.getByRole("switch", { name: "Google Pay" })).toBeChecked(); await ways.getByRole("switch", { name: "Google Pay" }).click(); await expect(ways.getByRole("switch", { name: "Google Pay" })).not.toBeChecked(); await page.screenshot({ path: "test-results/ways.png", fullPage: true }); await page.reload(); await expect(ways.getByRole("switch", { name: "Capitec Pay" })).toBeChecked(); await expect(ways.getByRole("switch", { name: "Google Pay" })).not.toBeChecked();
 });

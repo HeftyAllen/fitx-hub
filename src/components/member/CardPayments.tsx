@@ -5,7 +5,7 @@ import { usingPostgres } from "@/lib/data/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import { payments } from "@/lib/payments";
 
-export const useMyPayments = () => { const { user } = useAuth(); return useQuery({ queryKey: ["my-payments", user?.uid], queryFn: payments.mine, enabled: usingPostgres && !!user, staleTime: 30_000 }); };
+export const useMyPayments = () => { const { user } = useAuth(); return useQuery({ queryKey: ["my-payments", user?.uid], queryFn: payments.mine, enabled: usingPostgres && !!user, staleTime: 10_000, refetchOnWindowFocus: true }); };
 
 /** What Paystack said about the payment someone has just come back from. */
 export function PaymentResult({ reference, onDone }: { reference: string; onDone: () => void }) {
