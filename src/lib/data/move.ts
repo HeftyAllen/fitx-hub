@@ -34,12 +34,12 @@ export function chunks<T extends Row>(rows: T[], bytes = 700_000, count = 200): 
   return out;
 }
 
-export interface MoveReport { copied: Record<string, number>; total: number; different: string[]; unreadable: { path: string; reason: string }[] }
+export interface MoveReport { copied: Record<string, number>; total: number; /** Changed in the new version since the last copy, so left alone. */ kept: number; /** Removed in the old version since the last copy. */ gone: number; different: string[]; unreadable: { path: string; reason: string }[] }
 type Rpc = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
 /** Copies everything an administrator can read, then compares every record with what PostgreSQL holds. */
 export async function moveEverything(db: Firestore, rpc: Rpc, say: (text: string) => void): Promise<MoveReport> {
-  const report: MoveReport = { copied: {}, total: 0, different: [], unreadable: [] }, rows: Row[] = [];
+  const report: MoveReport = { copied: {}, total: 0, kept: 0, gone: 0, different: [], unreadable: [] }, rows: Row[] = [];
   const take = async (path: string, label: string) => {
     try {
       const found = await list(db, path);
@@ -65,8 +65,10 @@ export async function moveEverything(db: Firestore, rpc: Rpc, say: (text: string
   for (const [index, group] of groups.entries()) { say(`Saving ${index + 1} of ${groups.length}`); await rpc("fitx_import", { rows: group }); }
   for (const [index, group] of groups.entries()) {
     say(`Checking ${index + 1} of ${groups.length}`);
-    report.different.push(...(await rpc("fitx_import", { rows: group, verify_only: true }) as { different: string[] }).different);
+    const answer = await rpc("fitx_import", { rows: group, verify_only: true }) as { different: string[]; kept?: string[] }; report.different.push(...answer.different); report.kept += answer.kept?.length ?? 0;
   }
+  // Only when everything could be read. A collection that failed to load would look like one that was emptied.
+  if (!report.unreadable.length && rows.length) { say("Removing what was deleted…"); report.gone = await rpc("fitx_import_gone", { still_there: rows.map(row => row.path) }) as number; }
   report.total = rows.length;
   return report;
 }

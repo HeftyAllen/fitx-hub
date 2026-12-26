@@ -31,6 +31,21 @@ describe("moving from Firestore", () => {
     expect(await fingerprint(fresh)).toEqual(await fingerprint(old));
     await fresh.pool.query("update fitx.docs set data = '{}' where path = 'users/ann/weightLogs/w7'"); await moveEverything(source, rpc, () => {}); expect(await fingerprint(fresh)).toEqual(await fingerprint(old));
   });
+  it("catches up later without touching what the new version changed", async () => {
+    await fresh.pool.query("insert into fitx.config values ('import_uid', 'boss')"); const source = await old.client("boss") as unknown as Firestore, rpc = (name: string, args: Record<string, unknown>) => fresh.call("boss", name, args), seed = old.trusted(), here = fresh.trusted(); await moveEverything(source, rpc, () => {});
+    const put = (db: typeof seed, path: string, data: Record<string, unknown>) => F.setDoc(new F.DocRef(db, path), data), read = async (path: string) => (await fresh.pool.query("select data from fitx.docs where path = $1", [path])).rows[0]?.data;
+    // Meanwhile, in the new version: a setting, a changed ticket, a deleted weight, and someone who asked to be forgotten.
+    await put(here, "siteSettings/access", { mode: "new" }); await put(here, "supportTickets/t1", { userId: "ann", status: "closed" }); await F.deleteDoc(new F.DocRef(here, "users/ann/weightLogs/w5")); await fresh.pool.query("delete from fitx.docs where path = 'users/bob' or path like 'users/bob/%'");  await fresh.pool.query("insert into fitx.erased (uid) values ('bob')");
+    // And in the old one: something new, something changed, something removed, and settings that must not come back.
+    await put(seed, "users/ann/weightLogs/new", { weight: 79 }); await put(seed, "users/ann/weightLogs/w8", { weight: 70 }); await F.deleteDoc(new F.DocRef(seed, "users/ann/weightLogs/w9")); await put(seed, "siteSettings/access", { mode: "old" }); await put(seed, "supportTickets/t1", { userId: "ann", status: "open" }); await put(seed, "users/bob/weightLogs/late", { weight: 90 });
+    const report = await moveEverything(source, rpc, () => {}); expect(report).toMatchObject({ different: [], unreadable: [], gone: 1 }); expect(report.kept).toBeGreaterThan(4);
+    expect(await read("users/ann/weightLogs/new")).toEqual({ weight: 79 }); expect(await read("users/ann/weightLogs/w8")).toEqual({ weight: 70 }); for (const path of ["users/ann/weightLogs/w9", "users/ann/weightLogs/w5", "users/bob", "users/bob/weightLogs/late"]) expect(await read(path)).toBeUndefined();
+    expect(await read("siteSettings/access")).toEqual({ mode: "new" }); expect((await read("supportTickets/t1")).status).toBe("closed");
+    // A third time picks up what changed after the second.
+    await put(seed, "users/ann/weightLogs/new", { weight: 78 }); expect(await moveEverything(source, rpc, () => {})).toMatchObject({ different: [], gone: 0 }); expect(await read("users/ann/weightLogs/new")).toEqual({ weight: 78 });
+    await expect(fresh.call("boss", "fitx_import_gone", { still_there: JSON.stringify(["users/ann"]) })).rejects.toBeTruthy(); expect(await read("users/ann/weightLogs/w20")).toBeTruthy(); await expect(fresh.call("ann", "fitx_import_gone", { still_there: "[]" })).rejects.toMatchObject({ code: "permission-denied" });
+    await fresh.pool.query("delete from fitx.erased");
+  });
   it("refuses everyone but the named account, and reports what it could not read", async () => {
     await expect(fresh.call("boss", "fitx_import", { rows: "[]" })).rejects.toMatchObject({ code: "permission-denied" });
     await fresh.pool.query("insert into fitx.config values ('import_uid', 'ann')"); await expect(fresh.call("boss", "fitx_import", { rows: "[]" })).rejects.toMatchObject({ code: "permission-denied" }); await expect(fresh.call(null, "fitx_import", { rows: "[]" })).rejects.toMatchObject({ code: "permission-denied" });
