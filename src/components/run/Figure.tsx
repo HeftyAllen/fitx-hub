@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import type { Sport } from "@/lib/run/tracker";
-import { poseOf } from "./figure";
+import { poseOf } from "./pose";
 
 const Wheel = ({ part, x }: { part: string; x: number }) => <g data-part={part} transform={`translate(${x} -12)`}><circle r={11} className="figure-wheel" /><path d="M-11 0H11M0 -11V11" className="figure-spoke" /></g>;
 /** A small person, drawn from the feet up. `strike` moves the limbs. */

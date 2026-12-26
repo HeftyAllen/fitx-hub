@@ -1,4 +1,4 @@
-import { poseOf } from "@/components/run/figure";
+import { poseOf } from "@/components/run/pose";
 import { postsFor } from "@/components/run/scenery";
 import { describe, expect, it } from "vitest";
 import { decodeLine, decodeTrack, encodeLine, encodeTrack, fitTo, hideEnds, metresBetween, shapeOnly, simplify, sketch, type Place, type Point } from "./geo";

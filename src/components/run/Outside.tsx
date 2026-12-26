@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useSessionMotion } from "@/hooks/useSessionMotion";
 import type { Sport } from "@/lib/run/tracker";
 import Figure from "./Figure";
-import { SPEED, STRIDE, strike } from "./figure";
+import { SPEED, STRIDE, strike } from "./pose";
 import { FLOOR, heightAt, hourOf, ridge, SUMMITS, type Course } from "./scenery";
 
 const STARS = [[.06, .3], [.14, .62], [.23, .16], [.31, .46], [.4, .1], [.47, .55], [.56, .24], [.64, .5], [.71, .12], [.79, .4], [.9, .58], [.96, .2]];
