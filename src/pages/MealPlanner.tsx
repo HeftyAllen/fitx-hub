@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import SuggestInput, { type Suggestion } from "@/components/member/SuggestInput";
 import { searchFoods } from "@/lib/fatsecret";
+import { findLocalFoods } from "@/lib/local-foods";
 import { kcalOf, suggestDishes, suggestFoods } from "@/lib/food-words";
 import { findMatches, index } from "@/lib/match";
 import { getRecentFoods } from "@/lib/spoonacular";
@@ -70,7 +71,7 @@ export default function MealPlanner() {
     return index(list.filter(item => { const key = item.title.trim().toLowerCase(); return key && !seen.has(key) && !!seen.add(key); }), item => item.title); }, [shown, saved, user]);
   const options = useMemo<Suggestion[]>(() => {
     const typed = title.trim().toLowerCase(), seen = new Set([typed]); if (typed.length < 2) return [];
-    const rows = [...findMatches(title, mine, 3), ...(asked.toLowerCase() === typed ? foods ?? [] : []).slice(0, 3).map(food => ({ title: food.brand_name ? `${food.brand_name} ${food.food_name}` : food.food_name, kcal: kcalOf(food.food_description), note: food.food_description?.split(" - ")[0] })), ...[...suggestDishes(title, 3), ...suggestFoods(title, 3)].map(name => ({ title: name, kcal: undefined, note: undefined }))];
+    const rows = [...findMatches(title, mine, 3), ...[...findLocalFoods(title, 3), ...(asked.toLowerCase() === typed ? foods ?? [] : [])].slice(0, 4).map(food => ({ title: food.brand_name ? `${food.brand_name} ${food.food_name}` : food.food_name, kcal: kcalOf(food.food_description), note: food.food_description?.split(" - ")[0] })), ...[...suggestDishes(title, 3), ...suggestFoods(title, 3)].map(name => ({ title: name, kcal: undefined, note: undefined }))];
     return rows.filter(row => { const key = row.title.trim().toLowerCase(); return !seen.has(key) && !!seen.add(key); }).slice(0, 6).map(row => ({ id: row.title, label: row.title, note: row.note, end: row.kcal ? `${row.kcal} kcal` : undefined, pick: () => { setTitle(row.title); if (row.kcal) setCal(String(row.kcal)); } }));
   }, [title, mine, foods, asked]);
 

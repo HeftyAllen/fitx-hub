@@ -47,6 +47,13 @@ export function trim(service: Service, data: any) {
   })) };
 }
 
+/** What the service says is left. Recipes start again at midnight UTC; exercises say when, in seconds. */
+export function quota(service: Service, headers: Headers, now = Date.now()) {
+  const read = (name: string) => { const text = headers.get(name), n = Number(text); return text === null || text === "" || !Number.isFinite(n) ? null : n; };
+  if (service === "recipes") { const used = read("x-api-quota-used"), left = read("x-api-quota-left"); return used === null || left === null ? null : { p_service: service, p_used: used, p_allowance: used + Math.max(0, left), p_resets_in: Math.ceil((864e5 - now % 864e5) / 1000) }; }
+  const all = read("x-ratelimit-requests-limit"), left = read("x-ratelimit-requests-remaining"); return !all || left === null ? null : { p_service: service, p_used: Math.max(0, all - left), p_allowance: all, p_resets_in: Math.ceil(read("x-ratelimit-requests-reset") ?? 3600) };
+}
+
 const HEADERS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
@@ -69,6 +76,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const saved = await call("fitx_catalog_key", { p_service: target.service }, server), secret = saved.ok ? await saved.json() : null;
     if (typeof secret !== "string" || !secret) return reply(503, { error: "not-configured" });
     const response = await env.fetch(target.url, { headers: target.service === "recipes" ? { "x-api-key": secret } : { "X-RapidAPI-Key": secret, "X-RapidAPI-Host": "exercisedb.p.rapidapi.com" } });
+    const left = quota(target.service, response.headers); if (left) await call("fitx_catalog_quota", left, server).catch(() => {});
     if (!response.ok) { console.error(`${target.service} answered ${response.status}`); return reply(response.status === 402 || response.status === 429 ? 429 : 502, { error: response.status === 402 || response.status === 429 ? "limit" : "unavailable" }); }
     const data = trim(target.service, await response.json());
     await call("fitx_catalog_save", { p_service: target.service, p_key: target.key, p_data: data }, server).catch(() => {});

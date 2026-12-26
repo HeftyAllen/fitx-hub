@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { handle, upstream, type Env } from "../../supabase/functions/catalog/handler";
+import { handle, quota, upstream, type Env } from "../../supabase/functions/catalog/handler";
 import { createDatabase, type TestDatabase } from "./harness";
 
 let db: TestDatabase;
 beforeAll(async () => { db = await createDatabase("fitx_catalog_test"); await db.pool.query("insert into vault.decrypted_secrets values ('SPOONACULAR_KEY', 'recipe-secret'), ('RAPIDAPI_KEY', 'exercise-secret')"); });
 afterAll(() => db.close());
-beforeEach(async () => { await db.clear(); await db.pool.query("truncate fitx.catalog_cache, fitx.catalog_usage"); await db.pool.query("update fitx.config set value = case key when 'catalog_member_limit' then '60' when 'catalog_recipes_limit' then '140' else '400' end where key like 'catalog_%'"); await db.pool.query("insert into fitx.docs (path, parent, id, data) values ('users/ann','users','ann','{}'), ('users/bob','users','bob','{}'), ('users/boss','users','boss','{}'), ('admins/boss','admins','boss','{\"role\":\"admin\"}')"); });
+beforeEach(async () => { await db.clear(); await db.pool.query("truncate fitx.catalog_cache, fitx.catalog_usage, fitx.catalog_quota"); await db.pool.query("update fitx.config set value = case key when 'catalog_member_limit' then '60' when 'catalog_recipes_member_limit' then '8' when 'catalog_recipes_limit' then '140' else '400' end where key like 'catalog_%'"); await db.pool.query("insert into fitx.docs (path, parent, id, data) values ('users/ann','users','ann','{}'), ('users/bob','users','bob','{}'), ('users/boss','users','boss','{}'), ('admins/boss','admins','boss','{\"role\":\"admin\"}')"); });
 
 /** The real server function and the real database, with only the outside service pretended. */
 function setup(outside: () => Response = () => Response.json({ results: [{ id: 1, title: "Soup", summary: "x".repeat(5000), nutrition: { nutrients: [{ name: "Calories", amount: 200 }, { name: "Zinc", amount: 1 }] } }] })) {
@@ -16,6 +16,7 @@ function setup(outside: () => Response = () => Response.json({ results: [{ id: 1
     const name = input.split("/rpc/")[1], args = JSON.parse(String(init.body)), who = headers.Authorization.replace(/^Bearer ?/, "");
     if (name === "fitx_catalog_save") { expect(who).toBe("service"); await db.pool.query("select public.fitx_catalog_save($1,$2,$3)", [args.p_service, args.p_key, JSON.stringify(args.p_data)]); return new Response(null, { status: 204 }); }
     if (name === "fitx_catalog_key") { expect(who).toBe("service"); return Response.json((await db.pool.query("select public.fitx_catalog_key($1) as key", [args.p_service])).rows[0].key); }
+    if (name === "fitx_catalog_quota") { expect(who).toBe("service"); await db.pool.query("select public.fitx_catalog_quota($1,$2,$3,$4)", [args.p_service, args.p_used, args.p_allowance, args.p_resets_in]); return new Response(null, { status: 204 }); }
     return Response.json(await db.call(who || null, name, args));
   }) as typeof fetch };
   const ask = async (who: string, body: unknown) => { const response = await handle(new Request("http://fn", { method: "POST", headers: { authorization: `Bearer ${who}` }, body: JSON.stringify(body) }), env); return { status: response.status, body: await response.json(), raw: response }; };
@@ -39,12 +40,25 @@ it("refuses people who are signed out, suspended or not on the plan, before aski
   expect((await ask("bob", { action: "exercises.name", value: "squat" })).status).toBe(200);
 });
 it("stops one person, and the whole app, at the daily limit but still answers from saved copies", async () => {
-  await db.pool.query("update fitx.config set value = '2' where key = 'catalog_member_limit'"); await db.pool.query("update fitx.config set value = '3' where key = 'catalog_recipes_limit'");
+  await db.pool.query("update fitx.config set value = '2' where key = 'catalog_recipes_member_limit'"); await db.pool.query("update fitx.config set value = '3' where key = 'catalog_recipes_limit'");
   const { ask } = setup(), get = (id: number) => ({ action: "recipes.get", id });
   expect((await ask("ann", get(1))).status).toBe(200); expect((await ask("ann", get(2))).status).toBe(200); expect((await ask("ann", get(3))).status).toBe(429); expect((await ask("ann", get(1))).status).toBe(200);
   expect((await ask("bob", get(4))).status).toBe(200); expect((await ask("bob", get(5))).status).toBe(429);
   expect(await db.call("boss", "fitx_catalog_usage", {})).toEqual({ recipes: { used: 3, limit: 3 }, exercises: { used: 0, limit: 400 } });
   await expect(db.call("ann", "fitx_catalog_usage", {})).rejects.toBeTruthy();
+});
+it("follows the allowance the service itself reports, and stops before it is overrun", async () => {
+  const says = (used: string, left: string) => () => Response.json({ results: [] }, { headers: { "x-api-quota-used": used, "x-api-quota-left": left } }), get = (id: number) => ({ action: "recipes.get", id });
+  expect((await setup(says("48.16", "1.84")).ask("ann", get(1))).status).toBe(200);
+  expect((await db.call("boss", "fitx_catalog_usage", {}) as any).recipes).toMatchObject({ used: 1, limit: 140, real: { used: 48.16, allowance: 50 } });
+  expect((await setup(says("50", "0")).ask("bob", get(2))).status).toBe(200);
+  const after = setup(); expect((await after.ask("ann", get(3))).status).toBe(429); expect(after.asked).toHaveLength(0); expect((await after.ask("ann", get(1))).status).toBe(200);
+  expect((await after.ask("ann", { action: "exercises.name", value: "squat" })).status).toBe(200);
+  await db.pool.query("update fitx.catalog_quota set resets_at = now() - interval '1 minute'"); expect((await after.ask("ann", get(3))).status).toBe(200);
+  expect((await db.call("boss", "fitx_catalog_usage", {}) as any).recipes.real).toBeUndefined();
+  expect(quota("exercises", new Headers({ "x-ratelimit-requests-limit": "2000", "x-ratelimit-requests-remaining": "1990", "x-ratelimit-requests-reset": "86400" }))).toEqual({ p_service: "exercises", p_used: 10, p_allowance: 2000, p_resets_in: 86400 });
+  expect(quota("recipes", new Headers())).toBeNull(); expect(quota("exercises", new Headers({ "x-ratelimit-requests-limit": "x" }))).toBeNull();
+  const { rows } = await db.pool.query("select has_function_privilege('authenticated','public.fitx_catalog_quota(text,numeric,numeric,integer)','execute') f, has_table_privilege('anon','fitx.catalog_quota','select') t"); expect(rows[0]).toEqual({ f: false, t: false });
 });
 it("only makes the requests it knows, and says so when a key is missing or the service is down", async () => {
   for (const body of [{}, { action: "recipes.get", id: "1/../../x" }, { action: "https://evil.test" }, { action: "exercises.name", value: "" }]) expect(upstream(body)).toBeNull();

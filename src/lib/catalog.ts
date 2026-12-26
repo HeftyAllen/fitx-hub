@@ -20,7 +20,7 @@ export async function catalog<T>(action: string, params: Record<string, unknown>
   if (!response.ok || answer.data === undefined) throw new CatalogError(answer.error ?? "unavailable");
   return answer.data;
 }
-export type CatalogUsage = Record<"recipes" | "exercises", { used: number; limit: number }>;
+export type CatalogUsage = Record<"recipes" | "exercises", { used: number; limit: number; /** What the service itself last said. */ real?: { used: number; allowance: number; resetsAt: number } }>;
 export async function catalogUsage(): Promise<CatalogUsage> {
   const response = await post("/rest/v1/rpc/fitx_catalog_usage", {});
   if (!response.ok) throw new CatalogError("unavailable");

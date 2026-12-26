@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
 import { wordsOf } from "@/lib/match";
 import "./suggest.css";
 
@@ -13,10 +13,15 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | 
 /** A text box that finishes what you type. Arrows and Enter pick, Escape closes. The list hangs from the nearest positioned box around it. */
 export default function SuggestInput({ value, onChange, options, label, typed = value, inline, inputRef, onFocus, onBlur, onKeyDown, ...input }: Props) {
   const id = useId(), [open, setOpen] = useState(false), [at, setAt] = useState(-1), show = open && options.length > 0, chosen = show ? options[at] : undefined;
+  // An inline list pushes the form down. If it closed as soon as the box is left, the button being pressed would jump away and the press would miss.
+  const pressed = useRef(false);
+  useEffect(() => { if (!inline) return; const down = () => { pressed.current = true; }, up = () => { pressed.current = false; }, stop = new AbortController(), on = { capture: true, signal: stop.signal };
+    window.addEventListener("pointerdown", down, on); window.addEventListener("pointerup", up, on); window.addEventListener("pointercancel", up, on); return () => stop.abort(); }, [inline]);
+  const leave = () => { const close = () => { setOpen(false); setAt(-1); }; if (!inline) close(); else if (pressed.current) window.addEventListener("pointerup", () => setTimeout(close, 0), { once: true }); else setTimeout(close, 60); };
   const choose = (option: Suggestion) => { setOpen(false); setAt(-1); option.pick(); };
   return <>
     <input {...input} ref={inputRef} value={value} aria-label={label} role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={show ? id : undefined} aria-activedescendant={chosen ? `${id}-${at}` : undefined} autoComplete="off" autoCorrect="off" spellCheck={false}
-      onChange={event => { onChange(event.target.value); setOpen(true); setAt(-1); }} onFocus={event => { onFocus?.(event); }} onBlur={event => { onBlur?.(event); setOpen(false); setAt(-1); }}
+      onChange={event => { onChange(event.target.value); setOpen(true); setAt(-1); }} onFocus={event => { onFocus?.(event); }} onBlur={event => { onBlur?.(event); leave(); }}
       onKeyDown={event => {
         if (event.key === "ArrowDown" && options.length) { event.preventDefault(); setOpen(true); setAt(show ? (at + 1) % options.length : 0); }
         else if (event.key === "ArrowUp" && show) { event.preventDefault(); setAt(at <= 0 ? options.length - 1 : at - 1); }

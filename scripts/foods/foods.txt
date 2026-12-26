@@ -1,0 +1,463 @@
+# Name | also called | where the numbers come from | household measures
+# "from" is a USDA entry (the start of its name is enough, #kcal picks between entries with the same name),
+# or a typical home recipe: grams ingredient + grams ingredient = cooked weight in grams (@ means another food in this list).
+# "*" in front of a name brings it to the top: it is what people usually mean.
+# "~" in front of an entry means a very similar food was measured, not this one. The app says so, and the same for recipes.
+[porridge and cereal]
+*Stiff pap|pap mieliepap stywe putu sadza ugali vuswa bogobe maize meal|100 Cornmeal, degermed, white = 310|1 cup=250;1 serving spoon=80
+Soft maize porridge|slap pap soft pap isidudu mealie meal breakfast|100 Cornmeal, degermed, white = 640|1 bowl=250
+Crumbly pap|phutu putu krummelpap uphuthu|100 Cornmeal, degermed, white = 220|1 cup=170
+Pap with sheba|pap and tomato gravy smoor|100 Cornmeal, degermed, white + 110 Tomatoes, crushed, canned + 25 Onions, raw + 8 Oil, sunflower = 435|1 plate=350
+Mageu|mahewu amahewu maheu magou|80 Cornmeal, degermed, white + 40 Sugars, granulated = 900|1 glass=250;1 carton (500 ml)=500
+Maltabella porridge|mabele mabella sorghum brown porridge ting|100 Sorghum flour, whole-grain = 620|1 bowl=250
+Samp|stamp mielies umngqusho hominy|100 Cereals, QUAKER, hominy grits, white, dry = 320|1 cup=200
+*Samp and beans|umngqusho stampmielies bean|60 Cereals, QUAKER, hominy grits, white, dry + 100 Beans, pinto, mature seeds, cooked + 12 Onions, raw + 6 Oil, sunflower = 315|1 cup=220
+*Oats porridge|jungle oats oatmeal cooked oats hawermout|Cereals, oats, regular and quick, cooked with water, without salt|1 cup=240;1 bowl=300
+Oats porridge with milk|jungle oats oatmeal|40 Cereals, QUAKER, Quick Oats, Dry + 240 Milk, reduced fat, fluid, 2% milkfat, without = 260|1 bowl=260
+Rolled oats, dry|jungle oats raw uncooked oatmeal|Cereals, QUAKER, Quick Oats, Dry|half a cup=40
+Cream of wheat|tasty wheat taystee semolina farina porridge|Cereals, farina, cooked with water|1 bowl=250
+Wheat biscuits|weet-bix weetbix weetabix cereal|~Cereals ready-to-eat, WEETABIX|1 biscuit=19;2 biscuits=38
+Corn flakes|kelloggs cereal|Cereals ready-to-eat, RALSTON Corn Flakes|1 cup=30
+Bran flakes|all bran cereal|Cereals ready-to-eat, POST Bran Flakes|1 cup=40
+Granola|muesli toasted cereal|Cereals ready-to-eat, granola, homemade|half a cup=50
+Cornmeal, dry|maize meal mealie meal white star iwisa ace raw uncooked|Cornmeal, degermed, white|half a cup=75
+[bread and bakes]
+*White bread|albany sasko sunbake blue ribbon slice toast loaf|Bread, white|1 slice=35;2 slices=70;quarter loaf=175
+*Brown bread|albany sasko blue ribbon wholewheat whole wheat slice toast loaf|Bread, whole-wheat#252|1 slice=35;2 slices=70
+Rye bread|slice toast|Bread, rye|1 slice=35
+White toast|toasted bread slice|40 Bread, white = 34|1 slice=30
+Bread roll|hot dog hamburger bun broodjie portuguese|Rolls, hamburger or hotdog, plain|1 roll=50
+French loaf|baguette garlic bread stokbrood|Bread, french or vienna|1 slice=30
+Garlic bread|garlic loaf braai|200 Bread, french or vienna + 60 Butter, salted + 8 Garlic, raw = 260|1 slice=35
+Pita bread|pitta|Bread, pita, white|1 pita=60
+Naan bread|indian|Bread, naan, plain|1 naan=90
+Roti|chapati indian flatbread|250 Wheat flour, white, all-purpose + 40 Butter, salted = 400|1 roti=70
+Tortilla wrap|flour wrap burrito|Tortillas, ready-to-bake or -fry, flour, refrigerated|1 wrap=50
+*Vetkoek|magwinya amagwinya fat cake fatcake|250 Wheat flour, white, all-purpose + 15 Sugars, granulated + 45 Oil, sunflower = 430|1 vetkoek=80
+Vetkoek with mince|magwinya amagwinya curried mince|250 Wheat flour, white, all-purpose + 15 Sugars, granulated + 45 Oil, sunflower + 340 Beef, ground, cooked + 60 Onions, raw + 10 Oil, sunflower = 850|1 vetkoek=170
+Roosterkoek|braai bread griddle cake|500 Wheat flour, white, all-purpose + 20 Sugars, granulated + 25 Oil, sunflower = 800|1 roosterkoek=90
+Steamed bread|ujeqe dombolo jeqe dumpling idombolo|500 Wheat flour, white, all-purpose + 25 Sugars, granulated + 15 Oil, sunflower = 840|1 slice=90;1 dumpling=70
+Mealie bread|mieliebrood corn bread sweetcorn loaf|400 Corn, sweet, yellow, cooked + 120 Wheat flour, white, all-purpose + 100 Egg, whole, cooked, hard-boiled + 60 Butter, salted + 50 Sugars, granulated = 680|1 slice=70
+Buttermilk rusk|beskuit ouma rusks karringmelk|500 Wheat flour, white, all-purpose + 200 Butter, salted + 150 Sugars, granulated + 50 Egg, whole, cooked, hard-boiled + 250 Milk, buttermilk, fluid, cultured, lowfat = 860|1 rusk=35
+Banana bread|loaf|Bread, banana, made with margarine|1 slice=60
+Scone|scones plain|300 Wheat flour, white, all-purpose + 75 Butter, salted + 30 Sugars, granulated + 160 Milk, reduced fat, fluid, 2% milkfat, without = 500|1 scone=60
+Croissant|pastry|Croissants, butter|1 croissant=57
+Muffin, blueberry|cake|Muffins, blueberry|1 muffin=110
+Bran muffin|oat|Muffins, oat bran|1 muffin=110
+Pancake with cinnamon sugar|pannekoek crepe|80 Pancakes, plain + 10 Sugars, granulated = 90|1 pancake=90
+Pancakes|flapjacks crumpets plaatkoekies|Pancakes, plain|1 pancake=40
+Wholewheat crackers|provita crispbread snackbread|Crackers, whole-wheat|1 cracker=6;4 crackers=24
+Cream crackers|salticrax biscuit bakers|~Crackers, cream, La Moderna|1 cracker=8;4 crackers=32
+Rice cakes|corn thins puffed|Snacks, rice cakes, brown rice, plain|1 rice cake=9
+[starch and grains]
+*White rice, cooked|tastic basmati long grain|Rice, white, long-grain, cooked|1 cup=160;1 serving spoon=60
+Basmati or parboiled rice, cooked|tastic spekko|~Rice, white, long-grain, parboiled, cooked|1 cup=160
+Yellow rice|geelrys turmeric raisin rice|430 Rice, white, long-grain, cooked + 40 Raisins, dark, seedless + 20 Sugars, granulated + 15 Butter, salted = 505|1 cup=170
+Brown rice, cooked|tastic wholegrain|Rice, brown, long-grain, cooked|1 cup=195
+Fried rice|chinese egg vegetable|Restaurant, Chinese, fried rice|1 cup=140
+*Pasta, cooked|macaroni spaghetti penne fattis monis noodles|Pasta, cooked, without added salt|1 cup=140
+Wholewheat pasta, cooked|brown spaghetti|Pasta, whole-wheat, cooked|1 cup=140
+Two-minute noodles, dry|maggi kelloggs instant ramen packet|Soup, ramen noodle, any flavor, dry|1 packet=73
+Two-minute noodles, cooked|maggi kelloggs instant ramen|73 Soup, ramen noodle, any flavor, dry = 290|1 packet=290
+Couscous, cooked||Couscous, cooked|1 cup=160
+Quinoa, cooked||Quinoa, cooked|1 cup=185
+Barley, cooked|pearl gars|Barley, pearled, cooked|1 cup=155
+Bulgur wheat, cooked|stampkoring|Bulgur, cooked|1 cup=180
+Millet, cooked|inyawuthi pearl|Millet, cooked|1 cup=175
+*Boiled potato|aartappel new|Potatoes, boiled, cooked in skin, flesh, without salt|1 medium=150
+*Mashed potato|mash kapokaartappels|Potatoes, mashed, home-prepared, whole milk and butter|1 cup=210;1 serving spoon=80
+Baked potato|jacket|Potatoes, baked, flesh, without salt|1 medium=150
+Roast potatoes|oven sunday|500 Potatoes, baked, flesh, without salt + 40 Oil, sunflower = 520|1 piece=60
+*Slap chips|hot chips french fries takeaway fried potato skyf|Fast foods, potato, french fried in vegetable oil|small=100;medium=180;large=300
+Oven chips|mccain baked fries wedges|Potatoes, frozen, french fried, par fried, cottage-cut|1 portion=130
+*Sweet potato, boiled|patat ubhatata|Sweet potato, cooked, boiled, without skin|1 medium=150
+Glazed sweet potato|soetpatats candied|Sweet potato, cooked, candied|1 serving spoon=90
+Mealie, boiled|corn on the cob mielie green mealies umbila sweetcorn|Corn, sweet, white, cooked, boiled|1 cob=110
+Braaied mealie with butter|corn on the cob mielie grilled|130 Corn, sweet, white, cooked, boiled + 8 Butter, salted = 132|1 cob=112
+Creamed sweetcorn|koo tin|Corn, sweet, yellow, canned, cream style|half a cup=125
+*Dumplings|dombolo kluitjies stew idombolo|250 Wheat flour, white, all-purpose + 30 Butter, salted + 120 Milk, reduced fat, fluid, 2% milkfat, without = 520|1 dumpling=65
+Potato salad|braai mayo aartappelslaai|Potato salad, home-prepared|1 serving spoon=100
+Pasta salad|braai mayo macaroni|300 Pasta, cooked, without added salt + 80 Salad dressing, mayonnaise, light + 60 Peppers, sweet, green, raw + 60 Tomatoes, red, ripe, raw + 40 Cheese, cheddar = 540|1 serving spoon=100
+[meat]
+*Boerewors, grilled|wors braai sausage beef farm|~Sausage, beef, fresh, cooked|1 piece (15 cm)=100;1 coil=200
+*Biltong, lean|beef dried meat snap stick|100 Beef, round, tip round, roast, raw#130 = 46|a handful=30;1 packet=80
+Biltong, fatty|beef dried meat moist|90 Beef, round, tip round, roast, raw#151 + 6 Beef, variety meats and by-products, suet = 46|a handful=30;1 packet=80
+Droewors|dried sausage dry wors|100 Beef, ground, 85% lean meat / 15% fat, raw = 45|1 stick=15;a handful=30
+*Beef mince, cooked|ground lean|Beef, ground, 85% lean meat / 15% fat, crumbles|1 cup=140;1 serving spoon=70
+Extra lean mince, cooked|ground beef|Beef, ground, 95% lean meat / 5% fat, crumbles|1 cup=140;1 serving spoon=70
+Savoury mince|curried mince beef|400 Beef, ground, 85% lean meat / 15% fat, crumbles + 100 Onions, raw + 200 Tomatoes, crushed, canned + 80 Peas and carrots, frozen + 15 Oil, sunflower = 750|1 cup=200
+*Rump steak, grilled|beef braai|Beef, New Zealand, imported, rump centre, cooked#192|200 g steak=160;300 g steak=240
+Sirloin steak, grilled|beef braai|Beef, top sirloin, steak, cooked, broiled#212|200 g steak=160;300 g steak=240
+T-bone steak, grilled|beef braai|Beef, short loin, t-bone steak, cooked, broiled#247|1 steak=170
+Beef stew|bredie potjie meat|400 Beef, chuck for stew, cooked, braised + 250 Potatoes, boiled, cooked in skin, flesh, without salt + 150 Carrots, cooked, boiled, drained, without salt + 80 Onions, raw + 20 Oil, sunflower + 15 Wheat flour, white, all-purpose = 1150|1 cup=250
+Beef potjie|potjiekos stew pot|500 Beef, chuck, blade roast, cooked, braised#359 + 300 Potatoes, boiled, cooked in skin, flesh, without salt + 150 Carrots, cooked, boiled, drained, without salt + 100 Onions, raw + 100 Mushrooms, white, raw + 20 Oil, sunflower = 1500|1 bowl=350
+Short rib, braised|beef braai|~Beef, rib, back ribs, bone-in#360|1 portion=150
+Beef brisket, cooked|chisanyama|Beef, brisket, whole, cooked, braised#291|1 portion=120
+Roast beef, sliced|cold meat topside|Beef, round, top round roast, boneless#150|2 slices=60
+Beef shin, stewed|shank bone|Beef, shank crosscuts, cooked, simmered|1 portion=120
+Tripe, cooked|mogodu afval ulusu maas pens|Beef, variety meats and by-products, tripe, cooked, simmered|1 cup=180
+Mogodu stew|tripe ulusu afval curry|500 Beef, variety meats and by-products, tripe, cooked, simmered + 80 Onions, raw + 15 Oil, sunflower + 120 Potatoes, boiled, cooked in skin, flesh, without salt = 720|1 cup=230
+Ox liver, fried|beef isibindi lewer|Beef, variety meats and by-products, liver, cooked, pan-fried|1 slice=80
+Ox kidney, cooked|beef|Beef, variety meats and by-products, kidneys, cooked, simmered|1 portion=100
+Ox tongue, cooked|beef|Beef, variety meats and by-products, tongue, cooked, simmered|1 slice=40
+Corned beef, tinned|bully beef|Beef, cured, corned beef, canned|1 slice=40;half a tin=150
+*Lamb chop, grilled|braai loin skaaptjop mutton|Lamb, loin, cooked, broiled#316|1 chop=65
+Lamb rib chop, grilled|braai ribbetjie mutton cutlet|Lamb, rib, cooked, broiled#361|1 chop=50
+Roast leg of lamb|mutton skaapboud|Lamb, leg, shank half, cooked, roasted#225|2 slices=90
+Lamb stew|mutton bredie tomato tamatiebredie|400 Lamb, cubed for stew or kabob (leg and shoulder), cooked, braised + 300 Tomatoes, crushed, canned + 250 Potatoes, boiled, cooked in skin, flesh, without salt + 100 Onions, raw + 20 Oil, sunflower = 1050|1 cup=250
+Lamb curry|mutton durban|450 Lamb, cubed for stew or kabob (leg and shoulder), cooked, braised + 200 Potatoes, boiled, cooked in skin, flesh, without salt + 150 Tomatoes, crushed, canned + 100 Onions, raw + 40 Oil, sunflower + 12 Spices, curry powder = 1050|1 cup=250
+Goat meat, cooked|mutton stew inyama yembuzi|Game meat, goat, cooked, roasted|1 portion=120
+Venison, cooked|kudu springbok impala game wild wildsvleis|~Game meat, deer, cooked, roasted|1 portion=120
+Ostrich steak, cooked|volstruis fillet|Ostrich, top loin, cooked|1 steak=120
+*Pork chop, grilled|vark braai loin|Pork, fresh, loin, blade (chops), bone-in#222|1 chop=120
+Pork ribs, cooked|spare ribs bbq braai|Pork loin, fresh, backribs, bone-in, cooked-roasted|half rack=180
+Pork roast|leg vark|Pork, fresh, shoulder, whole, cooked#230|2 slices=90
+Pork trotters, cooked|amanqina feet|Pork, fresh, variety meats and by-products, feet, cooked|1 trotter=120
+Pork sausage, fried|banger breakfast|Pork sausage, link/patty, cooked, pan-fried|1 sausage=50
+Bacon, fried|streaky back rashers|Pork, cured, bacon, pre-sliced, cooked|1 rasher=10;3 rashers=30
+Ham, sliced|cold meat gammon sandwich|Ham, sliced, pre-packaged|1 slice=20
+Polony|french bologna cold meat enterprise|~Bologna, beef and pork|1 slice=25
+Vienna sausage|frankfurter red viennas hot dog worsie|Frankfurter, meat|1 vienna=45
+Russian sausage|russians smoked kota takeaway|~Sausage, smoked link sausage, pork and beef#320|1 russian=90
+Salami|cold meat|Salami, dry or hard, pork|3 slices=25
+Meatballs|frikkadelle frikadelle|500 Beef, ground, 85% lean meat / 15% fat, crumbles + 60 Bread, white + 50 Egg, whole, cooked, hard-boiled + 80 Onions, raw + 20 Oil, sunflower = 690|1 meatball=45
+Soya mince, cooked|toppers imana soy|100 Soy flour, defatted + 10 Oil, sunflower + 40 Onions, raw = 480|1 cup=220
+[chicken and eggs]
+*Chicken breast, grilled|skinless fillet|Chicken, breast, meat only, cooked, roasted|1 breast=150;half a breast=75
+Chicken breast with skin, roasted||Chicken, breast, meat and skin, cooked, roasted|1 breast=170
+Chicken thigh with skin, roasted|braai|Chicken, thigh, meat and skin, cooked, roasted|1 thigh=80
+Chicken thigh without skin, roasted|skinless|Chicken, thigh, meat only, cooked, roasted|1 thigh=65
+Chicken drumstick, roasted|leg braai|Chicken, drumstick, meat and skin, cooked, roasted|1 drumstick=55
+Chicken wings, roasted|braai|Chicken, wing, meat and skin, cooked, roasted|1 wing=35
+*Roast chicken with skin|rotisserie whole quarter|Chicken, meat and skin, cooked, roasted|quarter chicken=165
+Boiled chicken|umleqwa hardbody stewed|Chicken, meat and skin, cooked, stewed|1 piece=100
+Fried chicken drumstick|kfc takeaway crumbed battered|Chicken, drumstick, meat and skin, cooked, fried#268|1 drumstick=70
+Fried chicken breast piece|kfc takeaway crumbed battered|Chicken, breast, meat and skin, cooked, fried#260|1 piece=140
+Chicken strips, fried|tenders fingers takeaway crumbed|Fast foods, chicken tenders|1 strip=45
+Chicken nuggets|crumbed county fair|Chicken, nuggets, white meat, precooked, frozen|6 nuggets=96
+Chicken schnitzel|crumbed fried|400 Chicken, breast, meat only, cooked, roasted + 70 Bread, white, toasted + 50 Egg, whole, cooked, hard-boiled + 45 Oil, sunflower = 550|1 schnitzel=160
+Peri-peri chicken|flame grilled nandos portuguese|300 Chicken, meat and skin, cooked, roasted + 12 Oil, sunflower + 20 Sauce, peppers, hot, chili = 325|quarter chicken=165
+Chicken livers, fried|peri-peri isibindi|Chicken, liver, all classes, cooked, pan-fried|1 cup=140
+Peri-peri chicken livers|creamy starter|400 Chicken, liver, all classes, cooked, pan-fried + 80 Onions, raw + 80 Cream, fluid, light (coffee + 25 Butter, salted + 60 Tomatoes, crushed, canned = 620|1 portion=180
+Chicken gizzards, cooked|giblets|Chicken, gizzard, all classes, cooked, simmered|1 cup=145
+Chicken feet, boiled|walkie talkies runaways amanqina|Chicken, feet, boiled|1 foot=30
+Chicken curry|durban|500 Chicken, meat only, cooked, stewed + 200 Potatoes, boiled, cooked in skin, flesh, without salt + 200 Tomatoes, crushed, canned + 120 Onions, raw + 40 Oil, sunflower + 12 Spices, curry powder = 1200|1 cup=250
+Chicken stew|umleqwa|500 Chicken, meat and skin, cooked, stewed + 250 Potatoes, boiled, cooked in skin, flesh, without salt + 150 Carrots, cooked, boiled, drained, without salt + 100 Onions, raw + 15 Oil, sunflower = 1200|1 cup=250
+Chicken mayonnaise|mayo filling sandwich|300 Chicken, breast, meat only, cooked, roasted + 90 Salad dressing, mayonnaise = 390|1 sandwich filling=70
+Turkey, roasted|christmas|Turkey, whole, meat only, cooked, roasted|2 slices=80
+*Boiled egg|hard soft eier|Egg, whole, cooked, hard-boiled|1 egg=50;2 eggs=100
+*Fried egg|sunny side up|Egg, whole, cooked, fried|1 egg=46;2 eggs=92
+Scrambled egg|eggs|Egg, whole, cooked, scrambled|1 egg=61;2 eggs=122
+Poached egg||Egg, whole, cooked, poached|1 egg=50
+Omelette|egg plain|Egg, whole, cooked, omelet|2-egg omelette=122
+Egg white|whites|Egg, white, raw, fresh|1 egg white=33
+[fish]
+*Hake, fried in batter|fish and chips takeaway|~Restaurant, family style, fish fillet, battered|1 piece=150
+Hake, grilled|fish steamed sea harvest i&j white fillet|~Fish, whiting, mixed species, cooked|1 fillet=120
+Fish fingers|fish sticks sea harvest crumbed|Fish, fish sticks|1 finger=28;4 fingers=112
+Snoek, grilled|braai fish|~Fish, mackerel, king, cooked|1 portion=150
+Yellowtail, grilled|braai fish|Fish, yellowtail, mixed species, cooked|1 portion=150
+Pilchards in tomato sauce|lucky star tin fish sardines glenryck|~Fish, sardine, Pacific, canned in tomato sauce|1 pilchard=60;half a tin (400 g)=200
+Sardines in oil|tin fish|Fish, sardine, Atlantic, canned in oil|1 tin=85
+*Tuna in water|tin john west shredded brine|Fish, tuna, light, canned in water, drained solids|1 tin, drained=120
+Tuna in oil|tin|Fish, tuna, light, canned in oil, drained solids|1 tin, drained=120
+Tuna mayonnaise|mayo filling sandwich|120 Fish, tuna, light, canned in water, drained solids + 40 Salad dressing, mayonnaise = 160|1 sandwich filling=70
+Salmon, grilled|norwegian|Fish, salmon, Atlantic, farmed, cooked|1 fillet=130
+Smoked salmon||Fish, salmon, chinook, smoked|2 slices=40
+Trout, grilled|forel|Fish, trout, rainbow, farmed, cooked|1 fillet=120
+Prawns, cooked|shrimp|Crustaceans, shrimp, cooked|6 prawns=60
+Calamari, fried|squid rings|Mollusks, squid, mixed species, cooked, fried|1 portion=150
+Mussels, cooked||Mollusks, mussel, blue, cooked|10 mussels=80
+Fish cakes|frikkadel hake pilchard|300 Fish, whiting, mixed species, cooked + 250 Potatoes, mashed, home-prepared, whole milk added + 60 Bread, white + 50 Egg, whole, cooked, hard-boiled + 45 Oil, sunflower = 690|1 fish cake=75
+Pickled fish|kerrievis cape malay easter|500 Fish, whiting, mixed species, cooked + 250 Onions, raw + 80 Sugars, brown + 40 Oil, sunflower + 12 Spices, curry powder + 200 Vinegar, cider = 1000|1 portion=180
+[vegetables and salads]
+*Spinach, cooked|swiss chard spinazie|Spinach, cooked, boiled, drained, without salt|1 cup=180
+Creamed spinach|roomspinasie|500 Spinach, cooked, boiled, drained, without salt + 120 Cream, fluid, light (coffee + 20 Butter, salted + 15 Wheat flour, white, all-purpose + 60 Onions, raw = 690|1 serving spoon=90
+*Morogo|marog imifino wild spinach umfino amaranth|~Amaranth leaves, cooked, boiled, drained, without salt|1 cup=130
+Morogo with onion and tomato|marog imifino wild spinach|400 Amaranth leaves, cooked, boiled, drained, without salt + 80 Onions, raw + 120 Tomatoes, red, ripe, raw + 20 Oil, sunflower = 580|1 cup=160
+Imfino with maize meal|isigwampa umfino spinach pap|300 Spinach, cooked, boiled, drained, without salt + 100 Cornmeal, degermed, white + 20 Butter, salted = 600|1 cup=220
+Pumpkin leaves, cooked|mokopu intanga|Pumpkin leaves, cooked, boiled, drained, without salt|1 cup=70
+Chakalaka|spicy relish koo tin|150 Onions, raw + 200 Carrots, raw + 120 Peppers, sweet, green, raw + 200 Tomatoes, crushed, canned + 200 Beans, baked, canned, plain + 40 Oil, sunflower = 850|1 serving spoon=80
+Sheba|tomato and onion gravy smoor relish sous|400 Tomatoes, crushed, canned + 120 Onions, raw + 25 Oil, sunflower + 10 Sugars, granulated = 480|1 serving spoon=80
+*Cabbage, cooked|kool iklabishi|Cabbage, common, cooked, boiled, drained|1 cup=150
+Fried cabbage|kool iklabishi|500 Cabbage, common, cooked, boiled, drained + 60 Onions, raw + 30 Oil, sunflower = 560|1 cup=150
+*Pumpkin, cooked|pampoen|Pumpkin, cooked, boiled, drained, without salt|1 cup=200
+Sweet pumpkin|pampoen cinnamon sugar|500 Pumpkin, cooked, boiled, drained, without salt + 50 Sugars, brown + 30 Butter, salted = 560|1 serving spoon=90
+Pumpkin fritters|pampoenkoekies|400 Pumpkin, cooked, boiled, drained, without salt + 130 Wheat flour, white, all-purpose + 50 Egg, whole, cooked, hard-boiled + 60 Sugars, granulated + 45 Oil, sunflower = 650|1 fritter=45
+*Butternut, roasted|botterskorsie squash|Squash, winter, butternut, cooked, baked|1 cup=200
+Gem squash, cooked|skorsie|~Squash, winter, acorn, cooked, boiled|half a squash=100
+Baby marrow, cooked|courgette zucchini|Squash, summer, zucchini, cooked, boiled|1 cup=180
+Green beans, cooked|groenbone|Beans, snap, green, cooked, boiled|1 cup=125
+*Carrots, cooked|wortels|Carrots, cooked, boiled, drained, without salt|1 cup=155
+Carrot, raw|wortel|Carrots, raw|1 medium=60
+Mixed vegetables, cooked|frozen mccain harvestime|Vegetables, mixed, frozen, cooked, boiled#65|1 cup=160
+*Peas, cooked|green ertjies frozen|Peas, green, frozen, cooked, boiled|half a cup=80
+*Broccoli, cooked||Broccoli, cooked, boiled, drained, without salt|1 cup=155
+Cauliflower, cooked|blomkool|Cauliflower, cooked, boiled, drained, without salt|1 cup=125
+Cauliflower cheese|blomkool|400 Cauliflower, cooked, boiled, drained, without salt + 160 Cheese sauce = 560|1 serving spoon=110
+Beetroot, cooked|beet|Beets, cooked, boiled, drained|half a cup=85
+Beetroot salad|grated sliced pickled jar|~Beets, pickled, canned|1 serving spoon=60
+Tomato|tamatie raw|Tomatoes, red, ripe, raw|1 medium=120
+Onion|ui raw|Onions, raw|1 medium=110
+Fried onions|braised|Onions, yellow, sauteed|1 serving spoon=40
+Cucumber|komkommer|Cucumber, with peel, raw|half a cup=50
+Lettuce|slaai|Lettuce, iceberg, raw|1 cup=70
+Green pepper|capsicum|Peppers, sweet, green, raw|1 medium=120
+Red pepper|capsicum|Peppers, sweet, red, raw|1 medium=120
+Mushrooms, raw|button sampioene|Mushrooms, white, raw|1 cup=70
+Mushrooms, fried|button sampioene|Mushrooms, white, stir-fried|1 cup=110
+Brinjal, cooked|aubergine eggplant|Eggplant, cooked, boiled, drained, without salt|1 cup=100
+Okra, cooked|bhindi derere|Okra, cooked, boiled, drained, without salt|1 cup=160
+Asparagus, cooked||Asparagus, cooked, boiled, drained|6 spears=90
+Coleslaw|cabbage salad koolslaai|~KFC, Coleslaw|1 serving spoon=80
+*Green salad|garden side tomato cucumber|100 Lettuce, iceberg, raw + 60 Tomatoes, red, ripe, raw + 50 Cucumber, with peel, raw + 15 Onions, raw = 225|1 bowl=150
+Greek salad|feta olives|100 Lettuce, iceberg, raw + 80 Tomatoes, red, ripe, raw + 60 Cucumber, with peel, raw + 40 Cheese, feta + 25 Olives, ripe, canned (small + 12 Oil, olive = 317|1 bowl=250
+Three-bean salad|braai|300 Beans, kidney, red, mature seeds, cooked + 200 Beans, snap, green, cooked, boiled + 200 Beans, baked, canned, plain + 50 Sugars, granulated + 60 Oil, sunflower + 60 Vinegar, cider + 50 Onions, raw = 920|1 serving spoon=90
+[beans and lentils]
+*Baked beans in tomato sauce|koo tin|Beans, baked, canned, plain|half a tin=205;1 serving spoon=80
+Sugar beans, cooked|red speckled bone bean stew|~Beans, pinto, mature seeds, cooked, boiled|1 cup=170
+Kidney beans, tinned|red|Beans, kidney, red, mature seeds, canned#121|half a cup=90
+Butter beans, tinned|lima|~Lima beans, large, mature seeds, canned|half a cup=120
+Black-eyed beans, cooked|cowpeas dinawa|Cowpeas, common (blackeyes, crowder, southern), mature seeds#116|1 cup=170
+Lentils, cooked|dhal|Lentils, mature seeds, cooked, boiled, without salt|1 cup=200
+Dhal curry|lentil dal|400 Lentils, mature seeds, cooked, boiled, without salt + 80 Onions, raw + 80 Tomatoes, crushed, canned + 25 Oil, sunflower + 8 Spices, curry powder = 640|1 cup=230
+Chickpeas, tinned|garbanzo|Chickpeas (garbanzo beans, bengal gram), mature seeds, canned, drained|half a cup=80
+Bean curry|durban beans bunny sugar|400 Beans, pinto, mature seeds, cooked, boiled + 100 Potatoes, boiled, cooked in skin, flesh, without salt + 100 Tomatoes, crushed, canned + 80 Onions, raw + 35 Oil, sunflower + 8 Spices, curry powder = 740|1 cup=250
+Hummus||Hummus, commercial|2 tablespoons=30
+Tofu, firm|soya|HOUSE FOODS Premium Firm Tofu|1 portion=100
+[meals and takeaways]
+Bobotie|cape malay curried mince egg|500 Beef, ground, 85% lean meat / 15% fat, crumbles + 60 Bread, white + 150 Egg, whole, cooked, hard-boiled + 250 Milk, whole, 3.25% + 100 Onions, raw + 40 Raisins, dark, seedless + 40 Jams and preserves, apricot + 20 Oil, sunflower + 8 Spices, curry powder = 1080|1 portion=220
+Bunny chow, mutton|kota lamb curry quarter durban|175 Bread, white + 250 @Lamb curry = 425|quarter bunny=425;half bunny=850
+Bunny chow, chicken|curry quarter durban|175 Bread, white + 250 @Chicken curry = 425|quarter bunny=425;half bunny=850
+Bunny chow, beans|curry quarter durban vegetarian|175 Bread, white + 250 @Bean curry = 425|quarter bunny=425;half bunny=850
+Kota|spatlo skhambane sphatlho quarter township sandwich atchar russian polony|175 Bread, white + 120 Fast foods, potato, french fried in vegetable oil + 60 Frankfurter, meat + 25 Bologna, beef and pork + 21 Cheese food, cold pack, American + 30 Mangos, raw + 8 Oil, sunflower = 440|1 kota=440
+Gatsby, steak|masala cape town sandwich chips|250 Bread, french or vienna + 250 Fast foods, potato, french fried in vegetable oil + 200 Beef, chuck for stew, cooked, braised + 60 Lettuce, iceberg, raw + 60 Tomatoes, red, ripe, raw + 40 Catsup = 860|quarter gatsby=215;half gatsby=430
+Boerewors roll|hot dog braai wors|50 Rolls, hamburger or hotdog, plain + 100 Sausage, beef, fresh, cooked + 30 Onions, yellow, sauteed + 15 Catsup = 195|1 roll=195
+Pap and wors|braai sheba plate|250 @Stiff pap + 100 Sausage, beef, fresh, cooked + 80 @Sheba = 430|1 plate=430
+Beef burger|hamburger steers wimpy takeaway|~Fast foods, hamburger, large, single patty, with condiments|1 burger=220
+Cheeseburger|cheese burger steers wimpy takeaway beef|~McDONALD'S, Cheeseburger|1 burger=120
+Chicken burger|takeaway crumbed|~Fast foods, chicken fillet sandwich, plain|1 burger=190
+Hot dog|vienna roll|50 Rolls, hamburger or hotdog, plain + 45 Frankfurter, meat + 15 Catsup + 5 Mustard, prepared = 115|1 hot dog=115
+Beef pie|steak pepper kings king pastry meat|180 Pie crust, standard-type, baked + 230 @Beef stew = 410|1 pie=200
+Chicken pie|kings king pastry mushroom|180 Pie crust, standard-type, baked + 200 @Chicken stew + 30 Cream, fluid, light (coffee = 410|1 pie=200
+Sausage roll|pastry worsrol|60 Pie crust, standard-type, baked + 60 Pork sausage, link/patty, cooked, pan-fried = 120|1 roll=120
+Samoosa, mince|samosa indian|100 Wonton wrappers + 120 Beef, ground, 85% lean meat / 15% fat, crumbles + 40 Onions, raw + 35 Oil, sunflower = 290|1 samoosa=35
+Samoosa, vegetable|samosa potato indian|100 Wonton wrappers + 130 Potatoes, boiled, cooked in skin, flesh, without salt + 40 Peas, green, frozen, cooked, boiled + 35 Oil, sunflower = 300|1 samoosa=35
+Spring roll|chinese vegetable|Egg rolls, vegetable|1 spring roll=60
+*Pizza, margherita|cheese debonairs romans takeaway|~PIZZA HUT 14" Cheese Pizza, Hand|1 slice=100
+Pizza, pepperoni|salami debonairs romans takeaway|~PIZZA HUT 14" Pepperoni Pizza, Hand|1 slice=105
+Fish and chips|hake slap takeaway|150 Restaurant, family style, fish fillet, battered + 250 Fast foods, potato, french fried in vegetable oil = 400|1 portion=400
+Spaghetti bolognese|bolognaise mince pasta|250 Pasta, cooked, without added salt + 200 @Savoury mince = 450|1 plate=400
+Macaroni cheese|mac and cheese bake|Macaroni and cheese, frozen entree|1 cup=200
+Lasagne|beef mince pasta|~OLIVE GARDEN, lasagna classico|1 portion=250
+Cottage pie|shepherds mince mash|450 @Savoury mince + 350 Potatoes, mashed, home-prepared, whole milk and butter + 30 Cheese, cheddar = 820|1 portion=300
+Chicken stir fry|vegetables|300 Chicken, breast, meat only, cooked, roasted + 300 Vegetables, mixed, frozen, cooked, boiled#65 + 25 Oil, sunflower + 30 Soy sauce made from soy and wheat (shoyu) = 640|1 plate=300
+Beef curry|durban|450 Beef, chuck for stew, cooked, braised + 200 Potatoes, boiled, cooked in skin, flesh, without salt + 150 Tomatoes, crushed, canned + 100 Onions, raw + 40 Oil, sunflower + 12 Spices, curry powder = 1050|1 cup=250
+Breyani, chicken|biryani briyani rice lentils|400 Rice, white, long-grain, cooked + 300 Chicken, meat only, cooked, stewed + 120 Lentils, mature seeds, cooked, boiled, without salt + 80 Onions, yellow, sauteed + 30 Butter, salted + 100 Egg, whole, cooked, hard-boiled = 1000|1 plate=350
+Vegetable curry|vegetarian|300 Potatoes, boiled, cooked in skin, flesh, without salt + 300 Vegetables, mixed, frozen, cooked, boiled#65 + 150 Tomatoes, crushed, canned + 80 Onions, raw + 35 Oil, sunflower + 10 Spices, curry powder = 860|1 cup=250
+Toasted cheese|sandwich grilled jaffle|70 Bread, white + 40 Cheese, cheddar + 10 Butter, salted = 115|1 sandwich=115
+Toasted chicken mayo|sandwich|70 Bread, white + 80 @Chicken mayonnaise + 10 Butter, salted = 155|1 sandwich=155
+Peanut butter sandwich|black cat brown bread|70 Bread, whole-wheat#252 + 30 Peanut Butter, smooth = 100|1 sandwich=100
+Braaibroodjie|braai toastie tomato onion cheese chutney|70 Bread, white + 35 Cheese, cheddar + 25 Tomatoes, red, ripe, raw + 10 Onions, raw + 10 Butter, salted + 10 @Fruit chutney = 152|1 broodjie=152
+Waterblommetjiebredie|lamb stew cape|400 Lamb, cubed for stew or kabob (leg and shoulder), cooked, braised + 400 Amaranth leaves, cooked, boiled, drained, without salt + 250 Potatoes, boiled, cooked in skin, flesh, without salt + 80 Onions, raw + 20 Oil, sunflower = 1150|1 cup=250
+[soups, ml]
+Vegetable soup|homemade|Soup, vegetarian vegetable, canned, prepared|1 bowl=250
+Butternut soup|creamy|600 Squash, winter, butternut, cooked, baked + 80 Onions, raw + 80 Cream, fluid, light (coffee + 20 Butter, salted + 250 Milk, reduced fat, fluid, 2% milkfat, without = 1080|1 bowl=250
+Tomato soup|cream|Soup, tomato, canned, prepared with equal volume low fat|1 bowl=250
+Chicken noodle soup||Soup, chicken noodle, canned, prepared|1 bowl=250
+Split pea soup|ertjiesop ham|Soup, pea, split with ham, canned, prepared|1 bowl=250
+Lentil soup|bean|300 Lentils, mature seeds, cooked, boiled, without salt + 100 Carrots, cooked, boiled, drained, without salt + 60 Onions, raw + 15 Oil, sunflower = 850|1 bowl=250
+[milk, ml]
+*Full cream milk|clover melk whole|Milk, whole, 3.25%|1 cup=250;a splash=30
+*Low fat milk|2% clover melk|Milk, reduced fat, fluid, 2% milkfat, without|1 cup=250;a splash=30
+Skim milk|fat free melk|Milk, nonfat, fluid, without added vitamin A|1 cup=250;a splash=30
+Amasi|maas inkomazi sour milk emasi|~Milk, buttermilk, fluid, whole|1 cup=250;1 carton (500 g)=500
+Buttermilk|karringmelk|Milk, buttermilk, fluid, cultured, lowfat|1 cup=250
+[dairy]
+Milk powder, full cream|nespray klim nido|Milk, dry, whole, without|1 tablespoon=8
+Condensed milk|nestle sweetened|Milk, canned, condensed|1 tablespoon=19
+Evaporated milk|ideal|Milk, canned, evaporated, with|half a cup=125
+Coffee creamer|cremora ellis brown powder|Cream substitute, powdered|1 teaspoon=2;1 tablespoon=6
+Cream|fresh room whipping|Cream, fluid, heavy whipping|1 tablespoon=15
+Sour cream||Cream, sour, cultured|1 tablespoon=15
+*Plain yoghurt, full cream|yogurt|Yogurt, plain, whole milk|1 small tub=175
+Plain yoghurt, low fat|yogurt|Yogurt, plain, low fat|1 small tub=175
+Greek yoghurt, full cream|yogurt double cream|Yogurt, Greek, plain, whole milk|1 small tub=175
+Greek yoghurt, fat free|yogurt|Yogurt, Greek, plain, nonfat|1 small tub=175
+Fruit yoghurt, low fat|yogurt danone parmalat|Yogurt, fruit, low fat, 9 g protein|1 small tub=100;1 tub=175
+*Cheddar cheese|sliced kaas|Cheese, cheddar|1 slice=20;a matchbox piece=30
+Gouda cheese|kaas|Cheese, gouda|1 slice=20;a matchbox piece=30
+Mozzarella cheese|pizza kaas|Cheese, mozzarella, whole milk|a handful, grated=30
+Feta cheese||Cheese, feta|1 round=30
+Cottage cheese, low fat|smooth lancewood|Cheese, cottage, lowfat, 2% milkfat|2 tablespoons=50;1 tub=250
+Cream cheese|lancewood philadelphia|Cheese, cream|1 tablespoon=15
+Processed cheese slice|melrose parmalat|~Cheese food, cold pack, American|1 slice=20
+Parmesan, grated|cheese|Cheese, parmesan, grated|1 tablespoon=5
+Custard|ultramel vla|~Puddings, vanilla|half a cup=125
+*Ice cream, vanilla|roomys country fresh ola|Ice creams, vanilla|1 scoop=65
+[plant milk, ml]
+Soya milk|soy unsweetened|Soymilk, original and vanilla, unfortified|1 cup=250
+Almond milk, unsweetened||Beverages, almond milk, unsweetened|1 cup=250
+[fruit]
+Apple|appel|Apples, raw, with skin|1 medium=180
+Banana|piesang|Bananas, raw|1 medium=118
+*Orange|lemoen|Oranges, raw|1 medium=140
+Naartjie|mandarin clementine tangerine soft citrus|~Tangerines, (mandarin oranges), raw|1 naartjie=85
+Grapefruit|pomelo|Grapefruit, raw, white, all areas|half=120
+Lemon juice|suurlemoen|Lemon juice, raw|1 tablespoon=15
+Pear|peer|Pears, raw|1 medium=178
+Grapes|druiwe|Grapes, red or green|1 cup=150
+Mango||Mangos, raw|1 cup=165;1 medium=200
+Pawpaw|papaya papaja|Papayas, raw|1 cup=145
+Pineapple|pynappel|Pineapple, raw|1 cup=165;1 slice=85
+Watermelon|waatlemoen|Watermelon, raw|1 cup=150;1 wedge=280
+Spanspek|cantaloupe melon|Melons, cantaloupe, raw|1 cup=160
+Peach|perske|Peaches, yellow, raw|1 medium=150
+Tinned peaches in syrup|koo canned|Peaches, canned, heavy syrup pack|2 halves=150
+Nectarine||Nectarines, raw|1 medium=140
+Plum|pruim|Plums, raw|1 plum=65
+Apricot|appelkoos|Apricots, raw|1 apricot=35
+Guava|koejawel|Guavas, common, raw|1 guava=75
+Litchi|lychee|Litchis, raw|10 litchis=100
+Kiwi fruit||Kiwifruit, green, raw|1 kiwi=70
+Granadilla|passion fruit grenadella|Passion-fruit, (granadilla)|1 granadilla=18
+Prickly pear|turksvy itolofiya|Prickly pears, raw|1 fruit=100
+Fig|vy|Figs, raw|1 fig=50
+Pomegranate|granaat|Pomegranates, raw|half a cup=87
+Strawberries|aarbeie|Strawberries, raw|1 cup=150
+Blueberries|bloubessies|Blueberries, raw|1 cup=150
+Raspberries||Raspberries, raw|1 cup=125
+Cherries||Cherries, sweet, raw|1 cup=140
+Avocado|avo avokado|Avocados, raw|half=100;quarter=50
+Fruit salad|vrugteslaai|100 Apples, raw, with skin + 100 Bananas, raw + 100 Papayas, raw + 100 Pineapple, raw + 100 Oranges, raw = 500|1 cup=165
+Raisins|rosyntjies|Raisins, dark, seedless|a small box=40;a handful=30
+Dried apricots|safari appelkoos|Apricots, dried, sulfured, uncooked|5 halves=20
+Dried mango||Mango, dried, sweetened|a handful=30
+Dates|dadels|Dates, deglet noor|3 dates=24
+Prunes|dried plums|Plums, dried (prunes), uncooked|5 prunes=48
+[nuts and seeds]
+Peanuts, roasted and salted|grondboontjies simba|Peanuts, all types, dry-roasted, with salt|a handful=30
+Peanut butter|black cat yum yum grondboontjiebotter|Peanut Butter, smooth|1 tablespoon=16;1 teaspoon=6
+Almonds|amandels|Nuts, almonds|a handful=30
+Cashew nuts||Nuts, cashew nuts, dry roasted, with salt|a handful=30
+Macadamia nuts||Nuts, macadamia nuts, raw|a handful=30
+Pecan nuts||Nuts, pecans|a handful=30
+Walnuts||Nuts, walnuts, english|a handful=30
+Mixed nuts|safari trail mix|Nuts, mixed nuts, dry roasted, with peanuts, with salt|a handful=30
+Sunflower seeds||Seeds, sunflower seed kernels, dried|1 tablespoon=9
+Pumpkin seeds||Seeds, pumpkin and squash seed kernels, roasted, without salt|1 tablespoon=10
+Chia seeds||Seeds, chia seeds|1 tablespoon=12
+[spreads, sauces and fats]
+Margarine|rama stork flora|Margarine, 80% fat, stick|1 teaspoon=5
+Light margarine|flora rama lite spread|Margarine Spread, 40-49% fat, tub|1 teaspoon=5
+*Butter|botter clover|Butter, salted|1 teaspoon=5
+Sunflower oil|cooking excella fish olie|Oil, sunflower, linoleic, (approx|1 teaspoon=5;1 tablespoon=14
+Olive oil||Oil, olive|1 teaspoon=5;1 tablespoon=14
+Mayonnaise|crosse blackwell nola tangy mayo|Salad dressing, mayonnaise|1 tablespoon=14
+Light mayonnaise|lite mayo reduced|Salad dressing, mayonnaise, light|1 tablespoon=15
+Tomato sauce|all gold ketchup tamatiesous|Catsup|1 tablespoon=17
+Fruit chutney|mrs balls blatjang|100 Apricots, dried, sulfured, uncooked + 150 Sugars, brown + 250 Vinegar, cider = 450|1 tablespoon=18
+Mustard||Mustard, prepared|1 teaspoon=5
+Peri-peri sauce|hot chilli nandos|~Sauce, peppers, hot, chili|1 tablespoon=15
+Barbecue sauce|bbq braai marinade|Sauce, barbecue|1 tablespoon=17
+Soy sauce||Soy sauce made from soy and wheat (shoyu)|1 tablespoon=16
+Gravy|bisto brown sous|Gravy, beef, canned, ready-to-serve|quarter cup=60
+Monkey gland sauce|steers braai|150 Catsup + 100 @Fruit chutney + 60 Onions, raw + 30 Sauce, worcestershire + 15 Oil, sunflower = 340|2 tablespoons=35
+Mango atchar|achar pickle|200 Mangos, raw + 60 Oil, sunflower + 8 Spices, curry powder = 250|1 tablespoon=20
+Apricot jam|konfyt all gold|Jams and preserves, apricot|1 tablespoon=20;1 teaspoon=7
+Strawberry jam|konfyt koo|Jams and preserves|1 tablespoon=20;1 teaspoon=7
+Honey|heuning|Honey|1 tablespoon=21;1 teaspoon=7
+Golden syrup|illovo stroop|~Syrup, Cane|1 tablespoon=21
+Sugar|white suiker huletts selati|Sugars, granulated|1 teaspoon=4;1 tablespoon=12
+Brown sugar|suiker|Sugars, brown|1 teaspoon=4
+[snacks and sweets]
+Potato crisps|chips simba lays|Snacks, potato chips, plain, salted|small packet=30;large packet=120
+Cheese puffs|niknaks cheas naks corn chips|Snacks, corn-based, extruded, puffs or twists, cheese-flavor|small packet=30;large packet=135
+Corn chips|doritos nachos tortilla|Snacks, tortilla chips, nacho cheese|small packet=45;large packet=145
+Popcorn, air-popped|plain|Snacks, popcorn, air-popped|1 cup=8;1 bowl=30
+Popcorn with butter|movie cinema|Snacks, popcorn, oil-popped|1 cup=11;medium box=70
+Pretzels||Snacks, pretzels, hard, plain, salted|a handful=30
+Milk chocolate|cadbury dairy slab sjokolade|Candies, milk chocolate|1 block=5;1 bar=40;1 slab=80
+Dark chocolate|70% lindt|Chocolate, dark, 70-85%|1 block=10
+*Plain biscuits|marie tea koekie|Cookies, Marie biscuit|1 biscuit=6
+Shortbread|biscuit eet sum mor|Cookies, shortbread, plain|1 biscuit=12
+Chocolate chip biscuit|cookie|Cookies, chocolate chip, made with butter|1 biscuit=16
+Jelly sweets|wine gums jelly babies|Candies, jellybeans|a handful=30
+Marshmallow||Candies, marshmallows|1 marshmallow=7
+Fudge||Candies, fudge, vanilla, prepared-from-recipe|1 square=20
+Granola bar|energy cereal|Snacks, granola bars, hard, plain|1 bar=40
+Koeksister|koesister syrup plait|250 Wheat flour, white, all-purpose + 30 Butter, salted + 125 Milk, reduced fat, fluid, 2% milkfat, without + 220 Sugars, granulated + 50 Oil, sunflower = 700|1 koeksister=70
+Milk tart|melktert|200 Pie crust, standard-type, baked + 750 Milk, whole, 3.25% + 100 Sugars, granulated + 100 Egg, whole, cooked, hard-boiled + 50 Cornstarch + 25 Butter, salted = 1100|1 slice=110
+Malva pudding|sticky dessert poeding|150 Wheat flour, white, all-purpose + 200 Sugars, granulated + 50 Egg, whole, cooked, hard-boiled + 100 Butter, salted + 125 Milk, whole, 3.25% + 200 Cream, fluid, light (coffee + 40 Jams and preserves, apricot = 800|1 portion=120
+Peppermint crisp tart|fridge dessert caramel|200 @Coconut tea biscuit + 250 Cream, fluid, heavy whipping + 360 Milk, canned, condensed + 80 Candies, milk chocolate = 890|1 portion=120
+Coconut tea biscuit|tennis|250 Wheat flour, white, all-purpose + 125 Butter, salted + 100 Sugars, granulated + 60 Nuts, coconut meat, dried (desiccated), not = 500|1 biscuit=9
+Jelly|dessert|Gelatin desserts, dry mix, prepared with water|half a cup=120
+Trifle|christmas dessert|150 Cake, sponge#290 + 200 Puddings, vanilla + 200 Gelatin desserts, dry mix, prepared with water + 100 Cream, fluid, heavy whipping + 150 Peaches, canned, heavy syrup pack = 800|1 portion=180
+Sponge cake|vanilla|Cake, sponge#290|1 slice=60
+Chocolate cake|iced birthday|Cake, chocolate, commercially prepared with chocolate frosting|1 slice=80
+Cheesecake|kaaskoek|Cake, cheesecake|1 slice=100
+Doughnut|donut glazed|Doughnuts, yeast-leavened, glazed#421|1 doughnut=60
+Hertzoggie|jam tart coconut|150 Wheat flour, white, all-purpose + 80 Butter, salted + 120 Sugars, granulated + 80 Nuts, coconut meat, dried (desiccated), not + 100 Jams and preserves, apricot + 60 Egg, white, raw, fresh = 530|1 tart=35
+[powders]
+Whey protein powder|usn nutritech scoop|Beverages, Protein powder whey based|1 scoop=30
+[drinks, ml]
+*Cola|coke coca-cola pepsi cooldrink fizzy|Beverages, carbonated, cola|1 can (330 ml)=330;1 bottle (500 ml)=500
+Cola, sugar free|coke zero light diet pepsi max cooldrink|Beverages, carbonated, low calorie, cola|1 can (330 ml)=330;1 bottle (500 ml)=500
+Orange cooldrink|fanta fizzy soda|Beverages, carbonated, orange|1 can (330 ml)=330;1 bottle (500 ml)=500
+Cream soda|sparletta cooldrink|Carbonated beverage, cream soda|1 can (330 ml)=330;1 bottle (500 ml)=500
+Lemonade|sprite 7up twist cooldrink|Beverages, carbonated, lemon-lime soda, no caffeine|1 can (330 ml)=330;1 bottle (500 ml)=500
+Ginger beer or ginger ale|stoney gemmer cooldrink homemade|~Beverages, carbonated, ginger ale|1 can (330 ml)=330;1 bottle (500 ml)=500
+Energy drink|red bull monster dragon play score|Beverages, Energy drink, RED BULL|1 can (250 ml)=250;1 can (500 ml)=500
+Sports drink|energade powerade lucozade|Beverages, COCA-COLA, POWERADE|1 bottle (500 ml)=500
+Orange juice|liqui fruit ceres 100%|Orange juice, chilled|1 glass=250
+Apple juice|appletiser liqui fruit ceres 100%|Apple juice, canned or bottled, unsweetened, without|1 glass=250
+Dairy fruit juice|tropika drink dairymix|300 Orange juice, chilled + 100 Milk, nonfat, fluid, without added vitamin A + 30 Sugars, granulated = 430|1 glass=250;1 bottle (500 ml)=500
+Black tea|five roses joko rooibos no milk plain|Beverages, tea, black, brewed, prepared with tap|1 cup=250
+Rooibos tea|bush freshpak no milk plain|Beverages, tea, herb, other than chamomile|1 cup=250
+*Tea with milk and sugar|five roses joko rooibos|215 Beverages, tea, black, brewed, prepared with tap + 30 Milk, reduced fat, fluid, 2% milkfat, without + 8 Sugars, granulated = 253|1 cup=250
+Tea with milk|five roses joko rooibos no sugar|220 Beverages, tea, black, brewed, prepared with tap + 30 Milk, reduced fat, fluid, 2% milkfat, without = 250|1 cup=250
+*Black coffee|ricoffy nescafe jacobs no milk|Beverages, coffee, brewed, prepared with tap|1 cup=250
+Coffee with milk|ricoffy nescafe no sugar|210 Beverages, coffee, brewed, prepared with tap + 40 Milk, reduced fat, fluid, 2% milkfat, without = 250|1 cup=250
+*Coffee with milk and sugar|ricoffy nescafe|202 Beverages, coffee, brewed, prepared with tap + 40 Milk, reduced fat, fluid, 2% milkfat, without + 8 Sugars, granulated = 250|1 cup=250
+Cappuccino|latte flat white vida seattle|60 Beverages, coffee, brewed, espresso + 190 Milk, whole, 3.25% = 250|1 cup=250
+Red cappuccino|rooibos espresso|60 Beverages, tea, herb, other than chamomile + 190 Milk, whole, 3.25% = 250|1 cup=250
+Hot chocolate|milo cocoa|230 Milk, whole, 3.25% + 20 Beverages, Cocoa mix, powder = 250|1 cup=250
+Malted chocolate drink with milk|milo nesquik ovaltine|230 Milk, reduced fat, fluid, 2% milkfat, without + 20 Beverages, malted drink mix, chocolate, powder = 250|1 cup=250
+Chocolate milkshake|steri stumpie|Milk shakes, thick chocolate|1 glass=300
+Flavoured milk|steri stumpie strawberry chocolate super m|Milk, chocolate, fluid, commercial, reduced fat|1 bottle (350 ml)=350
+Whey protein shake with water|usn nutritech powder scoop|30 Beverages, Protein powder whey based = 330|1 shake=330
+*Beer|castle lager black label amstel windhoek|Alcoholic beverage, beer, all|1 dumpy (330 ml)=330;1 quart (750 ml)=750
+Light beer|castle lite|Alcoholic beverage, beer, light|1 dumpy (330 ml)=330
+Red wine|rooiwyn|Alcoholic beverage, wine, table, red|1 glass=150
+White wine|witwyn|Alcoholic beverage, wine, table, white|1 glass=150
+Spirits|brandy klipdrift gin vodka whisky rum|~Alcoholic beverage, distilled, whiskey, 86 proof|1 tot=25;1 double=50
+[more plates and sandwiches]
+Pap and mince|savoury plate supper|250 @Stiff pap + 180 @Savoury mince = 430|1 plate=430
+Pap and morogo|spinach imifino plate|250 @Stiff pap + 130 @Morogo with onion and tomato = 380|1 plate=380
+Pap and chicken stew|umleqwa plate|250 @Stiff pap + 220 @Chicken stew = 470|1 plate=470
+Pap and amasi|maas crumbly phutu bowl|150 @Crumbly pap + 200 Milk, buttermilk, fluid, whole = 350|1 bowl=350
+Chicken curry and rice|plate supper|160 Rice, white, long-grain, cooked + 220 @Chicken curry = 380|1 plate=380
+Beef stew and rice|plate supper|160 Rice, white, long-grain, cooked + 220 @Beef stew = 380|1 plate=380
+Mince and rice|savoury plate supper|160 Rice, white, long-grain, cooked + 200 @Savoury mince = 360|1 plate=360
+Wheat biscuits with milk|weet-bix weetbix cereal bowl|38 Cereals ready-to-eat, WEETABIX + 150 Milk, reduced fat, fluid, 2% milkfat, without = 188|2 biscuits with milk=188
+Corn flakes with milk|cereal bowl|30 Cereals ready-to-eat, RALSTON Corn Flakes + 150 Milk, reduced fat, fluid, 2% milkfat, without = 180|1 bowl=180
+Toast with butter|slice buttered bread|30 @White toast + 6 Butter, salted = 36|1 slice=36;2 slices=72
+Toast with peanut butter|slice bread|30 @White toast + 16 Peanut Butter, smooth = 46|1 slice=46;2 slices=92
+Avocado toast|avo smashed bread|30 @White toast + 50 Avocados, raw = 80|1 slice=80;2 slices=160
+French toast|eggy bread|140 Bread, white + 100 Egg, whole, cooked, hard-boiled + 60 Milk, reduced fat, fluid, 2% milkfat, without + 12 Oil, sunflower = 290|1 slice=72
+Ham and cheese sandwich|ham bread lunch|70 Bread, white + 30 Ham, sliced, pre-packaged + 20 Cheese, cheddar + 8 Margarine, 80% fat, stick = 128|1 sandwich=128
+Cheese sandwich|bread lunch|70 Bread, white + 40 Cheese, cheddar + 8 Margarine, 80% fat, stick = 118|1 sandwich=118
+Cheese and tomato sandwich|bread lunch|70 Bread, white + 30 Cheese, cheddar + 40 Tomatoes, red, ripe, raw + 8 Margarine, 80% fat, stick = 148|1 sandwich=148
+Polony sandwich|french polony bread lunch|70 Bread, white + 50 Bologna, beef and pork + 8 Margarine, 80% fat, stick = 128|1 sandwich=128
+Egg mayonnaise sandwich|egg mayo bread lunch|70 Bread, white + 70 Egg, whole, cooked, hard-boiled + 18 Salad dressing, mayonnaise = 158|1 sandwich=158
+Tuna mayonnaise sandwich|tuna mayo bread lunch|70 Bread, white + 70 @Tuna mayonnaise = 140|1 sandwich=140
+Jam sandwich|bread lunch|70 Bread, white + 25 Jams and preserves + 8 Margarine, 80% fat, stick = 103|1 sandwich=103
+Chicken wrap|tortilla lunch takeaway|60 Tortillas, ready-to-bake or -fry, flour, refrigerated + 90 Chicken, breast, meat only, cooked, roasted + 40 Lettuce, iceberg, raw + 30 Tomatoes, red, ripe, raw + 15 Salad dressing, mayonnaise = 235|1 wrap=235
+Chicken salad|lettuce lunch|120 Chicken, breast, meat only, cooked, roasted + 120 Lettuce, iceberg, raw + 60 Tomatoes, red, ripe, raw + 50 Cucumber, with peel, raw + 12 Oil, olive = 362|1 bowl=300
+Tuna salad|lettuce lunch|100 Fish, tuna, light, canned in water, drained solids + 120 Lettuce, iceberg, raw + 60 Tomatoes, red, ripe, raw + 50 Cucumber, with peel, raw + 12 Oil, olive = 342|1 bowl=300
+Sushi, salmon|california roll rice maki|200 Rice, white, short-grain, cooked + 70 Fish, salmon, Atlantic, farmed, cooked + 25 Avocados, raw + 8 Sugars, granulated = 303|1 piece=25;8 pieces=200
+Potato wedges|baked chips oven|600 Potatoes, baked, flesh, without salt + 40 Oil, sunflower = 610|1 portion=150
+Coconut milk|tinned cream|~Nuts, coconut milk, raw|quarter cup=60
+Banana smoothie|peanut fruit shake|120 Bananas, raw + 200 Milk, reduced fat, fluid, 2% milkfat, without + 60 Yogurt, plain, low fat + 10 Honey = 390|1 glass=300
+Fruit smoothie|berry strawberry shake|80 Bananas, raw + 100 Strawberries, raw + 150 Yogurt, plain, low fat + 80 Orange juice, chilled = 410|1 glass=300
+Oxtail stew|potjie beesstert|~Beef, chuck, blade roast, cooked, braised#359|1 portion=150

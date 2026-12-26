@@ -4,6 +4,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/lib/firebase";
+import { isLocal, localFood } from "./local-foods";
 
 export interface FsServing {
   serving_id: string;
@@ -26,6 +27,8 @@ export interface FsFood {
   food_type?: string;            // "Brand" | "Generic"
   food_url?: string;
   servings: FsServing[];
+  /** How sure the numbers are, for foods the app brings itself. */
+  note?: string;
 }
 
 export interface FsSearchHit {
@@ -100,6 +103,7 @@ export async function searchFoods(query: string, page = 0): Promise<FsSearchHit[
 }
 
 export async function getFood(food_id: string): Promise<FsFood | null> {
+  if (isLocal(food_id)) return localFood(food_id);
   const data = await call("food", { food_id });
   return normaliseFood(data);
 }

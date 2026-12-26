@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { suggestFoods } from "@/lib/food-words";
+import { findLocalFoods } from "@/lib/local-foods";
 import { findMatches, index } from "@/lib/match";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
@@ -159,7 +160,8 @@ function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
           <input aria-label="How much" inputMode="decimal" value={amount} onChange={event => setTyped(event.target.value.replace(/[^\d.,]/g, "").slice(0, 6))} onFocus={event => event.target.select()} onBlur={() => { if (!(quantity > 0)) setTyped(null); }} className="w-full min-w-0 bg-transparent text-center text-5xl font-extrabold tracking-tight tabular-nums focus:outline-none" />
           <button type="button" aria-label="More" className={round} onClick={() => nudge(1)}><Plus size={19} /></button></div>
         <label className="relative block"><span className="sr-only">Measured in</span><select value={at} onChange={event => { setAt(Number(event.target.value)); setTyped(null); }} className="h-12 w-full appearance-none truncate rounded-xl bg-secondary pl-4 pr-11 text-base font-medium focus:outline-none focus:ring-2 focus:ring-primary/50">{measures.map((item, i) => <option key={item.serving.serving_id} value={i}>{item.serving.serving_description}</option>)}</select><ChevronDown size={18} className="pointer-events-none absolute right-4 top-[15px]" aria-hidden="true" /></label>
-        <dl className="grid grid-cols-4 gap-2 text-center">{([["Calories", macros.calories, "--primary-ink", ""], ["Protein", macros.protein, "--tone-cyan", " g"], ["Carbs", macros.carbs, "--tone-amber", " g"], ["Fat", macros.fat, "--tone-violet", " g"]] as const).map(([label, value, tone, unit]) => <div key={label} className="flex min-w-0 flex-col-reverse"><dt className="text-[13px] text-muted-foreground">{label}</dt><dd className="text-lg font-bold tabular-nums" style={{ color: `hsl(var(${tone}))` }}>{value}{unit}</dd></div>)}</dl></>}
+        <dl className="grid grid-cols-4 gap-2 text-center">{([["Calories", macros.calories, "--primary-ink", ""], ["Protein", macros.protein, "--tone-cyan", " g"], ["Carbs", macros.carbs, "--tone-amber", " g"], ["Fat", macros.fat, "--tone-violet", " g"]] as const).map(([label, value, tone, unit]) => <div key={label} className="flex min-w-0 flex-col-reverse"><dt className="text-[13px] text-muted-foreground">{label}</dt><dd className="text-lg font-bold tabular-nums" style={{ color: `hsl(var(${tone}))` }}>{value}{unit}</dd></div>)}</dl>
+        {food?.note && <p className="text-[13px] text-muted-foreground">{food.note}</p>}</>}
     <div className="flex gap-2"><button type="button" onClick={onCancel} className="member-action secondary">Back</button><button type="button" onClick={confirm} disabled={!measure || !(quantity > 0)} className="member-action large min-w-0 flex-1 disabled:opacity-50"><Plus size={17} />Add {macros.calories} kcal</button></div>
   </div>;
 }
@@ -194,10 +196,12 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
   const recent = useMemo(() => getRecentFoods(uid, 8), [uid]);
 
   useEffect(() => { setTimeout(() => inputRef.current?.focus(), 50); }, []);
+  // Foods the app knows itself. With those on screen, the food service (which has a daily limit) waits for a longer pause.
+  const local = useMemo(() => findLocalFoods(query), [query]);
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQ(query.trim().length >= 2 ? query.trim() : ""), 300);
+    const t = setTimeout(() => setDebouncedQ(query.trim().length >= 3 ? query.trim() : ""), local.length ? 700 : 350);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, local.length]);
 
   // Endings for what is being typed, and foods this member had before. Both come from the device, so they are instant.
   const typed = query.trim(), endings = useMemo(() => suggestFoods(typed, 5).filter(food => food.toLowerCase() !== typed.toLowerCase()), [typed]);
@@ -207,15 +211,16 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
   const { data: hits, isLoading, error } = useQuery({
     queryKey: ["fs-search", debouncedQ],
     queryFn: () => searchFoods(debouncedQ),
-    enabled: debouncedQ.length >= 2,
+    enabled: debouncedQ.length >= 3,
     staleTime: 5 * 60_000,
     retry: 1,
   });
 
   // Half a word or a spelling slip finds nothing by itself, so look for what it was most likely going to be.
-  const guess = hits?.length === 0 && debouncedQ === typed ? endings[0] : undefined;
+  const guess = hits?.length === 0 && !local.length && debouncedQ === typed ? endings[0] : undefined;
   const { data: guessed, isLoading: guessing } = useQuery({ queryKey: ["fs-search", guess], queryFn: () => searchFoods(guess!), enabled: !!guess, staleTime: 5 * 60_000, retry: 1 });
-  const found = hits?.length ? hits : guess ? guessed : hits;
+  const others = hits?.length ? hits : guess ? guessed : hits, known = new Set(local.map(item => item.food_name.toLowerCase()));
+  const found = local.length ? [...local, ...(debouncedQ === typed ? others ?? [] : []).filter(item => item.brand_name || !known.has(item.food_name.toLowerCase()))] : others;
 
   const addRecent = (r: RecentFood) => {
     onAdd({
@@ -293,11 +298,11 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
               </div>
             )}
 
-            {(isLoading || (guess && guessing)) && (
+            {!local.length && (isLoading || (guess && guessing)) && (
               <div className="flex items-center justify-center py-6"><Loader2 size={18} className="animate-spin text-primary" /></div>
             )}
 
-            {error && (
+            {error && !local.length && (
               <div className="px-4 py-6 text-center">
                 <AlertCircle size={20} className="mx-auto text-destructive mb-2" />
                 <p className="text-sm font-bold text-destructive">Food search failed</p>
