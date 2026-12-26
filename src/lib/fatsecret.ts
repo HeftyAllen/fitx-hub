@@ -110,6 +110,19 @@ export async function lookupBarcode(barcode: string): Promise<FsFood | null> {
   return normaliseFood(data.food);
 }
 
+/**
+ * The ways to measure this food, easiest first. Grams come first for anyone who works in kilograms, worked out from a serving
+ * whose weight is known, so 150 g is just "150". Ounces stay in the list, further down.
+ */
+export function measuresOf(servings: FsServing[], units: "metric" | "imperial"): { serving: FsServing; start: number; step: number }[] {
+  const plain = servings.map(serving => ({ serving, start: 1, step: .5 })); if (units === "imperial") return plain;
+  const american = (item: { serving: FsServing }) => /\b(oz|ounces?|lbs?|pounds?)\b/i.test(item.serving.serving_description) ? 1 : 0;
+  const weighed = servings.filter(serving => /^(g|ml)$/i.test(serving.metric_serving_unit ?? "") && Number(serving.metric_serving_amount) > 0).sort((a, b) => Number(b.metric_serving_amount) - Number(a.metric_serving_amount))[0];
+  const rest = plain.filter(item => !(weighed && /^100 ?(g|ml)$/i.test(item.serving.serving_description.trim()))).sort((a, b) => american(a) - american(b)); if (!weighed) return rest;
+  const size = Number(weighed.metric_serving_amount), unit = weighed.metric_serving_unit!.toLowerCase(), per = (value: number) => value / size;
+  return [{ serving: { serving_id: unit, serving_description: unit === "g" ? "grams" : "ml", metric_serving_amount: "1", metric_serving_unit: unit, calories: per(weighed.calories), protein: per(weighed.protein), carbohydrate: per(weighed.carbohydrate), fat: per(weighed.fat), fiber: weighed.fiber == null ? undefined : per(weighed.fiber) }, start: 100, step: 10 }, ...rest];
+}
+
 // Compute per-serving × quantity macros.
 export function scaleServing(serving: FsServing, quantity: number) {
   const q = Math.max(0, quantity);

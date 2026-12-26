@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
 import logoMark from "@/assets/logo-mark.png";
 import trackImg from "@/assets/landing-track.jpg";
-import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff, Mail } from "lucide-react";
+import WayIcon from "@/components/auth/WayIcon";
+import { auth } from "@/lib/firebase";
+import { lastWay, linkEmail, openedFromLink, WAYS, waysOn, type Way } from "@/lib/sign-in";
 import { logActivity } from "@/lib/activity";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { safeReturnPath } from "@/lib/return-path";
@@ -23,9 +26,10 @@ export default function Auth() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [mode, setMode] = useState<"credentials" | "reset">("credentials");
+  // "link" asks where to send a sign-in link, and "confirm" asks who opened one on a different device.
+  const [mode, setMode] = useState<"credentials" | "reset" | "link" | "confirm">(() => openedFromLink(auth) && !linkEmail() ? "confirm" : "credentials"), [last] = useState(lastWay), arrived = useRef(false);
   const returning = safeReturnPath(searchParams.get("next"));
-  const { signIn, signUp, signInWithGoogle, sendReset } = useAuth();
+  const { signIn, signUp, signInWith, sendLink, finishLink, sendReset } = useAuth(), ways = waysOn(settings);
   // AuthRedirect and DashboardGate route once the profile and role are ready.
   // A late submit callback must not navigate away from the user's next screen.
 
@@ -76,29 +80,42 @@ export default function Auth() {
   };
 
 
-  const handleGoogle = async () => {
-    setError("");
+  const handleWay = async (way: Way) => {
+    setError(""); setNotice("");
     setLoading(true);
     try {
-      await signInWithGoogle();
-      logActivity("auth.login", { method: "google" });
+      if (await signInWith(way)) logActivity("auth.login", { method: way });
     } catch (err: any) {
       const code = err?.code || "";
-      console.warn("[auth] Google sign-in failed", code);
-      if (code === "auth/unauthorized-domain") {
-        setError("Google sign-in isn't available on this address yet. Use your email and password, or contact support.");
-      } else if (code === "auth/account-exists-with-different-credential") {
-        setError(authErrorMessage(err));
-      } else {
-        setError(authErrorMessage(err, "We couldn't complete Google sign-in. Please try again."));
-      }
+      console.warn(`[auth] ${way} sign-in failed`, code);
+      setError(code === "auth/unauthorized-domain" ? `${WAYS[way].label} sign-in isn't available on this address yet. Use your email and password, or contact support.`
+        : code === "auth/account-exists-with-different-credential" ? "You already have an account with that email. Sign in the way you did before, then add this one in Settings."
+        : authErrorMessage(err, `We couldn't complete ${WAYS[way].label} sign-in. Please try again.`));
     } finally {
       setLoading(false);
     }
   };
 
-  const resetting = mode === "reset";
-  const signupPaused = isSignUp && !settings.signupEnabled && !resetting;
+  const finish = async (address: string) => {
+    setError(""); setLoading(true);
+    try { await finishLink(address); logActivity("auth.login", { method: "link" }); }
+    catch (err: any) {
+      const code = err?.code || "", spent = code === "auth/invalid-action-code" || code === "auth/expired-action-code";
+      setMode(spent ? "link" : "confirm"); setError(spent ? "That link was already used or is too old. Send yourself a new one." : code === "auth/invalid-email" ? "That isn't the email the link was sent to." : authErrorMessage(err, "The link didn't work. Check your connection and try again."));
+    } finally { setLoading(false); }
+  };
+  // On the device that asked for the link there is nothing left to do.
+  useEffect(() => { if (arrived.current || !openedFromLink(auth)) return; arrived.current = true; const address = linkEmail(); if (address) void finish(address); });
+  const handleLink = async (e: React.FormEvent) => {
+    e.preventDefault(); if (mode === "confirm") { void finish(email); return; }
+    setError(""); setNotice(""); setLoading(true);
+    try { await sendLink(email); setNotice(`We've sent a sign-in link to ${email.trim()}. Open it on this device. It can take a minute, and it may be in your spam folder.`); }
+    catch (err: any) { setError(err?.code === "auth/quota-exceeded" ? "Too many links were sent today. Use another way to sign in." : authErrorMessage(err, "We couldn't send the link. Check your connection and try again.")); }
+    finally { setLoading(false); }
+  };
+
+  const resetting = mode === "reset", linking = mode === "link" || mode === "confirm", asking = !resetting && !linking;
+  const signupPaused = isSignUp && !settings.signupEnabled && asking;
   const longEnough = password.length >= MIN_PASSWORD;
 
   return (
@@ -111,22 +128,24 @@ export default function Auth() {
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <p className="flex min-w-0 items-center gap-3 self-start"><img src={brand.logo} alt="" className="h-12 w-auto max-w-[60%] object-contain" /><span className="truncate text-lg font-extrabold tracking-[-.04em]">{brand.name}</span></p>
           <h1 className="mt-7 text-3xl font-bold">
-            {resetting ? "Reset Password" : isSignUp ? "Create Account" : settings.loginTitle}
+            {resetting ? "Reset Password" : mode === "confirm" ? "Almost in" : linking ? "Sign in by email" : isSignUp ? "Create Account" : settings.loginTitle}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {resetting
               ? "We'll email you a secure link to set a new password"
+              : mode === "confirm" ? "Type the email address the link was sent to, so we know it's you."
+              : linking ? "We'll email you a link that signs you in. No password needed."
               : returning ? "Sign in to continue. We'll take you straight to the page you opened."
               : isSignUp ? brand.tagline : settings.loginDescription}
           </p>
 
-          <form onSubmit={resetting ? handleReset : handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={resetting ? handleReset : linking ? handleLink : handleSubmit} className="mt-8 space-y-5">
             <div>
               <label htmlFor="auth-email" className="mb-2 block text-sm font-medium">Email</label>
               <input id="auth-email" type="email" autoComplete="email" placeholder="you@example.com" value={email}
                 onChange={(e) => setEmail(e.target.value)} className={FIELD} required />
             </div>
-            {!resetting && (
+            {asking && (
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <label htmlFor="auth-password" className="block text-sm font-medium">Password</label>
@@ -159,31 +178,26 @@ export default function Auth() {
             {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
 
             <button type="submit" disabled={loading || signupPaused} className="member-action large w-full disabled:opacity-50">
-              {loading ? "Please wait…" : resetting ? "Send reset link" : isSignUp ? "Sign Up" : "Sign In"}
+              {loading ? "Please wait…" : resetting ? "Send reset link" : mode === "confirm" ? "Sign In" : linking ? "Send me a link" : isSignUp ? "Sign Up" : "Sign In"}
             </button>
 
-            {isSignUp && !resetting && <p className="text-xs leading-relaxed text-muted-foreground">By creating an account you agree to the <Link to="/terms" className="font-medium text-foreground underline">terms of use</Link>. The <Link to="/privacy" className="font-medium text-foreground underline">privacy policy</Link> explains what we keep and why.</p>}
+            {isSignUp && asking && <p className="text-xs leading-relaxed text-muted-foreground">By creating an account you agree to the <Link to="/terms" className="font-medium text-foreground underline">terms of use</Link>. The <Link to="/privacy" className="font-medium text-foreground underline">privacy policy</Link> explains what we keep and why.</p>}
 
-            {resetting && (
+            {!asking && (
               <button type="button" onClick={() => { setMode("credentials"); setError(""); setNotice(""); }} className="w-full py-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
                 Back to sign in
               </button>
             )}
           </form>
 
-          {!resetting && (
+          {asking && (
             <>
               <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
-              <button type="button" onClick={handleGoogle} disabled={loading || signupPaused} className="member-action secondary large w-full disabled:opacity-50">
-                <svg width="18" height="18" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                </svg>
-                Continue with Google
-              </button>
-              {!isSignUp && <p className="mt-3 text-xs text-muted-foreground">Use the same sign-in method you used to create your account.</p>}
+              <div className={`grid gap-2.5 ${ways.length > 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+                {ways.map((way, i) => <button key={way} type="button" onClick={() => void handleWay(way)} disabled={loading || signupPaused} className={`member-action secondary large w-full min-w-0 disabled:opacity-50 ${ways.length % 2 && !i ? "col-span-full" : ""}`}><WayIcon way={way} />{ways.length > 2 && !(ways.length % 2 && !i) ? WAYS[way].label : `Continue with ${WAYS[way].label}`}</button>)}
+                {settings.signInLink && <button type="button" onClick={() => { setMode("link"); setError(""); setNotice(""); }} disabled={loading || signupPaused} className="member-action secondary large col-span-full w-full disabled:opacity-50"><Mail size={18} aria-hidden="true" />Email me a sign-in link</button>}
+              </div>
+              {!isSignUp && <p className="mt-3 text-sm text-muted-foreground">{last ? <>Last time on this device you used <strong className="font-semibold text-foreground">{last === "password" ? "your password" : last === "link" ? "an emailed link" : WAYS[last].label}</strong>.</> : "Use the same sign-in method you used to create your account."}</p>}
               <p className="mt-7 text-sm text-muted-foreground">
                 {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
                 <button type="button" disabled={!isSignUp && !settings.signupEnabled} onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); }} className="min-h-10 px-1 font-semibold text-primary hover:underline">

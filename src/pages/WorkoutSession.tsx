@@ -185,7 +185,7 @@ function Session({ uid, plan, draft }: { uid: string; plan: WorkoutPlan; draft: 
   return <div className="member-shell session">
     <header className="session-top">
       <button type="button" className="session-icon" aria-label="Save draft and leave workout" onClick={() => navigate("/workout-planner")}><ArrowLeft size={20} /></button>
-      <h1>{plan.name || "Workout"}</h1>
+      <h1>{plan.name && !(exercises.length === 1 && plan.name === exercise?.name) ? plan.name : "Workout"}</h1>
       <button type="button" className="session-clock" aria-label="Pause session timer" onClick={() => setPausedAt(Date.now())}><Pause size={14} /><span>{clock(elapsed)}</span></button>
       <button type="button" className="session-icon" aria-pressed={voice} aria-label={voice ? "Turn voice coach off" : "Turn voice coach on"} onClick={toggleVoice}>{voice ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
       {!allDone && <button type="button" className="session-finish" aria-label="Finish workout" onClick={() => setAsking(true)}>Finish</button>}

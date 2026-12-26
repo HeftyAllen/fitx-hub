@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import SignInWays, { LockRow } from "@/components/settings/SignInWays";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -24,7 +25,7 @@ const rowTitle = "text-sm font-medium leading-snug";
 const rowDesc = "text-xs text-muted-foreground mt-0.5 leading-relaxed break-words whitespace-normal";
 
 export default function AccountSecurity() {
-  const { user, sendVerification, changePassword, deleteAccount } = useAuth();
+  const { user, sendVerification, changePassword, deleteAccount, sendReset } = useAuth();
   const navigate = useNavigate();
 
   const usesPassword = !!user?.providerData?.some((p) => p.providerId === "password");
@@ -57,6 +58,9 @@ export default function AccountSecurity() {
       setVerifySending(false);
     }
   };
+
+  // Someone who signs in with an emailed link never chose a password. Firebase can't tell us that, so offer the way out to everyone.
+  const [mailed, setMailed] = useState(false), noPassword = <button type="button" disabled={mailed} className="min-h-10 text-left text-[13px] font-medium text-primary disabled:text-muted-foreground" onClick={() => void sendReset(user?.email ?? "").then(() => setMailed(true), err => toast.error(friendly(err)))}>{mailed ? "Sent. Open the email to choose a password, then come back here." : "Never chose a password, or forgot it? Email me a link to set one"}</button>;
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -195,6 +199,7 @@ export default function AccountSecurity() {
                     minLength={6}
                     autoComplete="new-password"
                   />
+                  {noPassword}
                   <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
                     <Button
                       type="submit"
@@ -211,6 +216,9 @@ export default function AccountSecurity() {
           </AnimatePresence>
         </div>
       )}
+
+      <SignInWays />
+      <LockRow />
 
       {/* Delete account */}
       <div>
@@ -253,6 +261,7 @@ export default function AccountSecurity() {
                     autoComplete="current-password"
                   />
                 )}
+                {usesPassword && noPassword}
                 <input
                   type="text"
                   placeholder='Type DELETE to confirm'

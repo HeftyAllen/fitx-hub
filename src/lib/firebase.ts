@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { GoogleAuthProvider, connectAuthEmulator } from "firebase/auth";
+import { connectAuthEmulator } from "firebase/auth";
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -42,4 +42,3 @@ function openFirestore() {
 export const db = usingPostgres ? createLiveClient(app, auth) as unknown as Firestore : openFirestore();
 
 export const storage = getStorage(app);
-export const googleProvider = new GoogleAuthProvider();

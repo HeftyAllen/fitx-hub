@@ -13,10 +13,10 @@ import {
   type RecentFood,
 } from "@/lib/spoonacular";
 import {
-  searchFoods, getFood,   scaleServing, type FsServing, type FsSearchHit,
+  searchFoods, getFood, measuresOf, scaleServing, type FsSearchHit,
 } from "@/lib/fatsecret";
 import {
-  Search, Plus, X, Clock, ChevronDown, ChevronUp,   UtensilsCrossed, Loader2,
+  Search, Plus, Minus, X, Clock, ChevronDown, ChevronUp,   UtensilsCrossed, Loader2,
   Apple, Beef, Wheat, Droplets, CalendarDays, Target,   ChefHat, Zap, ArrowRight,
   ScanBarcode, History, Copy, Sparkles,   AlertCircle, ShoppingCart, Tag,
 } from "lucide-react";
@@ -35,6 +35,7 @@ import {
 import { computeTargets, distributeMealTargets } from "@/lib/nutrition";
 import { toDayLog } from "@/lib/food-log";
 import { countOf, plural } from "@/lib/units";
+import { useUnits } from "@/hooks/useUnits";
 import { weekKey, type WeekCells } from "@/lib/meal-plan";
 import { Link, useSearchParams } from "react-router-dom";
 import ProductScan from "@/components/nutrition/ProductScan";
@@ -138,98 +139,29 @@ function FsPortionEditor({ hit, mealId, uid, onCancel, onConfirm }: {
   hit: FsSearchHit; mealId: string; uid: string | null;
   onCancel: () => void; onConfirm: (food: LoggedFood) => void;
 }) {
-  const [qtyStr, setQtyStr] = useState<string>("1");
-  const quantity = Math.max(0, parseFloat(qtyStr.replace(",", ".")) || 0);
-  const [servingIdx, setServingIdx] = useState(0);
-
-  const { data: food, isLoading, error } = useQuery({
-    queryKey: ["fs-food", hit.food_id],
-    queryFn: () => getFood(hit.food_id),
-    staleTime: 24 * 60 * 60 * 1000,
-    retry: 1,
-  });
-
-  const serving: FsServing | undefined = food?.servings[servingIdx];
-  const macros = serving
-    ? scaleServing(serving, quantity)
-    : { calories: 0, protein: 0, carbs: 0, fat: 0 };
-
+  const units = useUnits();
+  const { data: food, isLoading, error } = useQuery({ queryKey: ["fs-food", hit.food_id], queryFn: () => getFood(hit.food_id), staleTime: 24 * 60 * 60 * 1000, retry: 1 });
+  const measures = useMemo(() => measuresOf(food?.servings ?? [], units), [food, units]), [at, setAt] = useState(0), [typed, setTyped] = useState<string | null>(null), measure = measures[at];
+  const amount = typed ?? String(measure?.start ?? 1), quantity = Math.max(0, parseFloat(amount.replace(",", ".")) || 0), macros = measure ? scaleServing(measure.serving, quantity) : { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  const nudge = (way: 1 | -1) => setTyped(String(Math.max(measure.step, Math.round((quantity + way * measure.step) * 100) / 100)));
   const confirm = () => {
-    if (!serving || !food) return;
-    const logged: LoggedFood = {
-      id: `${food.food_id}_${serving.serving_id}`,
-      name: food.brand_name ? `${food.food_name} (${food.brand_name})` : food.food_name,
-      meal: mealId,
-      amount: quantity,
-      unit: serving.serving_description,
-      calories: macros.calories,
-      protein: macros.protein,
-      carbs: macros.carbs,
-      fat: macros.fat,
-    };
-    onConfirm(logged);
-    pushRecentFood(uid, { ...logged });
+    if (!measure || !food || !(quantity > 0)) return;
+    const logged: LoggedFood = { id: `${food.food_id}_${measure.serving.serving_id}`, name: food.brand_name ? `${food.food_name} (${food.brand_name})` : food.food_name, meal: mealId, amount: quantity, unit: measure.serving.serving_description === "grams" ? "g" : measure.serving.serving_description, calories: macros.calories, protein: macros.protein, carbs: macros.carbs, fat: macros.fat };
+    onConfirm(logged); pushRecentFood(uid, { ...logged });
   };
-
-  return (
-    <div className="p-4 space-y-3 border-t border-border bg-secondary/20">
-      <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-          {food?.food_type === "Brand" ? <Tag size={16} className="text-primary" /> : <Apple size={16} className="text-primary" />}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold capitalize truncate">{hit.food_name}</p>
-          <p className="text-[11px] text-muted-foreground">
-            {hit.brand_name || hit.food_type || "Generic"} · pick a serving
-          </p>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="flex items-center justify-center py-6"><Loader2 size={16} className="animate-spin text-primary" /></div>
-      ) : error || !food?.servings.length ? (
-        <p className="text-[11px] text-destructive">Couldn't load servings — try a different food.</p>
-      ) : (
-        <>
-          <div className="grid grid-cols-[1fr_1.6fr] gap-2">
-            <input aria-label="How many" inputMode="decimal" value={qtyStr}
-              onChange={e => setQtyStr(e.target.value)}
-              onBlur={() => { if (!(quantity > 0)) setQtyStr("1"); }}
-              className="px-3 py-2 rounded-lg bg-card text-sm font-bold focus:outline-none focus:ring-1 focus:ring-primary/50" />
-            <select value={servingIdx} onChange={e => setServingIdx(Number(e.target.value))}
-              className="px-3 py-2 rounded-lg bg-card text-sm font-medium focus:outline-none focus:ring-1 focus:ring-primary/50">
-              {food.servings.map((s, i) => (
-                <option key={s.serving_id} value={i}>{s.serving_description}</option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-4 gap-1.5">
-            {[
-              { label: "Cal",  value: macros.calories, color: "hsl(var(--primary-ink))", suffix: "" },
-              { label: "P",    value: macros.protein,  color: "hsl(var(--tone-cyan))", suffix: "g" },
-              { label: "C",    value: macros.carbs,    color: "hsl(var(--tone-amber))", suffix: "g" },
-              { label: "F",    value: macros.fat,      color: "hsl(var(--tone-violet))", suffix: "g" },
-            ].map(s => (
-              <div key={s.label} className="text-center py-1.5 rounded-lg bg-card">
-                <p className="text-sm font-black tabular-nums" style={{ color: s.color }}>
-                  {s.value}{s.suffix}
-                </p>
-                <p className="text-[11px] text-muted-foreground uppercase">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      <div className="flex gap-2">
-        <button onClick={onCancel} className="flex-1 py-2 rounded-lg bg-secondary text-xs font-semibold">Back</button>
-        <button onClick={confirm} disabled={isLoading || !serving || macros.calories === 0}
-          className="flex-1 py-2 rounded-lg gradient-bg text-primary-foreground text-xs font-bold disabled:opacity-50 flex items-center justify-center gap-1.5">
-          <Plus size={12} /> Log {macros.calories || 0} cal
-        </button>
-      </div>
-    </div>
-  );
+  const round = "grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary hover:bg-secondary/70";
+  return <div className="space-y-5 border-t border-border p-5">
+    <div><p className="text-lg font-bold capitalize leading-snug">{hit.food_name}</p>{hit.brand_name && <p className="text-sm text-muted-foreground">{hit.brand_name}</p>}</div>
+    {isLoading ? <div role="status" aria-label="Loading this food" className="flex items-center justify-center py-10"><Loader2 size={20} className="animate-spin text-primary" /></div>
+      : error || !measure ? <p role="alert" className="text-sm text-destructive">This food didn't load. Go back and try another one.</p>
+      : <>
+        <div className="flex items-center justify-between gap-3"><button type="button" aria-label="Less" className={round} onClick={() => nudge(-1)}><Minus size={19} /></button>
+          <input aria-label="How much" inputMode="decimal" value={amount} onChange={event => setTyped(event.target.value.replace(/[^\d.,]/g, "").slice(0, 6))} onFocus={event => event.target.select()} onBlur={() => { if (!(quantity > 0)) setTyped(null); }} className="w-full min-w-0 bg-transparent text-center text-5xl font-extrabold tracking-tight tabular-nums focus:outline-none" />
+          <button type="button" aria-label="More" className={round} onClick={() => nudge(1)}><Plus size={19} /></button></div>
+        <label className="relative block"><span className="sr-only">Measured in</span><select value={at} onChange={event => { setAt(Number(event.target.value)); setTyped(null); }} className="h-12 w-full appearance-none truncate rounded-xl bg-secondary pl-4 pr-11 text-base font-medium focus:outline-none focus:ring-2 focus:ring-primary/50">{measures.map((item, i) => <option key={item.serving.serving_id} value={i}>{item.serving.serving_description}</option>)}</select><ChevronDown size={18} className="pointer-events-none absolute right-4 top-[15px]" aria-hidden="true" /></label>
+        <dl className="grid grid-cols-4 gap-2 text-center">{([["Calories", macros.calories, "--primary-ink", ""], ["Protein", macros.protein, "--tone-cyan", " g"], ["Carbs", macros.carbs, "--tone-amber", " g"], ["Fat", macros.fat, "--tone-violet", " g"]] as const).map(([label, value, tone, unit]) => <div key={label} className="flex min-w-0 flex-col-reverse"><dt className="text-[13px] text-muted-foreground">{label}</dt><dd className="text-lg font-bold tabular-nums" style={{ color: `hsl(var(${tone}))` }}>{value}{unit}</dd></div>)}</dl></>}
+    <div className="flex gap-2"><button type="button" onClick={onCancel} className="member-action secondary">Back</button><button type="button" onClick={confirm} disabled={!measure || !(quantity > 0)} className="member-action large min-w-0 flex-1 disabled:opacity-50"><Plus size={17} />Add {macros.calories} kcal</button></div>
+  </div>;
 }
 
 /* ────────────────── FOOD SEARCH PANEL (FatSecret) ────────────────── */
@@ -298,31 +230,29 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden rounded-3xl">
+      <DialogContent className="member-shell !min-h-0 max-w-xl gap-0 overflow-hidden rounded-3xl p-0 max-sm:top-3 max-sm:translate-y-0">
         <DialogHeader className="px-5 pt-5 pb-3 text-left">
-          <DialogTitle className="flex items-center gap-2">
-            <Search size={16} className="text-primary" /> Add food to {meal}
-          </DialogTitle>
-          <DialogDescription className="text-xs">
+          <DialogTitle className="text-xl">Add food to {meal}</DialogTitle>
+          <DialogDescription>
             Search for a food, or add your own.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-5 pb-3">
+        {!pending && !own && <div className="px-5 pb-3">
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input ref={inputRef} type="text" aria-label="Search foods" autoComplete="off" enterKeyHint="search"
               placeholder="Banana, chicken breast, pap…" value={query}
               onChange={e => setQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-secondary text-sm focus:outline-none focus:ring-1 focus:ring-primary/50" />
+              className="h-12 w-full rounded-xl bg-secondary pl-10 pr-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50" />
           </div>
-          {!pending && !own && endings.length > 0 && (
+          {endings.length > 0 && (
             <div role="group" aria-label="Suggestions" className="scrollbar-hide -mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
               {endings.map(food => <button key={food} type="button" onClick={() => { setQuery(food); setDebouncedQ(food); inputRef.current?.focus(); }}
                 className="min-h-11 shrink-0 rounded-full bg-secondary px-4 text-sm font-medium hover:bg-secondary/70">{food}</button>)}
             </div>
           )}
-        </div>
+        </div>}
 
         {pending ? (
           <FsPortionEditor
@@ -335,31 +265,31 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
         ) : own ? (
           <OwnFood name={query} mealId={mealId} onBack={() => setOwn(false)} onAdd={food => { onAdd(food); onClose(); }} />
         ) : (<>
-          <div className="max-h-[50vh] overflow-y-auto border-t border-border">
+          <div className="max-h-[52dvh] overflow-y-auto border-t border-border">
             {(typed ? had : recent).length > 0 && (
               <div className="p-2">
-                <p className="px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <History size={10} /> {typed ? "You had this before" : "Recent foods"}
+                <p className="px-2 py-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+                  <History size={14} /> {typed ? "You had this before" : "Recent foods"}
                 </p>
                 {(typed ? had : recent).map(r => (
                   <button key={r.id} onClick={() => addRecent(r)}
-                    className="w-full flex items-center gap-3 px-3 py-2 hover:bg-secondary/60 transition-colors text-left rounded-xl">
+                    className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-secondary/60 transition-colors text-left rounded-xl">
                     <div className="w-7 h-7 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0 overflow-hidden">
                       {r.image ? <img src={r.image} alt="" className="w-full h-full object-cover" /> : <Apple size={12} className="text-muted-foreground" />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold capitalize truncate">{r.name}</p>
-                      {r.calories ? <p className="text-[11px] text-muted-foreground">{r.calories} cal · used {r.uses}×</p> : null}
+                      <p className="text-[15px] font-semibold capitalize truncate">{r.name}</p>
+                      {r.calories ? <p className="text-[13px] text-muted-foreground">{r.calories} cal · used {r.uses}×</p> : null}
                     </div>
-                    <Plus size={12} className="text-primary flex-shrink-0" />
+                    <Plus size={17} className="text-primary flex-shrink-0" />
                   </button>
                 ))}
               </div>
             )}
 
             {!typed && recent.length === 0 && (
-              <div className="py-10 text-center text-muted-foreground text-xs">
-                Start typing — try "banana", "chicken breast" or a brand name.
+              <div className="py-10 text-center text-muted-foreground text-sm">
+                Try "banana", "chicken breast" or a brand name.
               </div>
             )}
 
@@ -370,8 +300,8 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
             {error && (
               <div className="px-4 py-6 text-center">
                 <AlertCircle size={20} className="mx-auto text-destructive mb-2" />
-                <p className="text-xs font-bold text-destructive">Food search failed</p>
-                <p className="text-xs text-muted-foreground mt-1">Check your connection, or add the food yourself below.</p>
+                <p className="text-sm font-bold text-destructive">Food search failed</p>
+                <p className="text-sm text-muted-foreground mt-1">Check your connection, or add the food yourself below.</p>
               </div>
             )}
 
@@ -384,13 +314,13 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-semibold capitalize">{item.food_name}</span>
+                    <span className="text-[15px] font-semibold capitalize">{item.food_name}</span>
                     {item.brand_name && (
                       <span className="text-[11px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">{item.brand_name}</span>
                     )}
                   </div>
                   {item.food_description && (
-                    <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">{item.food_description}</p>
+                    <p className="text-[13px] text-muted-foreground mt-0.5 line-clamp-1">{item.food_description}</p>
                   )}
                 </div>
                 <ArrowRight size={12} className="text-primary flex-shrink-0 mt-2" />
@@ -409,6 +339,12 @@ function FoodSearchPanel({ meal, mealId, uid, onClose, onAdd }: {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** How much of it, the way it was typed in: "150 g", or "1.5 × 1 cup". One plain portion goes without saying. */
+function amountOf({ amount, unit }: LoggedFood) {
+  if (!amount || !unit) return ""; if (/^(g|ml|kg|l)$/i.test(unit)) return `${amount} ${unit}`;
+  return amount === 1 ? /^(portion|serving|servings)$/i.test(unit) ? "" : unit : `${amount} × ${unit}`;
 }
 
 /* ────────────────── MEAL ROW ────────────────── */
@@ -464,7 +400,7 @@ function MealRow({ meal, target, items, onAdd, onRemove }: {
                   <div key={item.id} className="group flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2.5 rounded-xl bg-secondary/40 text-xs hover:bg-secondary/60 transition-colors">
                     <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-0 sm:flex-1">
                       {item.image && <img src={item.image} alt="" className="w-6 h-6 rounded-md object-cover flex-shrink-0" />}
-                      <span className="min-w-0 break-words text-sm font-medium first-letter:uppercase">{item.name}</span>
+                      <span className="min-w-0 break-words text-sm font-medium first-letter:uppercase">{item.name}{amountOf(item) && <span className="ml-2 font-normal text-muted-foreground">{amountOf(item)}</span>}</span>
                     </div>
                     <div className="flex w-full items-center gap-1.5 whitespace-nowrap text-muted-foreground sm:w-auto sm:gap-2">
                       {item.protein > 0 && <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">{Math.round(item.protein)}g P</span>}
@@ -801,30 +737,29 @@ function AdjustGoalsButton() {
         <ArrowRight size={14} className="text-muted-foreground group-hover:translate-x-1 transition-transform" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Adjust Nutrition Goals</DialogTitle>
+        <DialogContent className="member-shell !min-h-0 max-w-md rounded-3xl">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-xl">Adjust Nutrition Goals</DialogTitle>
             <DialogDescription>Override the targets calculated from onboarding.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             {fields.map(f => (
               <div key={f.key} className="flex items-center gap-3">
-                <label className="text-sm font-medium flex-1">{f.label}</label>
-                <input type="number" min={0} value={vals[f.key]}
+                <label htmlFor={`goal-${f.key}`} className="text-[15px] font-medium flex-1">{f.label}</label>
+                <input id={`goal-${f.key}`} type="number" min={0} value={vals[f.key]}
                   onChange={e => setVals(v => ({ ...v, [f.key]: Number(e.target.value) }))}
-                  className="w-24 px-3 py-2 rounded-lg bg-secondary text-sm text-right focus:outline-none focus:ring-1 focus:ring-primary/50" />
-                <span className="text-xs text-muted-foreground w-6">{f.unit}</span>
+                  className="h-11 w-24 px-3 rounded-xl bg-secondary text-base text-right focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                <span className="text-sm text-muted-foreground w-8">{f.unit}</span>
               </div>
             ))}
           </div>
-          <DialogFooter className="flex-row justify-between gap-2 sm:justify-between">
-            <button onClick={reset} className="px-3 py-2 rounded-lg bg-secondary text-xs font-semibold text-muted-foreground hover:text-foreground">
+          <DialogFooter className="flex-row flex-wrap justify-between gap-2 sm:justify-between">
+            <button type="button" onClick={reset} className="min-h-11 text-sm font-semibold text-muted-foreground hover:text-foreground">
               Reset to recommended
             </button>
             <div className="flex gap-2">
-              <button onClick={() => setOpen(false)} className="px-3 py-2 rounded-lg bg-secondary text-sm">Cancel</button>
-              <button onClick={save} disabled={saving}
-                className="px-4 py-2 rounded-lg gradient-bg text-primary-foreground text-sm font-bold disabled:opacity-60">
+              <button type="button" onClick={() => setOpen(false)} className="member-action secondary">Cancel</button>
+              <button type="button" onClick={save} disabled={saving} className="member-action disabled:opacity-60">
                 {saving ? "Saving…" : "Save"}
               </button>
             </div>

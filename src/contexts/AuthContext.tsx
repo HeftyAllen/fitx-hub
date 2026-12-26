@@ -6,6 +6,10 @@ import {
   createUserWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
+  signInWithEmailLink,
+  sendSignInLinkToEmail,
+  linkWithPopup,
+  unlink,
   getRedirectResult,
   signOut,
   sendPasswordResetEmail,
@@ -18,7 +22,9 @@ import {
 } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp, onSnapshot, runTransaction } from "@/lib/data/firestore";
 import { protectStorage } from "@/lib/session";
-import { auth, db, googleProvider } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
+import { dropLock } from "@/lib/app-lock";
+import { finishedLink, linkAddress, rememberWay, waitForLink, WAYS, wayOf, type Way } from "@/lib/sign-in";
 import { eraseMember } from "@/lib/erase-member";
 import { unregisterPushBeforeSignOut } from "@/lib/pushNotifications";
 import { appRouteUrl } from "@/lib/app-paths";
@@ -32,7 +38,12 @@ interface AuthContextType {
   retryProfile: () => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<User>;
-  signInWithGoogle: () => Promise<void>;
+  /** False when they closed the window or were sent to a full page instead. */
+  signInWith: (way: Way) => Promise<boolean>;
+  sendLink: (email: string) => Promise<void>;
+  finishLink: (email: string) => Promise<void>;
+  connect: (way: Way) => Promise<void>;
+  disconnect: (way: Way) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   sendReset: (email: string) => Promise<void>;
@@ -90,6 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileAttempt, setProfileAttempt] = useState(0);
+  // Firebase changes the same user object in place, so adding a way to sign in needs a nudge to show.
+  const [, setTick] = useState(0);
 
   const fetchProfile = async (uid: string) => {
     const snap = await getDoc(doc(db, "users", uid, "profile", "data"));
@@ -140,7 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [profileAttempt]);
 
   const signIn = async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email.trim(), password);
+    await signInWithEmailAndPassword(auth, email.trim(), password); rememberWay("password");
   };
 
   const signUp = async (email: string, password: string) => {
@@ -155,30 +168,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
 
-  const signInWithGoogle = async () => {
-    googleProvider.setCustomParameters({ prompt: "select_account" });
+  const signInWith = async (way: Way) => {
+    const provider = WAYS[way].make();
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithPopup(auth, provider);
     } catch (e: any) {
       const code = e?.code || "";
-      // Popups are commonly blocked inside iframes / strict browsers — fall back to a full redirect.
-      if (
-        code === "auth/popup-blocked" ||
-        code === "auth/popup-closed-by-user" ||
-        code === "auth/cancelled-popup-request" ||
-        code === "auth/operation-not-supported-in-this-environment" ||
-        code === "auth/web-storage-unsupported"
-      ) {
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      }
+      // Closing the window means they changed their mind.
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request" || code === "auth/user-cancelled") return false;
+      // Some browsers block the window. A full page works there.
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment" || code === "auth/web-storage-unsupported") { rememberWay(way); await signInWithRedirect(auth, provider); return false; }
       throw e;
     }
+    rememberWay(way); return true;
   };
 
+  /** Emails a link that signs them in, so there is no password to remember. */
+  const sendLink = async (email: string) => {
+    const back = new URL(import.meta.env.BASE_URL, window.location.origin); back.searchParams.set("signin", "link");
+    await sendSignInLinkToEmail(auth, email.trim(), { url: back.href, handleCodeInApp: true });
+    waitForLink(email.trim());
+  };
+  const finishLink = async (email: string) => {
+    try { await signInWithEmailLink(auth, email.trim(), linkAddress()); }
+    catch (e: any) { if (e?.code === "auth/invalid-action-code" || e?.code === "auth/expired-action-code") finishedLink(); throw e; }
+    finishedLink(); rememberWay("link");
+  };
+  const connect = async (way: Way) => { if (!auth.currentUser) throw new Error("You need to be signed in."); await linkWithPopup(auth.currentUser, WAYS[way].make()); await auth.currentUser.reload(); setTick(value => value + 1); };
+  const disconnect = async (way: Way) => { const current = auth.currentUser; if (!current) throw new Error("You need to be signed in."); if (current.providerData.length < 2) throw new Error("That's the only way into your account. Add another one first."); await unlink(current, WAYS[way].providerId); setTick(value => value + 1); };
+
   const logout = async () => {
+    const leaving = auth.currentUser?.uid;
     await unregisterPushBeforeSignOut();
     await signOut(auth);
+    if (leaving) dropLock(leaving);
     setUserProfile(null);
   };
 
@@ -210,7 +233,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const cred = EmailAuthProvider.credential(current.email ?? "", currentPassword);
       await reauthenticateWithCredential(current, cred);
     } else {
-      await reauthenticateWithPopup(current, googleProvider);
+      const way = current.providerData.map(p => wayOf(p.providerId)).find(Boolean) ?? "google";
+      await reauthenticateWithPopup(current, WAYS[way].make());
     }
     return current;
   };
@@ -225,7 +249,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Turning notifications off first forgets this device. Their records go before the sign-in, which is what allows deleting them.
     await unregisterPushBeforeSignOut();
     await eraseMember(current.uid);
-    await deleteUser(current);
+    await deleteUser(current); dropLock(current.uid);
     setUserProfile(null);
   };
 
@@ -235,7 +259,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={{
       user, loading, userProfile, needsOnboarding, profileError, retryProfile: () => setProfileAttempt(value => value + 1),
-      signIn, signUp, signInWithGoogle, logout, refreshProfile,
+      signIn, signUp, signInWith, sendLink, finishLink, connect, disconnect, logout, refreshProfile,
       sendReset, sendVerification, changePassword, deleteAccount,
     }}>
 

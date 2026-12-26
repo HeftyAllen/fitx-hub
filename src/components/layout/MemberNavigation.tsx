@@ -78,19 +78,20 @@ export default function MemberNavigation() {
     <span className="member-brand-mark"><img src={brand.logo} alt="" /></span>
     <span><strong>{brand.name}</strong><small>{brand.tagline}</small></span>
   </Link>;
-  const row = (item: NavItem) => <Link key={item.to} to={destination(item)} data-section={item.to.slice(1)} onClick={() => setMenuOpen(false)} aria-current={active(item) ? "page" : undefined} className={`member-nav-link ${active(item) ? "is-active" : ""}`}>
+  // Recipes lives under Nutrition, but in a list that shows both only the page itself lights up.
+  const row = (item: NavItem, only = false) => { const active = (item: NavItem) => only ? item === currentItem : pathname === item.to || !!item.related?.includes(pathname); return <Link key={item.to} to={destination(item)} data-section={item.to.slice(1)} onClick={() => setMenuOpen(false)} aria-current={active(item) ? "page" : undefined} className={`member-nav-link ${active(item) ? "is-active" : ""}`}>
     <item.icon size={18} /><span>{label(item)}</span>{premium(item) && <LockKeyhole size={13} className="ml-auto" aria-label="Premium feature" />}
-  </Link>;
+  </Link>; };
   const extra = more.filter(visible);
   // Someone without Community still gets four useful shortcuts.
   const bottom = [...main.filter(item => BOTTOM.includes(item.to)), main.find(item => item.to === "/progress")!].filter(visible).slice(0, 4);
   const nav = <nav aria-label="Member navigation">
-    <div className="space-y-1">{main.filter(visible).map(row)}</div>
+    <div className="space-y-1">{main.filter(visible).map(item => row(item))}</div>
     {extra.length > 0 && <div className="mt-2">
       <button type="button" className="member-nav-link w-full" aria-expanded={showMore} onClick={() => setMoreOpen(open => !open)}>
         <MoreHorizontal size={18} /><span>More</span><ChevronDown size={15} className={`ml-auto transition-transform ${showMore ? "rotate-180" : ""}`} />
       </button>
-      {showMore && <div className="mt-1 space-y-1 border-l border-border pl-2 ml-5">{extra.map(row)}</div>}
+      {showMore && <div className="mt-1 space-y-1 border-l border-border pl-2 ml-5">{extra.map(item => row(item))}</div>}
     </div>}
   </nav>;
   const face = <><span className="member-avatar">{avatar ? <img src={avatar} alt="" /> : name[0].toUpperCase()}</span>
@@ -125,11 +126,12 @@ export default function MemberNavigation() {
       <button onClick={() => setMenuOpen(true)} aria-label="More member features" aria-expanded={menuOpen} aria-haspopup="dialog" className={!bottom.some(active) ? "is-active" : ""}><Menu size={20} /><span>More</span></button>
     </nav>
     <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-      <SheetContent side="left" className="member-shell !w-[min(90vw,340px)] overflow-y-auto p-6">
+      <SheetContent side="left" className="member-shell member-menu !w-[min(92vw,370px)]">
         <SheetTitle className="sr-only">{brand.name}</SheetTitle><SheetDescription className="sr-only">Member features and account navigation</SheetDescription>
         <div className="pr-6">{brandLink}</div>
-        <nav aria-label="All member features" className="space-y-1 py-6">{[...main, ...more, ...tools].filter(visible).map(row)}</nav>
-        <div className="space-y-1 border-t border-border pt-4">{accountLinks.filter(visible).map(row)}
+        <nav aria-label="All member features"><div className="menu-tiles">{main.filter(visible).map(item => row(item, true))}</div>
+          {([["Plan and cook", [...tools, more[0]]], ["Your progress", more.slice(1)]] as const).map(([title, items]) => items.some(visible) && <section key={title} aria-label={title}><h2>{title}</h2><div className="menu-pairs">{items.filter(visible).map(item => row(item, true))}</div></section>)}</nav>
+        <div className="menu-pairs menu-account">{accountLinks.filter(visible).map(item => row(item, true))}
           {isAdmin && <Link to="/admin" className="member-nav-link" onClick={() => setMenuOpen(false)}><ShieldCheck size={18} />Team workspace</Link>}
           <button type="button" onClick={() => void logout()} className="member-nav-link w-full"><LogOut size={18} />Log out</button></div>
       </SheetContent>

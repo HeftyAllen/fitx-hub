@@ -41,6 +41,8 @@ export const siteSettingsSchema = z.object({
   maintenanceMode: z.boolean().catch(false).default(false),
   maintenanceMessage: copy("We're performing scheduled maintenance. Some features may be unavailable.", 300),
   signupEnabled: z.boolean().catch(true).default(true),
+  // Each needs setting up in Firebase first, so they start off.
+  signInLink: z.boolean().catch(false).default(false), signInApple: z.boolean().catch(false).default(false), signInFacebook: z.boolean().catch(false).default(false), signInMicrosoft: z.boolean().catch(false).default(false),
 });
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 export const DEFAULT_SETTINGS = siteSettingsSchema.parse({});

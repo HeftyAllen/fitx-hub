@@ -67,6 +67,9 @@ const RunLive = lazy(() => import("./pages/RunLive"));
 const RunActivity = lazy(() => import("./pages/RunActivity"));
 const Community = lazy(() => import("./pages/Community"));
 import { OfflineProvider } from "@/contexts/OfflineContext";
+import AppLock from "@/components/AppLock";
+import { auth } from "@/lib/firebase";
+import { openedFromLink } from "@/lib/sign-in";
 import ProfileRecovery from "@/components/auth/ProfileRecovery";
 
 const queryClient = new QueryClient();
@@ -129,6 +132,12 @@ function AuthRedirect() {
   return (
     <Navigate to={needsOnboarding ? "/onboarding" : safeReturnPath(searchParams.get("next")) ?? "/dashboard"} replace />
   );
+}
+
+/** An emailed sign-in link lands on the front page. The sign-in page knows what to do with it. */
+function LinkLanding() {
+  const { pathname } = useLocation(), { user, loading } = useAuth();
+  return !loading && !user && pathname !== "/auth" && openedFromLink(auth) ? <Navigate to="/auth" replace /> : null;
 }
 
 function OnboardingSession() {
@@ -383,11 +392,14 @@ const App = () => (
               <SiteSettingsProvider>
                 <PushListener />
                 <FeatureAccessProvider>
+                <LinkLanding />
+                <AppLock>
                 <OfflineBanner />
                 <AdminInviteBanner />
                 <Suspense fallback={<Spinner />}>
                   <AppRoutes />
                 </Suspense>
+                </AppLock>
                 </FeatureAccessProvider>
               </SiteSettingsProvider>
             </AdminProvider>
