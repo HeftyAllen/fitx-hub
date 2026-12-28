@@ -24,10 +24,10 @@ function setup(outside: () => Response = () => Response.json({ results: [{ id: 1
 }
 const plans = (features: object) => db.pool.query("insert into fitx.docs (path, parent, id, data) values ('siteSettings/access','siteSettings','access',$1)", [JSON.stringify({ features })]);
 
-it("asks the service once, shares the answer, and never sends a key back", async () => {
-  const { ask, asked } = setup(), search = { action: "recipes.search", query: "soup" };
-  const first = await ask("ann", search), second = await ask("bob", search);
-  expect(first.status).toBe(200); expect(second.body).toEqual(first.body); expect(asked).toHaveLength(1);
+it("asks for exercises once and shares the answer, keeps no copy of recipes, and never sends a key back", async () => {
+  const { ask, asked } = setup(), search = { action: "recipes.search", query: "soup" }, move = { action: "exercises.name", value: "squat" };
+  const one = await ask("ann", move); expect((await ask("bob", move)).body).toEqual(one.body); expect(asked).toHaveLength(1); asked.length = 0;
+  const first = await ask("ann", search); expect(first.status).toBe(200); await ask("bob", search); expect(asked).toHaveLength(2); expect((await db.pool.query("select count(*)::int n from fitx.catalog_cache where key like 'recipes:%'")).rows[0].n).toBe(0);
   expect(asked[0].headers["x-api-key"]).toBe("recipe-secret"); expect(asked[0].url).not.toContain("secret"); expect(JSON.stringify(first.body)).not.toContain("secret");
   expect(first.body.data.results[0]).not.toHaveProperty("summary"); expect(first.body.data.results[0].nutrition.nutrients).toHaveLength(1);
 });
@@ -39,10 +39,10 @@ it("refuses people who are signed out, suspended or not on the plan, before aski
   expect((await ask("ann", search)).status).toBe(200); expect((await ask("boss", { ...search, query: "y" })).status).toBe(200);
   expect((await ask("bob", { action: "exercises.name", value: "squat" })).status).toBe(200);
 });
-it("stops one person, and the whole app, at the daily limit but still answers from saved copies", async () => {
+it("stops one person, and the whole app, at the daily limit", async () => {
   await db.pool.query("update fitx.config set value = '2' where key = 'catalog_recipes_member_limit'"); await db.pool.query("update fitx.config set value = '3' where key = 'catalog_recipes_limit'");
   const { ask } = setup(), get = (id: number) => ({ action: "recipes.get", id });
-  expect((await ask("ann", get(1))).status).toBe(200); expect((await ask("ann", get(2))).status).toBe(200); expect((await ask("ann", get(3))).status).toBe(429); expect((await ask("ann", get(1))).status).toBe(200);
+  expect((await ask("ann", get(1))).status).toBe(200); expect((await ask("ann", get(2))).status).toBe(200); expect((await ask("ann", get(3))).status).toBe(429);
   expect((await ask("bob", get(4))).status).toBe(200); expect((await ask("bob", get(5))).status).toBe(429);
   expect(await db.call("boss", "fitx_catalog_usage", {})).toEqual({ recipes: { used: 3, limit: 3 }, exercises: { used: 0, limit: 400 } });
   await expect(db.call("ann", "fitx_catalog_usage", {})).rejects.toBeTruthy();
@@ -52,7 +52,7 @@ it("follows the allowance the service itself reports, and stops before it is ove
   expect((await setup(says("48.16", "1.84")).ask("ann", get(1))).status).toBe(200);
   expect((await db.call("boss", "fitx_catalog_usage", {}) as any).recipes).toMatchObject({ used: 1, limit: 140, real: { used: 48.16, allowance: 50 } });
   expect((await setup(says("50", "0")).ask("bob", get(2))).status).toBe(200);
-  const after = setup(); expect((await after.ask("ann", get(3))).status).toBe(429); expect(after.asked).toHaveLength(0); expect((await after.ask("ann", get(1))).status).toBe(200);
+  const after = setup(); expect((await after.ask("ann", get(3))).status).toBe(429); expect(after.asked).toHaveLength(0);
   expect((await after.ask("ann", { action: "exercises.name", value: "squat" })).status).toBe(200);
   await db.pool.query("update fitx.catalog_quota set resets_at = now() - interval '1 minute'"); expect((await after.ask("ann", get(3))).status).toBe(200);
   expect((await db.call("boss", "fitx_catalog_usage", {}) as any).recipes.real).toBeUndefined();

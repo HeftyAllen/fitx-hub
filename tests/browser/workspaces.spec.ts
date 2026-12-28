@@ -1045,20 +1045,21 @@ test("weights have limits, units convert everything, and Settings shows the sign
   await page.goto("/progress"); await expect(page.getByText("2,381 lbs lifted in total", { exact: true })).toBeVisible();
 });
 
-test("the meal plan follows the member's targets and fills the grocery list", async ({ page }) => {
-  const recipe = (id: number, title: string, calories: number, protein: number) => ({ id, title, servings: 2, readyInMinutes: 20, nutrition: { nutrients: [{ name: "Calories", amount: calories }, { name: "Protein", amount: protein }, { name: "Carbohydrates", amount: 50 }, { name: "Fat", amount: 14 }] }, extendedIngredients: [{ name: "brown rice", aisle: "Pasta and Rice", measures: { metric: { amount: 200, unitShort: "g" } } }] });
-  const asked: Record<string, unknown>[] = [];
-  await page.route("**/functions/v1/catalog", route => {
-    const body = route.request().postDataJSON(); asked.push(body);
-    return route.fulfill({ json: { data: { results: Array.from({ length: 16 }, (_, i) => body.type === "breakfast" ? recipe(i + 1, `Morning ${i}`, 400 + i * 10, 25) : recipe(i + 100, `Main ${i}`, 550 + i * 15, 42)) } } });
-  });
-  await login(page, "member2"); await page.goto("/nutrition"); await page.getByRole("button", { name: "Meal Plan", exact: true }).click();
+test("the meal plan is built from our own recipes, leaves out what it is told to, and fills the grocery list", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/functions/v1/catalog", route => { asked.push(route.request().postDataJSON().action); return route.fulfill({ json: { data: { results: [] } } }); });
+  await page.setViewportSize({ width: 390, height: 844 }); await login(page, "member2"); await page.goto("/nutrition"); await page.getByRole("button", { name: "Meal Plan", exact: true }).click();
   expect(Number(await page.locator('input[type="number"]').first().inputValue())).toBeGreaterThan(2200);
-  await page.getByRole("button", { name: /Generate Plan|Regenerate/ }).click(); await expect(page.getByText(/Meal plan generated/)).toBeVisible();
-  expect(JSON.stringify(asked)).not.toMatch(/apiKey/i);
-  await page.goto("/grocery-list"); await page.getByRole("button", { name: "Add this week's meals", exact: true }).click();
-  await expect(page.getByText("Brown rice", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Add this week's meals", exact: true }).click(); await expect(page.getByText("Brown rice", { exact: true })).toHaveCount(1);
+  const make = page.getByRole("button", { name: /Generate Plan|Regenerate/ }), avoid = page.getByLabel("Intolerances");
+  // A word it does not know stops the plan instead of being ignored.
+  await avoid.fill("penuts"); await make.click(); await expect(page.getByText(/We don't know “penuts”/)).toBeVisible();
+  // Making another straight after is fine: there is no daily limit.
+  await avoid.fill("peanuts, pork"); for (let i = 0; i < 2; i++) { await make.click(); await expect(page.getByText(/Meal plan generated/).last()).toBeVisible(); await expect(make).toBeEnabled(); }
+  const dish = page.getByRole("button", { name: /^Open / }); await expect(dish).toHaveCount(3); await expect(dish.first().locator("svg")).toBeVisible(); await page.waitForTimeout(500); await page.screenshot({ path: "test-results/meal-plan-phone.png", fullPage: true });
+  await dish.nth(1).click(); await expect(page.getByRole("dialog").getByRole("heading", { name: "Method" })).toBeVisible(); await page.keyboard.press("Escape");
+  await page.goto("/grocery-list"); const add = page.getByRole("button", { name: "Add this week's meals", exact: true }); await add.click(); await expect(page.getByText("Onion", { exact: true })).toBeVisible();
+  await add.click(); await expect(add).toBeEnabled(); await expect(page.getByText("Onion", { exact: true })).toHaveCount(1); await expect(page.getByText(/peanut|bacon|boerewors|pork/i)).toHaveCount(0); expect(asked.filter(action => action.startsWith("recipes"))).toEqual([]);
+  await env.withSecurityRulesDisabled(async ctx => { const { collection, deleteDoc, getDocs } = await import("firebase/firestore"); await Promise.all((await getDocs(collection(ctx.firestore(), "users", identities.member2, "groceryList"))).docs.map(item => deleteDoc(item.ref))); });
 });
 
 test("one meal plan is shared by the planner and calendar, and finished workouts tick themselves", async ({ page }) => {
@@ -1438,17 +1439,22 @@ test("groceries: typed, scanned and priced, with a budget and buying again", asy
 });
 
 test("recipes: search, filter, save for later and shop the ingredients", async ({ page }) => {
-  const asked: any[] = [], recipe = (id: number, title: string) => ({ id, title, servings: 2, readyInMinutes: 20, nutrition: { nutrients: [{ name: "Calories", amount: 420 }, { name: "Protein", amount: 35 }, { name: "Carbohydrates", amount: 30 }, { name: "Fat", amount: 12 }] } });
-  await page.route("**/functions/v1/catalog", route => { const body = route.request().postDataJSON(); asked.push(body); return route.fulfill({ json: { data: body.action === "recipes.get" ? { ...recipe(7, "Peri-peri chicken"), extendedIngredients: [{ name: "chicken breast", original: "400 g chicken breast", amount: 400, unit: "g", aisle: "Meat", measures: { metric: { amount: 400, unitShort: "g" } } }], analyzedInstructions: [{ steps: [{ number: 1, step: "Grill it." }] }] } : { totalResults: 1, results: [recipe(7, "Peri-peri chicken")] } } }); });
-  await login(page, "member2"); await page.goto("/recipes");
-  await page.getByLabel("Search recipes", { exact: true }).fill("chicken"); await page.getByRole("button", { name: "Search", exact: true }).click(); await expect(page.getByText("1 recipes for “chicken”")).toBeVisible();
-  await page.getByRole("button", { name: "Under 30 minutes", exact: true }).click(); await expect.poll(() => asked.at(-1)).toMatchObject({ query: "chicken", maxReadyTime: 30 });
-  await page.getByRole("button", { name: "Save Peri-peri chicken" }).click(); await expect(page.getByRole("button", { name: "Remove Peri-peri chicken" })).toBeVisible();
-  await page.getByRole("heading", { name: "Peri-peri chicken" }).click(); const sheet = page.getByRole("dialog", { name: "Peri-peri chicken" }); await expect(sheet.getByText("Grill it.")).toBeVisible();
-  await sheet.getByRole("button", { name: "Add to grocery list" }).click(); await expect(page.getByText("1 ingredient added to your grocery list")).toBeVisible();
-  await sheet.getByRole("button", { name: "Log 1 serving" }).click(); await expect(page.getByText(/"Peri-peri chicken" logged/)).toBeVisible();
-  await page.reload(); await page.getByRole("button", { name: "Saved 1" }).click(); await expect(page.getByRole("heading", { name: "Peri-peri chicken" })).toBeVisible();
-  await page.goto("/grocery-list"); await expect(page.getByRole("button", { name: "Edit Chicken breast" })).toContainText("~R34.97");
+  const asked: any[] = [], recipe = { id: 7, title: "Web chicken", servings: 2, readyInMinutes: 20, nutrition: { nutrients: [{ name: "Calories", amount: 420 }, { name: "Protein", amount: 35 }] } };
+  let full = false; await page.route("**/functions/v1/catalog", route => { asked.push(route.request().postDataJSON()); return full ? route.fulfill({ status: 429, json: { error: "DAILY_LIMIT_REACHED" } }) : route.fulfill({ json: { data: { totalResults: 1, results: [recipe] } } }); });
+  await login(page, "member2"); await page.goto("/recipes"); const box = page.getByLabel("Search recipes", { exact: true }), titles = page.locator("article h3");
+  await expect(titles).toHaveCount(12); await expect(page.locator("article svg.lucide-bookmark").first()).toBeVisible(); await page.screenshot({ path: "test-results/recipes-laptop.png" });
+  await box.fill("mogodu"); await expect(titles).toHaveText(["Mogodu"]); await box.fill("chicken"); await expect(titles.first()).toContainText(/chicken/i); await page.getByRole("button", { name: "Under 30 minutes", exact: true }).click(); await expect(page.getByRole("button", { name: "Remove Under 30 minutes" })).toBeVisible();
+  // Allergies: what is typed is gone from the list, and a word it does not know is said out loud.
+  await box.fill(""); await page.getByRole("button", { name: "Remove Under 30 minutes" }).click(); await page.getByRole("button", { name: "Filters" }).click(); const before = await page.getByText(/^\d+ recipes$/).innerText(); await page.getByLabel(/Leave out/).fill("dairy, penuts"); await expect(page.getByRole("alert").filter({ hasText: "penuts" })).toBeVisible(); await expect(page.getByText(before, { exact: true })).toHaveCount(0); await page.getByRole("button", { name: /Remove Without/ }).click();
+  await box.fill("bobotie"); await expect(titles).toHaveCount(1); await page.getByRole("button", { name: "Save Bobotie" }).click(); await expect(page.getByRole("button", { name: "Remove Bobotie" })).toBeVisible();
+  await page.getByRole("heading", { name: "Bobotie" }).click(); const sheet = page.getByRole("dialog", { name: "Bobotie" }); await expect(sheet.getByText(/^Contains .*milk/)).toBeVisible(); await expect(sheet.getByRole("heading", { name: "Method" })).toBeVisible(); expect(asked).toHaveLength(0); await page.waitForTimeout(400); await page.screenshot({ path: "test-results/recipe-laptop.png" });
+  await sheet.getByRole("button", { name: "Add to grocery list" }).click(); await expect(page.getByText(/ingredients added to your grocery list/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Log 1 serving" }).click(); await expect(page.getByText(/"Bobotie" logged/)).toBeVisible();
+  // Looking wider is the member's choice, and running out of it leaves our own in place.
+  await box.fill("bobotie "); await page.getByRole("button", { name: /Look for more/ }).click(); await expect(page.getByRole("heading", { name: "Web chicken" })).toBeVisible(); expect(asked).toHaveLength(1);
+  full = true; await box.fill("mogodu"); await page.getByRole("button", { name: /Look for more/ }).click(); await expect(page.getByText(/That's all the online recipe searches for today/)).toBeVisible(); await expect(titles).toHaveText(["Mogodu"]);
+  await page.reload(); await page.getByRole("button", { name: "Saved 1" }).click(); await expect(page.getByRole("heading", { name: "Bobotie" })).toBeVisible();
+  await page.goto("/grocery-list"); await expect(page.getByRole("button", { name: /Edit .*mince/i }).first()).toBeVisible();
 });
 
 test("training: find an exercise on a phone, build a plan with it, and put it in the calendar", async ({ page }) => {
@@ -1545,8 +1551,8 @@ test("typing finishes exercises, recipes, foods, meals and groceries by itself",
   await box.pressSequentially("sqau", { delay: 30 }); await expect(page.getByRole("option").first()).toContainText(/squat/i); await page.screenshot({ path: "test-results/suggest-exercise-phone.png" }); await expect(page.getByText(/for “squat”/)).toBeVisible(); await expect(cards.filter({ hasText: "squeeze press" })).toHaveCount(0); expect(asked.filter(item => item === "exercises.name:squat")).toHaveLength(1);
   await box.fill("hamst"); await page.getByRole("option", { name: /^Hamstrings/ }).click(); await expect(muscles.getByRole("button", { name: "Hamstrings" })).toHaveAttribute("aria-pressed", "true"); await expect(box).toHaveValue("Hamstrings");
   await box.fill("nordic"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); await expect(box).toHaveValue("Nordic hamstring curl"); await expect(cards).toHaveCount(1);
-  // Recipes: a pick or a whole dish searches, half a word doesn't.
-  await page.goto("/recipes"); const recipe = page.getByRole("combobox", { name: "Search recipes" }); await recipe.fill("butt"); await expect(page.getByRole("option", { name: "Butter chicken" })).toBeVisible(); await page.screenshot({ path: "test-results/suggest-recipe-phone.png" }); await page.waitForTimeout(900); expect(asked.at(-1)).not.toContain("butt"); await recipe.fill("butter chicken"); await expect(page.getByText("1 recipes for “butter chicken”")).toBeVisible();
+  // Recipes: every letter narrows our own, and the outside service is only asked when a member chooses to look wider.
+  await page.goto("/recipes"); const recipe = page.getByRole("searchbox", { name: "Search recipes" }); await recipe.fill("bobot"); await expect(page.getByRole("heading", { name: "Bobotie", exact: true })).toBeVisible(); await page.screenshot({ path: "test-results/search-recipe-phone.png" }); await recipe.fill("butter chicken"); await expect(page.getByText(/for “butter chicken”/).first()).toBeVisible(); expect(asked.some(item => item.startsWith("recipes"))).toBe(false); await page.getByRole("button", { name: /Look for more/ }).click(); await expect(page.getByRole("heading", { name: "From the web" })).toBeVisible(); expect(asked.at(-1)).toBe("recipes.search:butter chicken");
   // Food diary: a slip still finds the food.
   await page.goto("/nutrition"); await page.getByRole("button", { name: /Add food/i }).first().click(); const food = page.getByLabel("Search foods"); await food.fill("banan"); await expect(page.getByRole("group", { name: "Suggestions" }).getByRole("button", { name: "Banana", exact: true })).toBeVisible(); await food.fill("bnana"); await expect(page.getByRole("dialog").locator("button", { hasText: "Calories:" }).first()).toContainText("Banana"); await page.screenshot({ path: "test-results/suggest-food-phone.png" });
   // Meal plan: picking fills in the calories.

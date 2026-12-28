@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isWholeDish, kcalOf, suggestDishes, suggestFoods } from "./food-words";
+import { kcalOf, suggestDishes, suggestFoods } from "./food-words";
 import { findMatches, index, near } from "./match";
 import { findProducts } from "./sa-products";
 
 describe("suggestions while typing", () => {
   it("finishes foods and dishes, and forgives a slip", () => {
     expect(suggestFoods("ban")[0]).toBe("Banana"); expect(suggestFoods("chikcen br")).toContain("Chicken breast"); expect(suggestFoods("boere")).toEqual(["Boerewors", "Boerewors roll"]); expect(suggestDishes("but ch")).toEqual(["Butter chicken"]); expect(suggestFoods("xyzzy")).toEqual([]);
-  });
-  it("only spends a recipe search on a whole dish", () => {
-    expect(["chicken curry", "Pasta", "eggs", "tacos"].map(isWholeDish)).toEqual([true, true, true, true]); expect(["chick", "chicken cur", "", "blarg", "pasta b"].map(isWholeDish)).toEqual([false, false, false, false, false]);
   });
   it("finds shop products, brands and misspellings", () => {
     expect(findProducts("clo mil")[0].brand).toBe("Clover"); expect(findProducts("mlik").some(item => /milk/i.test(item.name))).toBe(true); expect(findProducts("tometoes")[0].name).toMatch(/tomato/i); expect(findProducts("")).toEqual([]);

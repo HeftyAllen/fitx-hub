@@ -1,98 +1,42 @@
-/* Recipes: search, details and weekly plans. Answers are kept on the device for a day, and shared between members on
- * the server, so the recipe service is asked as little as possible. */
+/* Recipes: search, details and weekly plans. FitX's own recipes answer first, always. The outside service is only asked
+ * when a member chooses to look wider, and its recipes are not kept: its terms don't allow copies. */
 import { catalog } from "./catalog";
 import { buildWeek, toDish, type BuiltDay, type DayTargets, type Dish } from "./meal-builder";
 
-const CACHE_TTL          = 24 * 60 * 60 * 1000;   // 24h
 const RECENT_FOODS_KEY   = "spoon_recent_foods_v1";
-const MEAL_PLAN_THROTTLE = "spoon_mealplan_lastgen_v1";
+/** The collection loads with the first page that needs it, not with the app. */
+const ours = () => import("./our-recipes");
+try { Object.keys(localStorage).filter(key => key.startsWith("spoon_cache_") || key === "spoon_mealplan_lastgen_v1").forEach(key => localStorage.removeItem(key)); } catch { /* nothing kept */ }
 
-/* ────────────── CACHE ────────────── */
-function cacheGet<T>(key: string): T | null {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const { data, ts } = JSON.parse(raw);
-    if (Date.now() - ts > CACHE_TTL) {
-      localStorage.removeItem(key);
-      return null;
-    }
-    return data as T;
-  } catch { return null; }
+export interface RecipeSearch { diet?: string; cuisine?: string; maxCalories?: number; maxReadyTime?: number; type?: string; minProtein?: number; maxCost?: number; avoid?: string; number?: number }
+export async function searchRecipes(query: string, { number = 24, avoid, ...filters }: RecipeSearch = {}) {
+  const { findOurRecipes, asRecipe, readAvoided } = await ours(), found = findOurRecipes(query, { ...filters, ...(avoid ? { avoid: readAvoided(avoid) } : {}) });
+  return { totalResults: found.length, results: found.slice(0, number).map(asRecipe) };
 }
-
-function cacheSet(key: string, data: any) {
-  try { localStorage.setItem(key, JSON.stringify({ data, ts: Date.now() })); }
-  catch (e) {
-    // localStorage full → drop oldest spoon_cache entries
-    try {
-      Object.keys(localStorage)
-        .filter(k => k.startsWith("spoon_cache_"))
-        .slice(0, 20)
-        .forEach(k => localStorage.removeItem(k));
-      localStorage.setItem(key, JSON.stringify({ data, ts: Date.now() }));
-    } catch { /* give up */ }
-  }
+/** Styles the outside service has no name for are left out of the question. */
+const ELSEWHERE: Record<string, string> = { italian: "italian", mexican: "mexican", mediterranean: "mediterranean", asian: "asian", african: "african", portuguese: "european" };
+export async function searchOnline(query: string, { diet, cuisine, maxCalories, maxReadyTime, minProtein, type, avoid }: RecipeSearch = {}) {
+  const without = [avoid, diet === "dairy free" ? "dairy" : ""].filter(Boolean).join(",");
+  return catalog<{ results?: any[] }>("recipes.search", { query, number: 12, ...(diet && diet !== "dairy free" ? { diet } : {}), ...(cuisine && ELSEWHERE[cuisine] ? { cuisine: ELSEWHERE[cuisine] } : {}), ...(maxCalories ? { maxCalories } : {}), ...(maxReadyTime ? { maxReadyTime } : {}), ...(minProtein ? { minProtein } : {}), ...(type ? { type } : {}), ...(without ? { intolerances: without } : {}) });
 }
-
-/* ────────────── RECIPES ────────────── */
-async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
-  const saved = cacheGet<T>(key);
-  if (saved) return saved;
-  const data = await load();
-  cacheSet(key, data);
-  return data;
-}
-
-export async function searchRecipes(query: string, filters: {
-  diet?: string; cuisine?: string; maxCalories?: number; maxReadyTime?: number; type?: string; intolerances?: string; number?: number; sort?: string;
-} = {}) {
-  const params = { query: query || "", number: 24, ...filters };
-  return cached<any>(`spoon_cache_search_${JSON.stringify(params)}`, () => catalog("recipes.search", params));
-}
-
-export async function getRecipeById(id: number) {
-  return cached<any>(`spoon_cache_recipe_${id}`, () => catalog("recipes.get", { id }));
+export async function getRecipeById(id: number | string): Promise<any> {
+  if (typeof id !== "string" || !id.startsWith("fitx-")) return catalog("recipes.get", { id });
+  const { ourRecipe, asRecipe } = await ours(), recipe = ourRecipe(id); return recipe ? asRecipe(recipe) : null;
 }
 
 /* ────────────── WEEKLY MEAL PLAN ────────────── */
-export function canGenerateMealPlan(): { ok: boolean; nextAvailable?: string } {
-  try {
-    const raw = localStorage.getItem(MEAL_PLAN_THROTTLE);
-    if (!raw) return { ok: true };
-    const last = parseInt(raw, 10);
-    const elapsed = Date.now() - last;
-    const limit = 24 * 60 * 60 * 1000;
-    if (elapsed >= limit) return { ok: true };
-    const ms = limit - elapsed;
-    const h = Math.floor(ms / 3600000);
-    const m = Math.floor((ms % 3600000) / 60000);
-    return { ok: false, nextAvailable: `${h}h ${m}m` };
-  } catch { return { ok: true }; }
-}
-
-const DAY_SHARE = { breakfast: 0.25, main: 0.375 };
 /** A week that follows the member's calories, protein and fat, not only their calories. */
 export async function generateMealPlan(target: DayTargets, opts: { diet?: string; intolerances?: string } = {}): Promise<{ week: Record<string, BuiltDay> }> {
-  const throttle = canGenerateMealPlan();
-  if (!throttle.ok) throw new Error(`MEAL_PLAN_THROTTLED:${throttle.nextAvailable}`);
-  // Rounded, so members with similar targets share the same saved search.
-  const five = (value: number) => Math.max(5, Math.round(value / 5) * 5);
-  const find = async (params: Record<string, unknown>) => (await catalog<{ results?: unknown[] }>("recipes.search", { ...opts, ingredients: true, ...params })).results?.map(toDish).filter((dish): dish is Dish => !!dish) ?? [];
-  const wide = { breakfast: { type: "breakfast", number: 30 }, main: { type: "main course", number: 60 } };
-  let [breakfasts, mains] = await Promise.all([
-    find({ ...wide.breakfast, minProtein: five(Math.min(20, target.protein * DAY_SHARE.breakfast / 2)), maxFat: five(target.fat * DAY_SHARE.breakfast) }),
-    find({ ...wide.main, minProtein: five(Math.min(35, target.protein * DAY_SHARE.main / 1.5)), maxFat: five(target.fat * DAY_SHARE.main) }),
-  ]);
-  // Strict diets can leave too little to choose from, so look again without the protein and fat limits.
-  if (breakfasts.length < 4) breakfasts = await find(wide.breakfast);
-  if (mains.length < 8) mains = await find(wide.main);
-  const week = buildWeek(breakfasts, mains, target);
-  if (!Object.keys(week).length) throw new Error("NO_RECIPES");
-  return { week };
+  const { findOurRecipes, asRecipe, readAvoided } = await ours(), avoid = readAvoided(opts.intolerances);
+  // Better to stop than to plan peanuts for someone because "penuts" was not understood.
+  if (avoid.unknown.length) throw new Error(`NOT_UNDERSTOOD:${avoid.unknown.join(", ")}`);
+  const find = (type: string, least = 0) => findOurRecipes("", { type, avoid, ...(opts.diet ? { diet: opts.diet } : {}) }).filter(recipe => recipe.per[0] >= least).map(recipe => toDish(asRecipe(recipe))).filter((dish): dish is Dish => !!dish);
+  const breakfasts = find("breakfast"), mains = [...find("main course"), ...find("salad", 330)];
+  if (breakfasts.length < 2 || mains.length < 4) throw new Error("NO_RECIPES");
+  // Keto swaps carbs for fat, so holding it to everyday carb and fat targets would only leave people short of food.
+  const aim = opts.diet === "ketogenic" ? { ...target, carbs: 40, fat: Math.max(target.fat, (target.calories - target.protein * 4 - 160) / 9) } : target;
+  return { week: buildWeek(breakfasts, mains, aim) };
 }
-/** Called once the plan is saved, so a failed save does not use up the day's plan. */
-export function countMealPlan() { try { localStorage.setItem(MEAL_PLAN_THROTTLE, String(Date.now())); } catch { /* ignore */ } }
 
 /* ────────────── RECENT FOODS (zero-API repeat entries) ────────────── */
 export interface RecentFood {

@@ -1,0 +1,463 @@
+# FitX's own recipes. Written for FitX; nutrition is worked out from ingredients.txt by build-recipes.mjs.
+# "## Name | other words people search | kind of meal | style | minutes | serves | how it is served and its colour"
+# then the ingredients (key amount[, how to prepare it]) separated by ";", then the method, steps separated by " / ".
+
+## Amasi and oats overnight bowl | maas bircher muesli | breakfast | south african | 10 | 2 | bowl cream
+oats 100; amasi 300; apple 1, grated; chia 20; raisins 20; cinnamon 2; honey 15
+Stir the oats, amasi, chia seeds, raisins and cinnamon together in a bowl. / Cover and leave in the fridge overnight, or for at least 4 hours, so the oats soften. / Stir in the grated apple in the morning. If it is too thick, loosen it with a splash of water. / Divide between two bowls and drizzle the honey over.
+
+## Mabele porridge with peanut butter and banana | sorghum maltabella mabella | breakfast | south african | 20 | 2 | bowl brown
+sorghum 90; milk 200; peanutbutter 30; banana 1, sliced; cinnamon 1; salt 1
+Mix the sorghum meal with 200 ml cold water until there are no lumps. / Bring 400 ml water and the salt to the boil. Pour in the sorghum mixture while you whisk. / Turn the heat down and simmer for 12 minutes. Stir often so that it doesn't catch. / Stir in the milk and cook for 3 more minutes. / Top with the peanut butter, banana and cinnamon.
+
+## High-protein oats with berries | jungle oats strawberry whey | breakfast | everyday | 10 | 1 | bowl cream
+oats 50; milk 200; whey 30; berries 100, sliced; seeds 8
+Put the oats, milk and 100 ml water in a pot. Bring to a gentle boil. / Simmer for 4 to 5 minutes and stir until creamy. / Take the pot off the heat and wait 1 minute, then stir in the protein powder. Boiling heat makes it lumpy. / Top with the strawberries and sunflower seeds.
+
+## Peanut butter banana oats | jungle oats porridge | breakfast | everyday | 10 | 1 | bowl cream
+oats 50; milk 220; peanutbutter 20; banana 1, sliced; cinnamon 1
+Simmer the oats, milk and 80 ml water for 5 minutes, stirring now and then. / Mash half the banana into the oats for sweetness. / Swirl the peanut butter through. / Top with the rest of the banana and the cinnamon.
+
+## Spinach and feta omelette | egg low carb | breakfast | everyday | 10 | 1 | plate gold
+egg 3; spinach 60, chopped; feta 30, crumbled; butter 5; pepper 1
+Beat the eggs with the pepper. / Melt the butter in a non-stick pan over medium heat. Wilt the spinach in it for 1 minute. / Pour the eggs over. As the edges set, pull them to the middle so the runny egg flows out. / When it is nearly set, scatter the feta over, fold in half and cook for 1 more minute.
+
+## Shakshuka with chakalaka spice | eggs tomato breakfast pan | breakfast | mediterranean | 25 | 2 | pot red
+egg 4; tintom 400; onion 1, sliced; redpepper 1, sliced; garlic 2, crushed; curry 5; paprika 2.5; oil 10; coriander 5
+Heat the oil in a wide pan. Soften the onion and red pepper for 6 minutes. / Add the garlic, curry powder and paprika. Stir for 1 minute until you can smell them. / Add the tomatoes and simmer for 8 minutes until thick. / Make four hollows and crack an egg into each. / Cover and cook on low for 5 to 7 minutes until the whites are set. Scatter the coriander over.
+
+## Boerewors breakfast pan | wors eggs braai | breakfast | south african | 25 | 2 | pot brown
+boerewors 160; egg 2; cherrytom 200; mushroom 150, halved; spinach 80; pepper 1
+Cook the boerewors in a dry pan over medium heat for 10 minutes, turning, until cooked through. Take it out and slice it. / Fry the mushrooms in the fat left in the pan for 4 minutes. Add the tomatoes for 3 minutes. / Stir the spinach in until it wilts, then put the boerewors back. / Make two hollows, crack in the eggs, cover and cook for 4 to 5 minutes until the whites are set.
+
+## Savoury mince on toast | mince breakfast brunch | breakfast | south african | 25 | 4 | plate brown
+leanmince 400; onion 1, finely chopped; tomato 2, chopped; mixedveg 150; tompaste 20; curry 5; worcester 10; oil 10; brownbread 4, toasted
+Soften the onion in the oil for 5 minutes. / Add the mince and brown it over high heat. Break up the lumps as it cooks. / Stir in the curry powder, tomato paste and Worcestershire sauce for 1 minute. / Add the tomatoes, mixed vegetables and 100 ml water. Simmer for 10 minutes until thick. / Spoon over the toast.
+
+## Avocado and egg toast | avo smashed | breakfast | everyday | 10 | 1 | plate green
+brownbread 2, toasted; avocado 0.5; egg 2; lemon 5; chilliflakes 0.5; pepper 0.5
+Lower the eggs into boiling water and cook for 7 minutes. Cool them under cold water and peel. / Mash the avocado with the lemon juice and black pepper. / Spread it on the toast. Halve the eggs and put them on top. / Finish with the chilli flakes.
+
+## Sweet potato and bacon hash | paleo breakfast eggs | breakfast | everyday | 30 | 2 | pot orange
+sweetpotato 2, cut in 1 cm cubes; bacon 50, chopped; egg 4; greenpepper 1, diced; paprika 2.5; oil 10; parsley 5
+Boil the sweet potato cubes for 5 minutes. Drain them and let them steam dry. / Fry the bacon in the oil until crisp. Lift it out. / Fry the sweet potato in the same pan for 8 minutes, turning only now and then so it browns. Add the green pepper and paprika for 4 minutes. / Put the bacon back, make four hollows and crack in the eggs. / Cover and cook for 4 to 5 minutes until the whites are set. Scatter the parsley over.
+
+## Chickpea scramble | vegan tofu breakfast eggless | breakfast | everyday | 15 | 2 | plate gold
+chickpeas 300; tomato 1, diced; spinach 80; greenpepper 0.5, diced; turmeric 2.5; cumin 2.5; oil 10; lemon 10; tahini 20
+Mash the chickpeas roughly with a fork. Leave some whole. / Fry the green pepper in the oil for 3 minutes. Add the turmeric and cumin for 30 seconds. / Add the chickpeas and 3 tablespoons water. Cook for 4 minutes until hot and golden. / Stir in the tomato and spinach until the spinach wilts. / Take it off the heat and stir in the lemon juice and tahini.
+
+## Banana oat flapjacks | pancakes crumpets | breakfast | everyday | 20 | 2 | plate gold
+oats 100; banana 2; egg 2; milk 80; bakingpowder 5; cinnamon 2; oil 10; berries 100, sliced
+Blend the oats, bananas, eggs, milk, baking powder and cinnamon until smooth. Let the batter stand for 5 minutes. / Heat a little of the oil in a non-stick pan over medium-low heat. / Pour in 2 tablespoons of batter for each flapjack. Turn when bubbles form on top, after about 2 minutes. / Cook the other side for 1 minute. Serve with the strawberries.
+
+## Wheat biscuits with amasi and fruit | weet-bix weetbix maas | breakfast | south african | 5 | 1 | bowl cream
+weetbix 3; amasi 250; banana 0.5, sliced; peanuts 15, chopped
+Break the wheat biscuits into a bowl. / Pour the amasi over and leave for 2 minutes. / Top with the banana and peanuts.
+
+## Coconut chia pudding with pawpaw | vegan low carb | breakfast | everyday | 10 | 2 | glass orange
+chia 60; coconutmilk 200; pawpaw 200; vanilla 5; almonds 20, chopped
+Whisk the chia seeds, coconut milk, vanilla and 200 ml water together. / Wait 5 minutes and whisk again, so the seeds don't sink. / Cover and chill for at least 3 hours, or overnight. / Layer it in two glasses with the pawpaw and finish with the almonds.
+
+## Egg and mushroom breakfast cups | muffins low carb meal prep | breakfast | everyday | 30 | 3 | plate gold
+egg 6; mushroom 200, chopped; redpepper 1, diced; spinach 60, chopped; cheddar 40; oil 5; pepper 1
+Heat the oven to 180 °C. Grease 6 muffin cups. / Fry the mushrooms and red pepper in the oil for 5 minutes until dry. Stir in the spinach. / Divide the vegetables and cheese between the cups. / Beat the eggs with the pepper and pour them in. / Bake for 16 to 18 minutes until puffed and set. They keep in the fridge for 3 days.
+
+## Bean and avo breakfast wrap | vegan burrito | breakfast | mexican | 15 | 2 | board green
+wrap 2; sugarbeans 200; avocado 0.5, sliced; tomato 1, diced; coriander 5; cumin 2.5; oil 5; lemon 10
+Warm the beans in the oil with the cumin for 3 minutes. Crush about half of them. / Mix the tomato, coriander and lemon juice. / Heat the wraps in a dry pan for 30 seconds a side. / Fill them with the beans, tomato and avocado. Fold in the ends and roll up.
+
+## Scrambled eggs with tomato and mushrooms | keto paleo dairy free low carb | breakfast | everyday | 15 | 1 | plate gold
+egg 3; mushroom 100, sliced; cherrytom 100, halved; spinach 40; oliveoil 7.5; pepper 1; salt 0.5
+Fry the mushrooms in half the oil for 4 minutes until golden. Add the tomatoes for 2 minutes and the spinach until it wilts. Tip them onto a plate. / Beat the eggs with the pepper and salt. / Warm the rest of the oil over low heat. Pour in the eggs and stir slowly until they are just set. / Serve the eggs with the vegetables.
+
+## Maize porridge with peanut butter and apple | vegan pap isidudu slap | breakfast | south african | 20 | 2 | bowl cream
+maize 90; peanutbutter 40; apple 1, grated; raisins 25; cinnamon 2; sugar 10; salt 1
+Mix the maize meal with 200 ml cold water until smooth. / Bring 500 ml water and the salt to the boil. Whisk in the maize mixture. / Cover and simmer on low for 14 minutes. Stir often. / Stir in the sugar, raisins and half the peanut butter. / Top with the apple, cinnamon and the rest of the peanut butter.
+
+## Bobotie | cape malay curried mince egg custard | main course | cape malay | 60 | 6 | pot gold
+leanmince 800; onion 2, finely chopped; bread 2; milk 250; egg 2; curry 15; turmeric 5; chutney 60; raisins 40; vinegar 15; bay 4; oil 15; salt 5
+Heat the oven to 180 °C. Soak the bread in the milk, then squeeze it out. Keep the milk. / Soften the onions in the oil for 8 minutes. Stir in the curry powder and half the turmeric for 1 minute. / Add the mince and brown it. Break it up as it cooks. / Mash the bread and stir it in with the chutney, raisins, vinegar and salt. Press the mixture into an oven dish. / Beat the eggs with the milk you kept and the rest of the turmeric. Pour it over and push the bay leaves in. / Bake for 35 minutes until the top is golden and set.
+
+## Lighter bunny chow | durban chicken curry quarter bread | main course | durban | 50 | 4 | board red
+chickenthigh 600, cubed; potato 2, cubed; onion 2, chopped; tintom 400; garlic 4, crushed; ginger 10; curry 20; masala 5; oil 20; coriander 10; roll 4; salt 4
+Fry the onions in the oil for 8 minutes until golden. / Add the garlic, ginger, curry powder and garam masala. Stir for 1 minute with a splash of water. / Add the chicken and turn it in the spices for 4 minutes. / Add the tomatoes, potatoes, salt and 250 ml water. Cover and simmer for 25 minutes until the potato is soft and the chicken is cooked through. / Cut the tops off the rolls and hollow them out. Fill them with curry and scatter the coriander over.
+
+## Sugar bean curry | durban beans bunny vegan | main course | durban | 35 | 4 | bowl red
+sugarbeans 700; onion 1, chopped; tintom 400; potato 2, cubed; garlic 3, crushed; ginger 10; curry 15; cumin 5; oil 20; coriander 10; salt 4
+Fry the onion in the oil until golden, about 7 minutes. / Add the garlic, ginger, curry powder and cumin. Stir for 1 minute. / Add the tomatoes and cook for 5 minutes until the oil comes to the edges. / Add the potatoes, salt and 300 ml water. Cover and simmer for 12 minutes. / Stir in the beans and simmer for 8 minutes. Crush a few to thicken the sauce, then add the coriander.
+
+## Samp and beans | umngqusho stampmielies | main course | south african | 120 | 6 | bowl cream
+samp 300; sugarbeans 480; onion 2, chopped; stock 1; oil 25; pepper 2
+Rinse the samp and soak it in plenty of water overnight. / Drain it, cover with fresh water and simmer for 90 minutes until soft. Top up the water when it runs low. / Fry the onions in the oil until golden. / Stir the beans, onions, crumbled stock cube and black pepper into the samp. / Simmer for 15 minutes and stir often, until creamy.
+
+## Chicken and pap with tomato sheba | grilled chicken braai smoor | main course | south african | 45 | 4 | plate red
+drumsticks 1000; maize 240; tintom 400; onion 1, sliced; garlic 2, crushed; paprika 5; driedherbs 2.5; oil 20; sugar 5; salt 5
+Heat the oven to 200 °C. Rub the drumsticks with the paprika, herbs, half the oil and half the salt. / Roast for 35 to 40 minutes, turning once, until the juices run clear. / Fry the onion in the rest of the oil for 6 minutes. Add the garlic, tomatoes and sugar, and simmer for 15 minutes. / Bring 700 ml water and the rest of the salt to the boil. Pour the maize meal into the middle, cover and leave on low for 5 minutes. / Stir it hard with a wooden spoon. Cover and steam for 20 minutes, stirring twice. / Serve the pap with the sheba and chicken.
+
+## Mogodu | tripe ulusu afval | main course | south african | 180 | 6 | pot cream
+tripe 1200, cut in strips; onion 2, chopped; potato 3, cubed; stock 1; garlic 3, crushed; curry 5; bay 2; oil 15; salt 4
+Rinse the tripe well. Cover with fresh water, bring to the boil for 10 minutes, then drain. / Cover again with fresh water, add the bay leaves and simmer for 2 to 2 and a half hours until soft. / Fry the onions in the oil. Stir in the garlic and curry powder for 1 minute. / Add the onions, potatoes, stock cube and salt to the tripe with enough of its water to cover. / Simmer without a lid for 25 minutes until the potato is soft and the sauce is thick.
+
+## Umleqwa chicken stew | hardbody chicken inkukhu | main course | south african | 75 | 5 | pot brown
+chickenpieces 1000; onion 2, sliced; carrot 3, sliced; potato 3, quartered; stock 1; garlic 2, crushed; oil 10; pepper 2; salt 4
+Brown the chicken in the oil in a heavy pot, in batches. Pour off the extra fat. / Fry the onions in the same pot for 5 minutes. Add the garlic. / Put the chicken back with the stock cube and 600 ml water. Cover and simmer for 30 minutes. / Add the carrots, potatoes, black pepper and salt. / Simmer for 25 more minutes until the chicken comes off the bone.
+
+## Beef potjie | potjiekos stew braai | main course | south african | 150 | 6 | pot brown
+stewbeef 900, cubed; onion 2, chopped; carrot 4, thickly sliced; potato 4, halved; mushroom 250; greenbeans 200; garlic 3, crushed; stock 1; tompaste 30; driedherbs 5; oil 20; salt 5
+Brown the beef in the oil in a potjie or heavy pot, in batches. / Soften the onions in the same pot, then add the garlic, tomato paste and herbs. / Put the beef back with the stock cube and 500 ml water. Cover and simmer on low for 75 minutes. / Layer the carrots, potatoes, green beans and mushrooms on top. Sprinkle the salt over and don't stir. / Cover and cook for 45 minutes until everything is tender. Stir once before serving.
+
+## Tomato bredie | lamb stew tamatiebredie | main course | cape malay | 120 | 5 | pot red
+lambstew 750, cubed; onion 2, sliced; tintom 800; potato 3, quartered; garlic 3, crushed; ginger 10; cinnamon 2; sugar 10; oil 15; chilli 1, chopped; salt 5
+Brown the lamb in the oil in batches. Take it out. / Cook the onions slowly in the same pot for 10 minutes until golden. / Add the garlic, ginger, chilli and cinnamon for 1 minute. / Put the lamb back with the tomatoes, sugar, salt and 200 ml water. Cover and simmer for 60 minutes. / Add the potatoes and cook for 30 minutes until the lamb is soft and the sauce is thick.
+
+## Durban lamb curry | mutton curry | main course | durban | 90 | 5 | bowl red
+lambstew 750, cubed; onion 2, sliced; tintom 400; potato 3, quartered; garlic 4, crushed; ginger 15; curry 25; turmeric 2.5; masala 5; oil 25; coriander 10; salt 5
+Fry the onions in the oil for 10 minutes until brown at the edges. / Add the garlic, ginger, curry powder and turmeric with a splash of water. Stir for 1 minute. / Add the lamb and turn it in the spices for 5 minutes. / Add the tomatoes, salt and 300 ml water. Cover and simmer for 50 minutes. / Add the potatoes and cook for 20 minutes. Stir in the garam masala and coriander.
+
+## Chicken breyani | biryani briyani | main course | cape malay | 75 | 6 | plate gold
+chickenthigh 700, cubed; rice 300; lentils 100; yoghurt 200; onion 2, thinly sliced; egg 3, hard-boiled and halved; garlic 4, crushed; ginger 15; masala 15; turmeric 5; cinnamon 2; oil 25; coriander 10; salt 6
+Mix the chicken with the yoghurt, garlic, ginger, garam masala, turmeric, cinnamon and half the salt. Leave for 20 minutes. / Boil the lentils for 20 minutes until just soft. Drain. / Boil the rice in salted water for 8 minutes, so it is still firm. Drain. / Fry the onions in the oil until deep golden. Keep half for the top. / Add the chicken to the onions in the pot and cook for 8 minutes. / Layer the lentils and rice on top. Sprinkle 100 ml water over, cover tightly and cook on the lowest heat for 25 minutes. / Top with the eggs, fried onions and coriander.
+
+## Pickled fish | kerrievis easter | main course | cape malay | 45 | 6 | plate gold
+hake 900, in chunks; onion 3, sliced in rings; vinegar 250; sugar 60; curry 15; turmeric 5; bay 3; flour 30; oil 30; salt 5
+Dust the fish with the flour and half the salt. Fry it in the oil for 3 minutes a side until cooked through. Put it in a glass dish. / Simmer the onions, vinegar, sugar, curry powder, turmeric, bay leaves, the rest of the salt and 125 ml water for 10 minutes. The onions should keep some bite. / Pour the hot sauce over the fish so that it is covered. / Cool, cover and keep in the fridge for at least a day. Eat it cold within 4 days.
+
+## Hake with lemon and herb potatoes | baked fish | main course | everyday | 45 | 4 | plate white
+hake 640; potato 4, in thin wedges; lemon 45; oliveoil 25; driedherbs 5; garlic 2, crushed; greenbeans 300; parsley 10; salt 4
+Heat the oven to 210 °C. Toss the potatoes with half the oil, the herbs and half the salt. Roast for 25 minutes. / Mix the rest of the oil with the garlic and half the lemon juice. / Push the potatoes aside, add the green beans and fish, and spoon the garlic oil over. / Roast for 12 minutes until the fish flakes easily. / Pour over the rest of the lemon juice and scatter the parsley on top.
+
+## Pilchard fish cakes | lucky star tinned fish frikkadels | main course | south african | 35 | 4 | plate gold
+pilchards 400, drained, sauce kept; potato 3, boiled and mashed; onion 1, grated; egg 1; crumbs 60; parsley 10; curry 5; oil 30; lemon 20
+Lift the pilchards out of their sauce and flake them. / Mix them with the mash, onion, egg, parsley, curry powder and half the crumbs. / Shape into 8 cakes and press them into the rest of the crumbs. Chill for 10 minutes. / Fry in the oil over medium heat for 4 minutes a side until golden. / Warm the tomato sauce from the tin and serve it with the cakes and lemon juice.
+
+## Pilchard pasta | lucky star tinned fish spaghetti | main course | italian | 25 | 4 | bowl red
+pasta 320; pilchards 400; onion 1, chopped; garlic 3, crushed; tintom 400; chilliflakes 1; oil 15; spinach 100; lemon 15
+Cook the pasta in salted water. Keep a cup of the water. / Fry the onion in the oil for 6 minutes. Add the garlic and chilli flakes for 1 minute. / Add the tomatoes and simmer for 8 minutes. / Break the pilchards into chunks and stir them in with their sauce and the spinach. Heat for 3 minutes. / Toss with the pasta, lemon juice and a splash of the pasta water.
+
+## Snoek and sweet potato cakes | smoked fish patat | main course | cape malay | 40 | 4 | plate orange
+snoek 350; sweetpotato 2, boiled and mashed; spring 4, sliced; egg 1; crumbs 60; coriander 10; lemon 20; oil 25
+Check the snoek carefully for bones. / Mix it with the mashed sweet potato, spring onions, egg, coriander and half the crumbs. / Shape into 8 cakes, press them into the rest of the crumbs and chill for 15 minutes. / Fry in the oil for 4 minutes a side until crisp. / Squeeze the lemon juice over.
+
+## Peri-peri chicken with corn and slaw | portuguese grilled nandos style | main course | portuguese | 45 | 4 | plate red
+chickenthigh 700; periperi 10; paprika 5; lemon 45; garlic 3, crushed; oil 20; mealie 4; cabbage 300; carrot 2, grated; lightmayo 40; yoghurt 60; salt 4
+Mix the chicken with the peri-peri spice, paprika, garlic, half the lemon juice, the oil and the salt. Leave for 20 minutes. / Boil the mealies for 10 minutes. / Grill the chicken over medium-high heat for 5 to 6 minutes a side until cooked through. Char the mealies next to it. / Mix the cabbage and carrots with the mayonnaise, yoghurt and the rest of the lemon juice. / Rest the chicken for 5 minutes and serve.
+
+## Braai chicken sosaties with couscous | kebabs skewers | main course | cape malay | 40 | 4 | plate gold
+chickenbreast 600, cubed; onion 1, in chunks; greenpepper 1, in chunks; jam 40; curry 10; vinegar 20; oil 15; couscous 200; parsley 10; lemon 15; salt 4
+Stir the jam, curry powder, vinegar, oil and salt together. Coat the chicken and leave for 20 minutes, or overnight. / Thread the chicken onto skewers with the onion and green pepper. / Braai or grill for 10 to 12 minutes, turning, until cooked through. / Pour 250 ml boiling water over the couscous. Cover for 5 minutes and fluff with a fork. / Stir the parsley and lemon juice through the couscous.
+
+## Boerewors with pap and chakalaka | braai wors plate | main course | south african | 40 | 4 | plate brown
+boerewors 480; maize 220; onion 1, chopped; carrot 2, grated; greenpepper 1, diced; tintom 200; bakedbeans 200; curry 5; chilli 1, chopped; oil 10; salt 3
+Bring 650 ml water and the salt to the boil. Pour in the maize meal, cover and leave on low for 5 minutes. Stir hard, then steam for 20 minutes. / Fry the onion, green pepper and chilli in the oil for 5 minutes. Stir in the curry powder and carrots for 3 minutes. / Add the tomatoes and beans and simmer for 8 minutes. / Braai the boerewors over medium coals for 10 to 12 minutes, turning once, until cooked through. / Serve together.
+
+## Rump steak with creamed spinach | steak keto low carb | main course | everyday | 25 | 2 | plate green
+rump 400; spinach 300, chopped; cream 60; onion 0.5, finely chopped; butter 10; garlic 1, crushed; parmesan 15; oil 5; pepper 2; salt 2
+Take the steak out of the fridge 20 minutes before cooking. Rub it with the oil, salt and pepper. / Sear in a very hot pan for 3 to 4 minutes a side for medium. Rest it for 5 minutes. / Soften the onion in the butter for 4 minutes. Add the garlic and spinach and cook until the water is gone. / Stir in the cream and Parmesan for 2 minutes until thick. / Slice the steak and serve it on the spinach.
+
+## Lamb chops with Greek salad | braai tjops keto low carb | main course | mediterranean | 25 | 2 | plate green
+lambchop 300; tomato 2, in wedges; cucumber 0.5, sliced; redonion 0.5, sliced; feta 60, cubed; lettuce 100; lemon 20; oliveoil 10; driedherbs 2.5; salt 2
+Rub the chops with the herbs and salt. / Braai or grill for 4 to 5 minutes a side for medium. Rest for 5 minutes. / Toss the lettuce, tomatoes, cucumber and red onion with the oil and lemon juice. / Scatter the feta over and serve with the chops.
+
+## Pork chops with fried cabbage | vark kool | main course | everyday | 30 | 2 | plate green
+porkchop 360; cabbage 400; apple 1, sliced; onion 1, sliced; mustard 10; vinegar 15; oil 15; pepper 1; salt 3
+Season the chops with half the salt and the pepper. Fry them in half the oil for 5 to 6 minutes a side, until cooked through. Rest them. / Fry the onion in the rest of the oil in the same pan for 4 minutes. / Add the cabbage, apple and the rest of the salt. Cook for 8 minutes, stirring, until soft and golden. / Stir in the mustard and vinegar and serve with the chops.
+
+## Cottage pie with sweet potato | shepherds pie mince | main course | everyday | 60 | 5 | pot orange
+leanmince 600; sweetpotato 4, cubed; onion 1, chopped; carrot 2, diced; peas 150; tompaste 40; worcester 15; stock 1; milk 60; butter 10; oil 10; driedherbs 2.5
+Heat the oven to 200 °C. Boil the sweet potato until soft. Drain and mash it with the milk and butter. / Fry the onion and carrots in the oil for 6 minutes. Add the mince and brown it. / Stir in the tomato paste, Worcestershire sauce, herbs, stock cube and 250 ml water. Simmer for 12 minutes. / Stir in the peas and tip it into an oven dish. / Spread the mash over the top and bake for 25 minutes until golden.
+
+## Lean spaghetti bolognese | bolognaise mince pasta | main course | italian | 40 | 4 | plate red
+leanmince 500; pasta 300; onion 1, finely chopped; carrot 2, grated; celery 1, finely chopped; tintom 400; tompaste 30; garlic 3, crushed; driedherbs 5; oil 10; parmesan 20; salt 3
+Soften the onion, carrots and celery in the oil for 8 minutes. / Add the garlic and mince. Brown over high heat. / Stir in the tomato paste, herbs, tomatoes, salt and 150 ml water. Simmer for 20 minutes. / Cook the pasta in salted water, then toss it with the sauce. / Finish with the Parmesan.
+
+## Lentil bolognese | vegan mince pasta vegetarian | main course | italian | 45 | 4 | plate red
+lentils 200; wholepasta 280; onion 1, finely chopped; carrot 2, grated; mushroom 200, finely chopped; tintom 400; tompaste 40; garlic 3, crushed; driedherbs 5; oil 20; salt 4
+Boil the lentils in plenty of water for 20 minutes until soft. Drain. / Fry the onion, carrots and mushrooms in the oil for 10 minutes until the pan is dry. / Add the garlic, tomato paste and herbs for 1 minute. / Add the tomatoes, lentils, salt and 200 ml water. Simmer for 12 minutes. / Cook the pasta and serve the sauce over it.
+
+## Macaroni cheese with broccoli | mac and cheese bake | main course | everyday | 45 | 5 | pot gold
+pasta 320; broccoli 400; milk 600; flour 40; butter 30; cheddar 160; mustard 10; crumbs 30; pepper 1; salt 2
+Heat the oven to 200 °C. Cook the pasta for 2 minutes less than the packet says. Add the broccoli for the last 2 minutes. Drain. / Melt the butter, stir in the flour and cook for 1 minute. / Whisk in the milk a little at a time. Simmer for 4 minutes until thick. / Take it off the heat and stir in the mustard, salt, pepper and three quarters of the cheese. / Mix with the pasta and broccoli in an oven dish. Top with the crumbs and the rest of the cheese. / Bake for 18 minutes until bubbling.
+
+## Chicken and broccoli pasta | creamy high protein | main course | italian | 30 | 4 | bowl cream
+chickenbreast 500, sliced; pasta 280; broccoli 350; cottage 250; milk 100; garlic 3, crushed; parmesan 30; oil 10; lemon 15; pepper 1; salt 2
+Cook the pasta. Add the broccoli for the last 3 minutes. Keep a cup of the water and drain. / Fry the chicken in the oil for 6 minutes until golden and cooked through. Add the garlic for 1 minute. / Blend the cottage cheese with the milk until smooth. / Toss everything together off the heat with the Parmesan, lemon juice, salt and pepper. Loosen it with the pasta water.
+
+## Butternut and feta pasta | vegetarian roasted | main course | italian | 40 | 4 | bowl orange
+butternut 700; pasta 300; feta 120, crumbled; spinach 150; garlic 4, whole; oliveoil 25; driedherbs 2.5; chilliflakes 1; seeds 20; salt 2
+Heat the oven to 210 °C. Roast the butternut and garlic with the oil, herbs, chilli flakes and salt for 30 minutes. / Cook the pasta and keep a cup of the water. / Squeeze the soft garlic out of its skin and mash it with a third of the butternut and a little pasta water. / Toss the pasta with the mash, spinach and the rest of the butternut. / Top with the feta and sunflower seeds.
+
+## Chicken stir-fry with rice | chinese vegetables | main course | asian | 25 | 4 | bowl brown
+chickenbreast 550, sliced; rice 260; mixedveg 300; redpepper 1, sliced; cabbage 200; soysauce 45; garlic 3, crushed; ginger 15; cornflour 8; honey 15; oil 20
+Cook the rice. / Mix the soy sauce, honey, cornflour and 80 ml water. / Fry the chicken in half the oil over high heat for 5 minutes until cooked through. Take it out. / Fry the red pepper, cabbage and mixed vegetables in the rest of the oil for 4 minutes. Add the garlic and ginger for 1 minute. / Put the chicken back, pour the sauce in and stir until it is glossy. Serve over the rice.
+
+## Beef and green bean stir-fry | steak noodles low carb | main course | asian | 20 | 3 | bowl green
+rump 450, thinly sliced; greenbeans 300; redpepper 1, sliced; soysauce 40; garlic 3, crushed; ginger 15; honey 10; cornflour 5; oil 15; sesame 10
+Mix the soy sauce, honey, cornflour and 60 ml water. / Sear the beef in half the oil in a very hot pan for 2 minutes. Take it out. / Fry the green beans in the rest of the oil with a splash of water for 5 minutes. Add the red pepper for 2 minutes. / Add the garlic and ginger for 1 minute, then the beef and the sauce. / Stir until glossy and scatter the sesame seeds over.
+
+## Egg fried rice | leftover rice vegetarian chinese | main course | asian | 15 | 2 | bowl gold
+rice 150; egg 4; mixedveg 250; spring 3, sliced; soysauce 30; garlic 2, crushed; ginger 10; oil 15
+Use rice that was cooked, cooled quickly and kept in the fridge for no more than a day. Or cook it now and spread it out to cool. / Scramble the eggs in a third of the oil. Take them out. / Fry the mixed vegetables in the rest of the oil for 3 minutes. Add the garlic and ginger. / Add the rice and fry over high heat for 4 minutes until it is steaming hot. / Stir in the soy sauce, eggs and spring onions.
+
+## Lighter butter chicken | indian curry murgh makhani | main course | durban | 45 | 4 | bowl orange
+chickenbreast 650, cubed; yoghurt 150; tintom 400; onion 1, chopped; garlic 4, crushed; ginger 15; masala 10; turmeric 2.5; paprika 5; butter 20; cream 80; rice 240; sugar 5; coriander 10; salt 4
+Mix the chicken with the yoghurt, half the garlic and ginger, half the garam masala and the turmeric. Leave for 15 minutes. / Soften the onion in the butter for 8 minutes. Add the rest of the garlic, ginger and garam masala, and the paprika. / Add the tomatoes, sugar and salt. Simmer for 10 minutes, then blend until smooth. / Cook the rice. / Add the chicken to the sauce and simmer for 12 minutes until cooked through. / Stir in the cream and coriander.
+
+## Dhal with rice | lentil curry vegan | main course | durban | 35 | 4 | bowl gold
+redlentils 280; rice 220; onion 1, chopped; tomato 2, chopped; garlic 4, crushed; ginger 10; turmeric 5; cumin 5; masala 5; oil 25; coriander 10; lemon 15; salt 5
+Rinse the lentils. Simmer them with the turmeric and 1 litre of water for 20 minutes until soft. Skim off the foam. / Cook the rice. / Fry the onion in the oil until golden. Add the cumin, garlic and ginger for 1 minute. / Add the tomatoes and garam masala and cook for 5 minutes. / Stir this into the lentils with the salt. Simmer for 5 minutes, then add the lemon juice and coriander.
+
+## Chickpea and spinach curry | vegan chana coconut | main course | durban | 30 | 4 | bowl orange
+chickpeas 480; spinach 250; coconutmilk 200; tintom 400; onion 1, chopped; garlic 3, crushed; ginger 15; curry 15; brownrice 220; oil 15; lemon 15; salt 4
+Start the brown rice first. It needs about 30 minutes. / Fry the onion in the oil for 7 minutes. Add the garlic, ginger and curry powder for 1 minute. / Add the tomatoes and cook for 6 minutes until thick. / Add the chickpeas, coconut milk and salt. Simmer for 10 minutes. / Stir in the spinach until it wilts and add the lemon juice. Serve over the rice.
+
+## Prawn curry with rice | seafood coconut | main course | durban | 30 | 3 | bowl orange
+prawns 450; coconutmilk 200; tintom 300; onion 1, sliced; garlic 3, crushed; ginger 10; curry 10; turmeric 2.5; oil 15; rice 200; coriander 10; lemon 15; salt 3
+Cook the rice. / Fry the onion in the oil for 7 minutes. Add the garlic, ginger, curry powder and turmeric for 1 minute. / Add the tomatoes and salt and cook for 8 minutes. Pour in the coconut milk and bring it to a simmer. / Add the prawns and cook for 3 to 4 minutes until pink all the way through. / Finish with the lemon juice and coriander.
+
+## Soya mince curry | vegan toppers imana | main course | south african | 30 | 4 | bowl brown
+soya 160; onion 1, chopped; tomato 3, chopped; mixedveg 300; potato 1, diced small; garlic 2, crushed; curry 15; tompaste 30; oil 20; rice 200; salt 3
+Soak the soya mince in 400 ml hot water for 10 minutes. / Cook the rice. / Fry the onion in the oil for 6 minutes. Add the garlic and curry powder for 1 minute. / Add the tomatoes, tomato paste and potato with 150 ml water. Cover and cook for 8 minutes. / Add the soya mince, mixed vegetables and salt. Simmer for 10 minutes until thick and serve with the rice.
+
+## Vegetable potjie | vegan stew braai | main course | south african | 60 | 5 | pot orange
+butternut 400; potato 3, halved; carrot 3, thickly sliced; greenbeans 200; marrow 3, thickly sliced; butterbeans 400; tintom 400; onion 2, sliced; garlic 3, crushed; vegstock 1; driedherbs 5; oil 20; salt 4
+Soften the onions in the oil in a heavy pot. Add the garlic and herbs. / Layer the potatoes, carrots and butternut on top. Pour in the tomatoes, crumbled stock cube and 250 ml water. / Cover and cook gently for 25 minutes without stirring. / Add the green beans, baby marrows, butter beans and salt. / Cover and cook for 15 minutes until everything is tender.
+
+## Stuffed gem squash | skorsie mince | main course | south african | 45 | 3 | plate green
+gemsquash 3, halved; leanmince 350; onion 1, chopped; tomato 2, chopped; corn 100; cheddar 45; garlic 2, crushed; driedherbs 2.5; oil 10; salt 3
+Boil the gem squash halves for 12 minutes until just soft. Scoop out the seeds. / Fry the onion in the oil for 5 minutes. Add the garlic and mince and brown it. / Add the tomatoes, sweetcorn, herbs and salt. Simmer for 10 minutes until thick. / Heat the oven to 200 °C. Fill the squash with the mince and top with the cheese. / Bake for 12 minutes until golden.
+
+## Homemade kota | spatlo sphatlho quarter township | main course | south african | 35 | 2 | board gold
+roll 2; potato 2, in chips; leanmince 200; egg 2; atchar 20; lettuce 60; tomato 1, sliced; cheddar 30; paprika 2.5; oil 15; salt 2
+Heat the oven to 220 °C. Toss the chips with 10 ml of the oil, the paprika and half the salt. Bake for 25 minutes, turning once. / Shape the mince into 2 patties and season with the rest of the salt. Fry for 4 minutes a side until cooked through. / Fry the eggs in the rest of the oil. / Hollow out the rolls. Fill them with the lettuce, tomato, atchar, patty, cheese and egg. / Push some of the chips in and serve the rest on the side.
+
+## Homemade beef burger | hamburger patty | main course | everyday | 30 | 4 | board brown
+leanmince 500; roll 4; onion 1, half grated and half sliced; egg 1; crumbs 30; lettuce 100; tomato 2, sliced; mustard 10; worcester 10; lightmayo 40; oil 10; pepper 1; salt 3
+Mix the mince with the grated onion, egg, crumbs, mustard, Worcestershire sauce, salt and pepper. Shape into 4 patties. / Chill for 10 minutes so they hold together. / Fry or braai in the oil for 5 minutes a side until cooked through. / Toast the rolls. Spread them with the mayonnaise. / Fill with the lettuce, tomato, sliced onion and patties.
+
+## Chicken burger with slaw | crumbed | main course | everyday | 35 | 4 | board gold
+chickenbreast 500, in 4 pieces; roll 4; crumbs 60; egg 1; cabbage 200; carrot 1, grated; yoghurt 80; lemon 15; paprika 5; oil 20; salt 3
+Press the chicken pieces to an even thickness. / Dip them in the beaten egg, then in the crumbs mixed with the paprika and half the salt. / Fry in the oil over medium heat for 5 minutes a side until golden and cooked through. / Mix the cabbage and carrot with the yoghurt, lemon juice and the rest of the salt. / Toast the rolls and fill them with the chicken and slaw.
+
+## Frikkadels with tomato gravy | meatballs frikkadelle | main course | south african | 45 | 4 | pot red
+leanmince 500; bread 2, crumbled; egg 1; onion 2, one grated and one sliced; tintom 400; garlic 2, crushed; driedherbs 2.5; sugar 5; oil 20; pepper 1; salt 4; potato 4, boiled
+Mix the mince with the bread, egg, grated onion, herbs, pepper and half the salt. Shape into 12 balls. / Brown them in the oil on all sides. Take them out. / Fry the sliced onion in the same pan for 6 minutes. Add the garlic, tomatoes, sugar and the rest of the salt. / Put the frikkadels back, cover and simmer for 15 minutes until cooked through. / Serve with the potatoes.
+
+## Beef tacos with bean salsa | mexican mince | main course | mexican | 30 | 4 | board red
+leanmince 400; wrap 8; kidneybeans 240; tomato 2, diced; redonion 0.5, diced; lettuce 100; cheddar 50; cumin 5; paprika 5; garlic 2, crushed; tompaste 20; lemon 20; oil 10; salt 3
+Brown the mince in the oil. Add the garlic, cumin, paprika, tomato paste and half the salt with 100 ml water. Simmer for 8 minutes. / Mix the beans, tomatoes, red onion, lemon juice and the rest of the salt. / Warm the wraps in a dry pan. / Fill them with the lettuce, mince, bean salsa and cheese.
+
+## Chilli con carne | mince beans mexican | main course | mexican | 50 | 5 | bowl red
+leanmince 500; kidneybeans 400; tintom 400; onion 1, chopped; redpepper 1, diced; garlic 3, crushed; cumin 5; paprika 10; chilliflakes 2; cocoa 5; brownrice 250; oil 10; salt 4
+Fry the onion and red pepper in the oil for 6 minutes. Add the mince and brown it. / Stir in the garlic, cumin, paprika, chilli flakes and cocoa for 1 minute. / Add the tomatoes, salt and 200 ml water. Simmer for 20 minutes. Start the rice now. / Add the beans and cook for 10 minutes until thick. / Serve over the rice.
+
+## Salmon with broccoli and lemon | keto fish low carb paleo | main course | everyday | 20 | 2 | plate orange
+salmon 300; broccoli 350; oliveoil 15; lemon 25; garlic 2, sliced; almonds 20, sliced; pepper 1; salt 2
+Heat the oven to 200 °C. Toss the broccoli with the oil, garlic and half the salt on a tray. Roast for 6 minutes. / Add the salmon, skin side down. Season it with the pepper and the rest of the salt. / Roast for 10 to 12 minutes until the salmon flakes. / Pour the lemon juice over and scatter the almonds on top.
+
+## Hake and vegetable tray bake | fish low carb paleo | main course | mediterranean | 30 | 3 | plate red
+hake 540; cherrytom 300; marrow 3, sliced; redpepper 2, in chunks; oliveoil 25; lemon 20; driedherbs 5; parsley 10; pepper 1; salt 3
+Heat the oven to 210 °C. Toss the tomatoes, baby marrows and red peppers with the oil, herbs and half the salt. Roast for 14 minutes. / Put the fish on top and season it with the pepper and the rest of the salt. / Roast for 11 minutes until the fish flakes easily. / Finish with the lemon juice and parsley.
+
+## Chicken and vegetable skewers | kebabs braai paleo low carb | main course | mediterranean | 30 | 3 | plate gold
+chickenbreast 550, cubed; marrow 2, thickly sliced; redpepper 2, in chunks; oliveoil 25; lemon 30; paprika 5; cumin 2.5; driedherbs 2.5; coriander 10; salt 3
+Mix the oil, lemon juice, paprika, cumin, herbs and salt. Coat the chicken and vegetables and leave for 15 minutes. / Thread them onto skewers. / Braai or grill for 12 minutes, turning, until the chicken is cooked through. / Scatter the coriander over.
+
+## Mince and cauliflower mash | keto low carb cottage pie | main course | everyday | 35 | 3 | bowl brown
+mince 450; cauliflower 700; butter 25; cream 40; onion 0.5, finely chopped; mushroom 200, sliced; garlic 2, crushed; driedherbs 2.5; pepper 1; salt 4
+Boil the cauliflower for 10 minutes until very soft. Drain well and let it steam dry. / Fry the mushrooms and onion with the mince until brown. Add the garlic, herbs and half the salt with 100 ml water. Simmer for 10 minutes. / Blend the cauliflower with the butter, cream, pepper and the rest of the salt. / Serve the mince over the mash.
+
+## Creamy chicken and mushroom pan | keto low carb | main course | everyday | 30 | 3 | pot cream
+chickenthigh 550; mushroom 300, sliced; cream 180; spinach 150; garlic 3, crushed; parmesan 25; butter 15; driedherbs 2.5; pepper 1; salt 3
+Season the chicken with the salt and pepper. Brown it in half the butter for 5 minutes a side. Take it out. / Fry the mushrooms in the rest of the butter until golden and dry. Add the garlic and herbs. / Pour in the cream and 50 ml water. Put the chicken back and simmer for 8 minutes until cooked through. / Stir in the spinach and Parmesan until the spinach wilts.
+
+## Brinjal and lentil bake | vegetarian moussaka | main course | mediterranean | 60 | 4 | pot brown
+brinjal 2, sliced; lentils 180; tintom 400; onion 1, chopped; garlic 3, crushed; tompaste 30; cinnamon 1; driedherbs 5; oliveoil 30; yoghurt 200; egg 1; parmesan 25; salt 4
+Heat the oven to 210 °C. Brush the brinjals with half the oil and roast for 20 minutes. / Boil the lentils for 20 minutes and drain. / Fry the onion in the rest of the oil. Add the garlic, tomato paste, cinnamon and herbs, then the tomatoes, lentils and salt. Simmer for 10 minutes. / Layer the lentils and brinjals in an oven dish. / Beat the yoghurt with the egg and half the Parmesan. Spread it on top with the rest of the Parmesan. / Bake for 25 minutes until golden.
+
+## Stuffed peppers with rice and beans | mexican vegan | main course | mexican | 50 | 4 | plate red
+redpepper 4, halved; rice 160; kidneybeans 240; corn 150; tintom 300; onion 1, chopped; garlic 2, crushed; cumin 5; paprika 5; oil 15; coriander 10; avocado 1, sliced; salt 3
+Heat the oven to 200 °C. Cook the rice. / Fry the onion in the oil for 6 minutes. Add the garlic, cumin and paprika, then the tomatoes and salt. Simmer for 6 minutes. / Stir in the rice, beans and sweetcorn. / Fill the pepper halves, put them in an oven dish with a splash of water and cover. / Bake for 25 minutes. Uncover and bake for 8 more minutes. / Serve with the avocado and coriander.
+
+## Peanut and sweet potato stew | vegan west african | main course | african | 40 | 4 | bowl orange
+sweetpotato 3, cubed; chickpeas 240; spinach 150; tintom 400; peanutbutter 80; onion 1, chopped; garlic 3, crushed; ginger 15; chilli 1, chopped; vegstock 1; oil 10; lemon 15; peanuts 20, chopped
+Fry the onion in the oil for 6 minutes. Add the garlic, ginger and chilli for 1 minute. / Add the sweet potatoes, tomatoes, stock cube and 400 ml water. Simmer for 15 minutes. / Stir a ladle of the hot liquid into the peanut butter until smooth, then stir it back into the pot. / Add the chickpeas and simmer for 8 minutes. / Stir in the spinach and lemon juice. Top with the peanuts.
+
+## Morogo and pap with sugar beans | imifino vegan | main course | south african | 40 | 3 | plate green
+maize 200; morogo 400; sugarbeans 360; tomato 2, chopped; onion 1, chopped; garlic 2, crushed; oil 20; chilliflakes 1; salt 4
+Bring 600 ml water and a third of the salt to the boil. Pour in the maize meal, cover and leave on low for 5 minutes. Stir hard, then steam for 20 minutes. / Wash the morogo well. Boil it for 5 minutes, drain and chop. / Fry the onion in the oil for 6 minutes. Add the garlic, chilli flakes and tomatoes for 5 minutes. / Stir in the morogo and the rest of the salt and cook for 5 minutes. / Warm the beans and serve everything together.
+
+## Chicken livers peri-peri | budget iron | main course | portuguese | 20 | 3 | pot red
+livers 500, trimmed; onion 1, sliced; tintom 200; cream 40; garlic 3, crushed; periperi 7.5; butter 15; lemon 15; parsley 5; salt 2; roll 3
+Pat the livers dry. Sear them in the butter over high heat for 2 to 3 minutes a side. Take them out. / Fry the onion in the same pan for 5 minutes. Add the garlic and peri-peri spice for 1 minute. / Add the tomatoes and salt and simmer for 5 minutes. Stir in the cream. / Put the livers back for 3 to 4 minutes until cooked through, with no pink left. / Add the lemon juice and parsley and serve with the rolls.
+
+## Beef shin and vegetable stew | slow cooked budget | main course | south african | 160 | 6 | pot brown
+shin 1000; onion 2, chopped; carrot 4, sliced; celery 2, sliced; potato 4, cubed; tompaste 40; stock 1; garlic 3, crushed; driedherbs 5; flour 20; oil 20; salt 5
+Toss the beef in the flour. Brown it in the oil in batches. / Soften the onions and celery in the same pot. Add the garlic, tomato paste and herbs. / Put the beef back with the stock cube and 800 ml water. Cover and simmer gently for 90 minutes. / Add the carrots, potatoes and salt. / Cook for 40 minutes until the beef falls apart.
+
+## Tuna and corn jacket potatoes | baked potato lunch | main course | everyday | 15 | 2 | plate gold
+potato 2; tuna 170; corn 100; cottage 120; spring 2, sliced; lemon 10; pepper 1; lettuce 60
+Prick the potatoes all over. Microwave on high for 8 to 10 minutes, turning once, until soft. Or bake at 200 °C for an hour. / Boil the sweetcorn for 2 minutes and drain. / Mix the tuna, sweetcorn, cottage cheese, spring onions, lemon juice and pepper. / Cut the potatoes open and fill them. Serve with the lettuce.
+
+## Chicken mayo wrap | lunchbox leftover chicken | main course | everyday | 15 | 2 | board green
+chickenbreast 260; wrap 2; lettuce 80; tomato 1, sliced; cucumber 0.25, sliced; lightmayo 30; yoghurt 40; mustard 5; oil 5; pepper 1; salt 1
+Season the chicken with the salt and pepper. Fry it in the oil for 6 minutes a side until cooked through. Rest it and slice it. / Mix the mayonnaise, yoghurt and mustard. / Spread it on the wraps. / Fill them with the lettuce, tomato, cucumber and chicken. Roll up tightly.
+
+## Roast chicken and vegetables | sunday lunch tray | main course | south african | 70 | 5 | plate gold
+chickenpieces 1100; potato 4, in chunks; carrot 4, in chunks; pumpkin 500; onion 2, in wedges; oil 15; driedherbs 5; paprika 5; garlic 4, whole; lemon 30; salt 5
+Heat the oven to 200 °C. Toss the vegetables with the oil, half the herbs and half the salt in a large roasting tin. / Rub the chicken with the paprika, the rest of the herbs and salt, and the lemon juice. / Sit the chicken on the vegetables, skin side up. / Roast for 50 to 55 minutes until the juices run clear. Turn the vegetables once. / Rest for 5 minutes and spoon the pan juices over.
+
+## Roasted vegetable and chickpea couscous | vegan bowl | main course | mediterranean | 35 | 4 | bowl orange
+couscous 220; chickpeas 400; marrow 3, sliced; redpepper 2, in chunks; redonion 2, in wedges; butternut 300; oliveoil 30; cumin 5; lemon 40; tahini 40; parsley 15; salt 4
+Heat the oven to 210 °C. Toss the vegetables and chickpeas with the oil, cumin and half the salt. Roast for 28 minutes. / Pour 280 ml boiling water over the couscous with the rest of the salt. Cover for 5 minutes and fluff it. / Mix the tahini with the lemon juice and enough water to make a runny sauce. / Toss the couscous with the vegetables and parsley and drizzle the sauce over.
+
+## Vegetable bean chilli | vegan meat free | main course | mexican | 40 | 5 | bowl red
+kidneybeans 400; sugarbeans 300; tintom 800; corn 200; onion 2, chopped; greenpepper 2, diced; garlic 4, crushed; cumin 10; paprika 10; chilliflakes 2; cocoa 5; oil 20; brownrice 250; salt 5
+Fry the onions and green peppers in the oil for 8 minutes. / Add the garlic, cumin, paprika, chilli flakes and cocoa for 1 minute. / Add the tomatoes and salt and simmer for 12 minutes. Cook the rice. / Add both beans and the sweetcorn and cook for 10 minutes. / Serve over the rice.
+
+## Rump steak with roast sweet potato and beetroot | lean paleo gluten free | main course | south african | 40 | 2 | plate orange
+rump 360; sweetpotato 1, in wedges; greenbeans 200; beetroot 150, in wedges; oliveoil 15; driedherbs 2.5; pepper 2; salt 2
+Heat the oven to 210 °C. Toss the sweet potato and beetroot with the oil and half the herbs. Roast for 28 minutes. / Boil the green beans for 4 minutes and drain. / Rub the steak with the pepper, salt and the rest of the herbs. / Sear in a very hot pan for 3 minutes a side for medium. Rest for 5 minutes and slice.
+
+## Paleo beef and pumpkin curry | dairy free coconut | main course | durban | 50 | 4 | bowl orange
+stewbeef 650, sliced thinly; pumpkin 600; coconutmilk 200; tintom 300; greenbeans 200; ginger 20; turmeric 5; cumin 5; chilli 1, chopped; oil 15; coriander 10; lemon 15; salt 4
+Brown the beef in the oil in batches. / Add the ginger, chilli, turmeric and cumin for 1 minute. / Add the tomatoes, salt and 200 ml water. Cover and simmer for 25 minutes. / Add the pumpkin and coconut milk and cook for 12 minutes. / Add the green beans for 5 minutes. Finish with the lemon juice and coriander.
+
+## Mince and cabbage pan | egg roll bowl keto low carb kool | main course | asian | 25 | 3 | bowl green
+mince 480; cabbage 500; mushroom 150, sliced; spring 4, sliced; garlic 3, crushed; ginger 15; chilliflakes 1; vinegar 15; sesame 10; oil 5; salt 3
+Brown the mince in the oil over high heat until the edges are crisp. / Add the garlic, ginger and chilli flakes for 1 minute. / Add the mushrooms and cabbage. Cook for 8 minutes, stirring, until soft with a little bite. / Stir in the vinegar and salt. / Scatter the spring onions and sesame seeds over.
+
+## Lemon and herb chicken with pumpkin | paleo roast tray | main course | south african | 50 | 4 | plate orange
+chickenthigh 700; pumpkin 800; greenbeans 250; oliveoil 25; lemon 45; driedherbs 5; paprika 5; garlic 3, crushed; parsley 10; salt 4
+Heat the oven to 200 °C. Toss the pumpkin with half the oil, the paprika and half the salt on a tray. Roast for 15 minutes. / Mix the rest of the oil and salt with the lemon juice, garlic and herbs. Coat the chicken in it. / Add the chicken and green beans to the tray. / Roast for 25 minutes until the chicken is cooked through. / Scatter the parsley over.
+
+## Chicken, avo and mango salad | paleo summer lunch | main course | south african | 20 | 2 | bowl green
+chickenbreast 350; avocado 1, sliced; mango 200; lettuce 150; cucumber 0.5, sliced; coriander 10; lemon 25; oliveoil 15; chilliflakes 1; salt 2
+Season the chicken with the salt and chilli flakes. Fry it in a third of the oil for 6 minutes a side until cooked through. Rest it and slice it. / Mix the rest of the oil with the lemon juice. / Toss the lettuce, cucumber and coriander in it. / Top with the mango, avocado and chicken.
+
+## Biltong and avo salad | lunch protein low carb | salad | south african | 10 | 2 | bowl green
+biltong 80; avocado 1, sliced; lettuce 150; cherrytom 150, halved; cucumber 0.5, sliced; feta 40, crumbled; oliveoil 10; lemon 15; seeds 10
+Toss the lettuce, tomatoes and cucumber with the oil and lemon juice. / Lay the avocado and biltong on top. / Scatter the feta and sunflower seeds over.
+
+## Tuna and butter bean salad | high protein lunch | salad | mediterranean | 10 | 2 | bowl white
+tuna 240; butterbeans 240; cherrytom 150, halved; redonion 0.5, thinly sliced; cucumber 0.5, diced; parsley 10; oliveoil 15; lemon 25; pepper 1
+Mix the oil, lemon juice and black pepper in a large bowl. / Add the beans, tomatoes, red onion and cucumber. Toss well. / Flake the tuna over and fold in the parsley.
+
+## Chicken Caesar-style salad | lettuce protein | salad | everyday | 20 | 2 | bowl green
+chickenbreast 320; lettuce 200; brownbread 1, cubed; greekyog 80; parmesan 20; lemon 15; mustard 5; garlic 1, crushed; oil 10; pepper 1; salt 2
+Season the chicken with the salt and pepper. Fry it in half the oil for 6 minutes a side until cooked through. Rest it. / Toast the bread cubes in the rest of the oil until crisp. / Mix the yoghurt, half the Parmesan, lemon juice, mustard and garlic. / Toss the lettuce in the dressing. Top with the sliced chicken, bread cubes and the rest of the Parmesan.
+
+## Chakalaka bean salad | braai side vegan | salad | south african | 20 | 6 | bowl red
+bakedbeans 400; kidneybeans 240; carrot 3, grated; greenpepper 1, diced; onion 1, chopped; tomato 2, diced; curry 7.5; chilli 1, chopped; oil 20; vinegar 15; salt 2
+Fry the onion, green pepper and chilli in the oil for 5 minutes. / Stir in the curry powder and carrots for 3 minutes. / Add the tomatoes and cook for 4 minutes. / Take it off the heat and stir in both beans, the vinegar and salt. Serve warm or cold.
+
+## Roasted beetroot and feta salad | beet orange | salad | everyday | 15 | 3 | plate red
+beetroot 400, in wedges; feta 80, crumbled; orange 1, in segments; spinach 100; redonion 0.5, thinly sliced; seeds 20; oliveoil 15; vinegar 10
+Mix the oil and vinegar. / Toss the beetroot in half of it. / Pile up the spinach, beetroot, orange and red onion. / Scatter the feta and sunflower seeds over and add the rest of the dressing.
+
+## Lentil and roast butternut salad | vegan lunch meal prep | salad | mediterranean | 40 | 4 | bowl orange
+lentils 220; butternut 500; spinach 120; redonion 1, thinly sliced; oliveoil 25; lemon 30; cumin 5; parsley 15; seeds 25; salt 4
+Heat the oven to 210 °C. Roast the butternut with half the oil, the cumin and half the salt for 28 minutes. / Boil the lentils for 20 minutes until tender but whole. Drain. / Mix the rest of the oil and salt with the lemon juice and toss the warm lentils in it. / Fold in the butternut, spinach, red onion and parsley. Top with the seeds.
+
+## Lighter braai potato salad | mayo aartappelslaai | side dish | south african | 30 | 6 | bowl cream
+potato 6, cubed; egg 3, hard-boiled and chopped; lightmayo 60; yoghurt 120; mustard 15; spring 4, sliced; parsley 10; pepper 1; salt 3
+Boil the potatoes in salted water for 12 minutes until just soft. Drain and cool. / Mix the mayonnaise, yoghurt, mustard, salt and pepper. / Fold in the potatoes, eggs, spring onions and parsley. / Chill for 30 minutes before serving.
+
+## Chakalaka | spicy relish braai | side dish | south african | 25 | 6 | bowl red
+onion 1, chopped; greenpepper 1, diced; redpepper 1, diced; carrot 4, grated; tintom 400; garlic 2, crushed; ginger 10; chilli 2, chopped; curry 10; oil 20; bakedbeans 200; salt 3
+Fry the onion, peppers and chillies in the oil for 6 minutes. / Add the garlic, ginger and curry powder for 1 minute. / Stir in the carrots and cook for 4 minutes. / Add the tomatoes and salt and simmer for 8 minutes. / Stir in the beans and heat through.
+
+## Creamed spinach | side low carb | side dish | south african | 15 | 4 | bowl green
+spinach 600, chopped; onion 1, finely chopped; cream 80; milk 100; flour 15; butter 15; pepper 1; salt 2
+Soften the onion in the butter for 5 minutes. / Add the spinach and cook until it wilts and the water is gone. / Stir in the flour for 1 minute. / Pour in the milk and cream. Simmer for 3 minutes until thick, then season with the salt and pepper.
+
+## Roast pumpkin with cinnamon | pampoen sweet | side dish | south african | 35 | 4 | plate orange
+pumpkin 900; brownsugar 20; cinnamon 2.5; butter 20; salt 1
+Heat the oven to 200 °C. / Melt the butter and toss it with the pumpkin, sugar, cinnamon and salt. / Spread out in one layer in an oven dish. / Roast for 30 minutes, turning once, until soft and golden.
+
+## Morogo with tomato and peanuts | imifino wild spinach vegan | side dish | south african | 20 | 4 | bowl green
+morogo 500; tomato 2, chopped; onion 1, chopped; peanuts 50, crushed; oil 15; chilliflakes 1; salt 2
+Wash the morogo well. Boil it for 5 minutes, drain and chop. / Fry the onion in the oil for 6 minutes. Add the tomatoes and chilli flakes for 4 minutes. / Stir in the morogo and salt and cook for 5 minutes. / Stir the peanuts through.
+
+## Apple and carrot slaw | coleslaw cabbage | side dish | everyday | 10 | 4 | bowl orange
+cabbage 300; carrot 2, grated; apple 1, grated; yoghurt 100; lemon 15; raisins 25; salt 1
+Mix the yoghurt, lemon juice and salt. / Add the cabbage, carrots, apple and raisins. / Toss well and leave for 5 minutes before serving.
+
+## Butternut soup | creamy vegetarian | soup | south african | 40 | 5 | bowl orange
+butternut 1000; onion 1, chopped; carrot 1, sliced; garlic 2, crushed; ginger 10; vegstock 1; milk 200; butter 15; curry 2.5; pepper 1; salt 2
+Soften the onion in the butter for 6 minutes. Add the garlic, ginger and curry powder for 1 minute. / Add the butternut, carrot, stock cube and 800 ml water. / Cover and simmer for 20 minutes until very soft. / Blend until smooth. Stir in the milk, salt and pepper and heat gently.
+
+## Lentil and vegetable soup | hearty vegan budget | soup | south african | 45 | 6 | bowl brown
+lentils 250; carrot 3, diced; celery 2, sliced; onion 1, chopped; potato 2, diced; tintom 400; garlic 3, crushed; vegstock 1; cumin 5; oil 20; spinach 100; lemon 15; salt 4
+Fry the onion, carrots and celery in the oil for 8 minutes. / Add the garlic and cumin for 1 minute. / Add the lentils, potatoes, tomatoes, stock cube and 1.4 litres of water. / Simmer for 28 minutes until the lentils are soft. / Stir in the spinach, lemon juice and salt.
+
+## Chicken, corn and noodle soup | mealie comfort | soup | asian | 30 | 4 | bowl gold
+chickenbreast 400; pasta 120; corn 200; carrot 2, sliced; spring 3, sliced; ginger 15; garlic 2, crushed; stock 1; egg 1; pepper 1; salt 2
+Bring 1.3 litres of water to the boil with the stock cube, ginger and garlic. / Add the chicken and simmer for 14 minutes until cooked through. Take it out and shred it. / Add the carrots and pasta and cook for 8 minutes. / Add the sweetcorn and chicken for 2 minutes. / Stir the soup in a circle and pour in the beaten egg to make threads. Finish with the spring onions, salt and pepper.
+
+## Beef and bean soup | sop vleis winter | soup | south african | 100 | 6 | bowl brown
+shin 500; sugarbeans 400; carrot 3, sliced; celery 2, sliced; onion 1, chopped; potato 2, cubed; tompaste 30; stock 1; pepper 2; oil 10; parsley 15; salt 4
+Brown the beef in the oil. / Add the onion, celery and tomato paste and stir for 5 minutes. / Add the stock cube and 1.6 litres of water. Cover and simmer for 60 minutes. / Add the carrots, potatoes and beans and cook for 25 minutes. / Take the meat off the bone, put it back and season with the pepper, salt and parsley.
+
+## Tomato and red lentil soup | vegan quick | soup | everyday | 30 | 4 | bowl red
+redlentils 160; tintom 800; onion 1, chopped; carrot 2, grated; garlic 3, crushed; vegstock 1; paprika 5; oil 15; sugar 5; salt 2
+Fry the onion and carrots in the oil for 6 minutes. Add the garlic and paprika for 1 minute. / Add the lentils, tomatoes, sugar, stock cube and 800 ml water. / Simmer for 20 minutes until the lentils fall apart. / Blend until smooth and season with the salt.
+
+## Biltong and egg snack box | lunchbox low carb protein | snack | south african | 10 | 1 | board brown
+biltong 30; egg 1, hard-boiled; cherrytom 80; cucumber 0.25, in sticks; cheddar 20
+Boil the egg for 9 minutes. Cool it under cold water and peel it. / Cut the egg in half. / Pack everything in a lunchbox and keep it cold.
+
+## Peanut butter energy balls | no bake oats date | snack | everyday | 15 | 8 | plate cream
+oats 100; peanutbutter 90; honey 50; raisins 50; chia 15; cocoa 10
+Mix everything in a bowl until it sticks together. Add a teaspoon of water if it is dry. / Chill for 10 minutes. / Roll into 16 balls. Two balls are a serving. / Keep them in the fridge for up to a week.
+
+## Yoghurt with toasted seeds and berries | parfait granola | snack | everyday | 5 | 1 | glass white
+greekyog 200; berries 120, sliced; seeds 10; oats 15; honey 8
+Toast the oats and seeds in a dry pan for 3 minutes until golden. / Layer the yoghurt and strawberries in a glass. / Top with the oats and seeds and drizzle the honey over.
+
+## Hummus with carrot sticks | chickpea dip vegan | snack | mediterranean | 10 | 4 | bowl cream
+chickpeas 400; tahini 40; lemon 40; garlic 1; oliveoil 15; cumin 2.5; carrot 4, in sticks; salt 2
+Blend the chickpeas, tahini, lemon juice, garlic, cumin and salt with 60 ml cold water until smooth. / Add more water if it is too thick. / Drizzle the oil over and serve with the carrots.
+
+## Roasted chickpeas | crunchy vegan crisps | snack | everyday | 35 | 3 | bowl gold
+chickpeas 400; oil 12; paprika 5; cumin 2.5; salt 2
+Heat the oven to 200 °C. Dry the chickpeas very well with a cloth. / Toss them with the oil and salt on a tray. / Roast for 28 to 30 minutes, shaking twice, until crunchy. / Toss with the paprika and cumin while they are hot.
+
+## Banana peanut smoothie | shake protein breakfast drink | snack | everyday | 5 | 1 | glass cream
+banana 1; milk 250; peanutbutter 16; oats 20; cinnamon 1
+Put everything in a blender with 3 ice cubes and blend for 1 minute until smooth. / Drink it straight away.
+
+## Berry amasi smoothie | maas shake | snack | south african | 5 | 1 | glass pink
+amasi 250; berries 150; banana 0.5; oats 15; honey 7
+Put everything in a blender. / Blend for 1 minute until smooth. / Add a few ice cubes if you like it cold.
+
+## Iced rooibos and orange | tea cold drink | snack | south african | 10 | 4 | glass orange
+rooibos 4; orange 2, juiced; honey 20; lemon 15
+Steep the rooibos bags in 1 litre of boiling water for 8 minutes. Take them out. / Stir in the honey while it is hot. / Cool, then add the orange and lemon juice. / Chill and serve over ice.
+
+## Wholewheat banana bread | loaf | snack | everyday | 65 | 12 | board brown
+banana 4, very ripe and mashed; brownflour 280; egg 2; yoghurt 120; oil 60; brownsugar 80; bakingpowder 12; cinnamon 4; vanilla 5; salt 2
+Heat the oven to 175 °C. Line a loaf tin. / Whisk the bananas, eggs, yoghurt, oil, sugar and vanilla. / Fold in the flour, baking powder, cinnamon and salt until just mixed. / Bake for 50 to 55 minutes until a skewer comes out clean. / Cool before slicing into 12.
+
+## Wholewheat mealie bread | corn loaf braai | snack | south african | 60 | 12 | board gold
+brownflour 300; corn 350; egg 2; buttermilk 250; oil 40; bakingpowder 15; sugar 20; cheddar 60; paprika 2.5; salt 4
+Heat the oven to 180 °C. Line a loaf tin. / Blend half the sweetcorn with the buttermilk, eggs and oil. / Mix the flour, baking powder, sugar, paprika and salt. Stir in the wet mixture, the rest of the sweetcorn and the cheese. / Bake for 45 to 50 minutes until a skewer comes out clean. / Cool for 15 minutes and slice into 12.
+
+## Oven-baked vetkoek with curried mince | magwinya amagwinya | main course | south african | 90 | 6 | board brown
+flour 450; yeast 7; sugar 15; oil 25; leanmince 500; onion 1, chopped; mixedveg 150; tomato 2, chopped; curry 15; chutney 30; garlic 2, crushed; salt 7
+Mix the flour, yeast, sugar and 5 ml of the salt. Add 300 ml lukewarm water and 10 ml of the oil. Knead for 8 minutes and leave to rise for 45 minutes. / Heat the oven to 200 °C. Shape 6 balls, brush them with 10 ml of the oil and rest for 10 minutes. Bake for 18 minutes until golden. / Fry the onion in the rest of the oil. Add the mince and brown it. / Add the garlic, curry powder, tomatoes, mixed vegetables, chutney and the rest of the salt. Simmer for 12 minutes. / Split the vetkoek and fill them.
+
+## Lighter milk tart cups | melktert dessert | dessert | south african | 25 | 6 | glass cream
+milk 700; egg 2; sugar 50; cornflour 45; butter 10; vanilla 5; cinnamon 3; oats 40
+Toast the oats in a dry pan for 4 minutes. Divide them between 6 glasses. / Whisk the eggs, sugar and cornflour with 100 ml of the milk. / Heat the rest of the milk until steaming. Pour it slowly onto the egg mixture while you whisk. / Return it to the pot and stir over medium heat for 4 to 5 minutes until thick and bubbling. / Stir in the butter and vanilla, pour into the glasses and dust with the cinnamon. Chill.
+
+## Baked apples with raisins | dessert fruit | dessert | everyday | 40 | 4 | bowl gold
+apple 4, cored; raisins 40; oats 30; brownsugar 15; butter 15; cinnamon 3; greekyog 200
+Heat the oven to 180 °C. / Mix the raisins, oats, sugar, butter and cinnamon. Press it into the apples. / Stand them in a dish with 100 ml water. / Bake for 30 minutes until soft and serve with the yoghurt.
+
+## Chocolate avocado mousse | sweet | dessert | everyday | 10 | 4 | glass brown
+avocado 2; cocoa 40; honey 60; coconutmilk 60; vanilla 5; salt 0.5; berries 100
+Blend the avocados, cocoa, honey, coconut milk, vanilla and salt until completely smooth. / Taste and add a little more cocoa if you like it dark. / Divide between 4 glasses and chill for 30 minutes. / Top with the strawberries.
+
+## Fruit salad with lemon syrup | vrugteslaai vegan | dessert | south african | 15 | 5 | bowl orange
+pawpaw 300; pineapple 300; mango 200; orange 2, in segments; banana 1, sliced; lemon 20; sugar 15
+Warm the sugar with the lemon juice and 2 tablespoons water until it dissolves. Cool it. / Mix the pawpaw, pineapple, mango and orange. / Pour the syrup over and chill for 20 minutes. / Add the banana just before serving.

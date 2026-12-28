@@ -1,0 +1,165 @@
+# key | name | aisle | what it is | USDA entry (raw, as bought; "-" counts as nothing) | how it is measured | what the shop calls it, when that differs
+# What it is: m meat, f fish, s shellfish, d dairy, e egg, g gluten, n tree nuts, p peanuts, y soya, t sesame, w mustard, b beans and lentils, r grain, u added sugar, o honey, h not low FODMAP, k starchy
+# Allergens lean to caution: stock cubes, sausages and bought sauces are tagged with what they usually contain.
+# z is white potato, which paleo leaves out.
+# Measured: g (then the part you can eat, when there is bone), ml <grams in one ml>, or each <grams> <plural>
+[meat]
+mince|beef mince|meat|m|Beef, ground, 85% lean meat / 15% fat, raw|g
+leanmince|lean beef mince|meat|m|Beef, ground, 95% lean meat / 5% fat, raw|g|extra lean mince
+stewbeef|stewing beef|meat|m|Beef, chuck for stew, raw|g
+rump|rump steak|meat|m|Beef, top sirloin, steak, raw#201|g
+shin|beef shin, bone in|meat|m|Beef, shank crosscuts, raw|g .75|stewing beef
+lambstew|stewing lamb|meat|m|Lamb, cubed for stew or kabob (leg and shoulder), raw|g
+lambchop|lamb loin chops|meat|m|Lamb, loin, cooked, broiled#316|g .75|lamb chops
+porkchop|pork loin chops|meat|m|Pork, fresh, loin, blade (chops), bone-in#222|g .78|pork chops
+boerewors|boerewors|meat|m g y|Sausage, beef, fresh, cooked|g
+bacon|back bacon|meat|m|Canadian bacon, unprepared|g|bacon
+ham|sliced ham|meat|m|Ham, sliced, pre-packaged|g
+biltong|lean biltong, sliced|snacks|m|@Biltong, lean|g|biltong
+chickenbreast|chicken breast fillets|meat|m|Chicken, broiler or fryers, breast, skinless, boneless#120|g
+chickenthigh|chicken thigh fillets|meat|m|Chicken, dark meat, thigh, meat only, raw|g
+chickenpieces|chicken pieces, skin on|meat|m|Chicken, thigh, meat and skin, raw|g .72|chicken pieces
+drumsticks|chicken drumsticks|meat|m|Chicken, drumstick, meat and skin, raw|g .68
+livers|chicken livers|meat|m|Chicken, liver, all classes, raw|g
+tripe|cleaned beef tripe|meat|m|Beef, variety meats and by-products, tripe, raw|g
+hake|hake fillets|meat|f|Fish, whiting, mixed species, raw|g|hake
+salmon|salmon fillets|meat|f|Fish, salmon, Atlantic, farmed, raw|g
+snoek|smoked snoek, flaked|meat|f|Fish, mackerel, king, cooked|g
+pilchards|tinned pilchards in tomato sauce|pantry|f|Fish, sardine, Pacific, canned in tomato sauce|g|pilchards
+tuna|tinned tuna in water, drained|pantry|f|Fish, tuna, light, canned in water, drained solids|g|tuna
+prawns|prawns, peeled|meat|s|Crustaceans, shrimp, raw|g|prawns
+[dairy]
+egg|egg|dairy|e|Egg, whole, raw, fresh|each 52 eggs
+milk|low fat milk|dairy|d h|Milk, reduced fat, fluid, 2% milkfat, without|ml 1.03
+fullmilk|full cream milk|dairy|d h|Milk, whole, 3.25%|ml 1.03
+amasi|amasi|dairy|d h|Milk, buttermilk, fluid, whole|ml 1.03
+buttermilk|buttermilk|dairy|d h|Milk, buttermilk, fluid, cultured, lowfat|ml 1.03
+yoghurt|plain low fat yoghurt|dairy|d h|Yogurt, plain, low fat|g|plain yoghurt
+greekyog|plain Greek yoghurt|dairy|d h|Yogurt, Greek, plain, nonfat|g|greek yoghurt
+cream|fresh cream|dairy|d h|Cream, fluid, light (coffee|ml 1
+cheddar|cheddar cheese, grated|dairy|d|Cheese, cheddar|g|cheddar
+feta|feta cheese|dairy|d|Cheese, feta|g|feta
+mozzarella|mozzarella cheese, grated|dairy|d|Cheese, mozzarella, whole milk|g|mozzarella
+parmesan|Parmesan, grated|dairy|d|Cheese, parmesan, grated|g|parmesan
+cottage|low fat cottage cheese|dairy|d h|Cheese, cottage, lowfat, 2% milkfat|g|cottage cheese
+butter|butter|dairy|d|Butter, salted|g
+[produce]
+onion|onion|produce|h|Onions, raw|each 110 onions
+redonion|red onion|produce|h|Onions, raw|each 110 red onions
+spring|spring onion|produce|h|Onions, spring or scallions, raw|each 15 spring onions
+garlic|garlic clove|produce|h|Garlic, raw|each 4 garlic cloves
+ginger|fresh ginger, grated|produce||Ginger root, raw|g
+tomato|tomato|produce||Tomatoes, red, ripe, raw|each 120 tomatoes
+cherrytom|cherry tomatoes|produce||Tomatoes, red, ripe, raw|g
+greenpepper|green pepper|produce||Peppers, sweet, green, raw|each 150 green peppers
+redpepper|red pepper|produce||Peppers, sweet, red, raw|each 150 red peppers
+chilli|fresh chilli|produce||Peppers, hot chili, red, raw|each 10 fresh chillies
+carrot|carrot|produce||Carrots, raw|each 70 carrots
+celery|celery stick|produce|h|Celery, raw|each 40 celery sticks
+potato|potato|produce|k z|Potatoes, flesh and skin, raw|each 170 potatoes
+sweetpotato|sweet potato|produce|k h|Sweet potato, raw, unprepared|each 200 sweet potatoes
+butternut|butternut, peeled and cubed|produce|k h|Squash, winter, butternut, raw|g|butternut
+pumpkin|pumpkin, peeled and cubed|produce|k|Pumpkin, raw|g|pumpkin
+cabbage|cabbage, shredded|produce|h|Cabbage, raw|g|cabbage
+spinach|spinach or Swiss chard|produce||Spinach, raw|g|spinach
+morogo|morogo leaves|produce||Amaranth leaves, raw|g|spinach
+broccoli|broccoli florets|produce||Broccoli, raw|g|broccoli
+cauliflower|cauliflower florets|produce|h|Cauliflower, raw|g|cauliflower
+greenbeans|green beans|produce||Beans, snap, green, raw|g
+marrow|baby marrow|produce||Squash, summer, zucchini, raw|each 120 baby marrows
+brinjal|brinjal|produce||Eggplant, raw|each 350 brinjals
+mushroom|button mushrooms|produce|h|Mushrooms, white, raw|g|mushrooms
+lettuce|lettuce leaves|produce||Lettuce, iceberg, raw|g|lettuce
+cucumber|cucumber|produce||Cucumber, with peel, raw|each 300 cucumbers
+beetroot|cooked beetroot|produce|h|Beets, cooked, boiled, drained|g|beetroot
+gemsquash|gem squash|produce|k|Squash, winter, acorn, raw|each 190 gem squashes
+mealie|fresh mealie|produce|k r h|Corn, sweet, white, cooked, boiled|each 110 fresh mealies
+avocado|ripe avocado|produce|h|Avocados, raw|each 150 ripe avocados
+lemon|lemon juice|produce||Lemon juice, raw|ml 1.02|lemons
+coriander|fresh coriander, chopped|produce||Coriander (cilantro) leaves, raw|g
+parsley|fresh parsley, chopped|produce||Parsley, fresh|g
+banana|banana|produce|h|Bananas, raw|each 118 bananas
+apple|apple|produce|h|Apples, raw, with skin|each 170 apples
+orange|orange|produce||Oranges, raw|each 140 oranges
+berries|strawberries|produce||Strawberries, raw|g
+pawpaw|pawpaw, cubed|produce||Papayas, raw|g
+mango|mango, cubed|produce|h|Mangos, raw|g
+pineapple|pineapple, cubed|produce||Pineapple, raw|g
+[bakery]
+bread|white bread slice|bakery|g r h y|Bread, white|each 35 white bread slices|white bread
+brownbread|brown bread slice|bakery|g r h y|Bread, whole-wheat#252|each 35 brown bread slices|brown bread
+roll|bread roll|bakery|g r h y|Rolls, hamburger or hotdog, plain|each 50 bread rolls|bread rolls
+wrap|flour wrap|bakery|g r h|Tortillas, ready-to-bake or -fry, flour, refrigerated|each 50 flour wraps
+[pantry]
+maize|maize meal|pantry|r k|Cornmeal, degermed, white|g
+sorghum|sorghum meal (mabele)|pantry|r k|Sorghum flour, whole-grain|g|sorghum meal
+samp|samp|pantry|r k h|Cereals, QUAKER, hominy grits, white, dry|g
+oats|rolled oats|pantry|r g k|Cereals, QUAKER, Quick Oats, Dry|g|oats
+rice|white rice|pantry|r k|Rice, white, long-grain, parboiled, dry|g
+brownrice|brown rice|pantry|r k|Rice, brown, long-grain, raw|g
+pasta|pasta|pantry|r g h k|Pasta, dry|g
+wholepasta|wholewheat pasta|pantry|r g h k|Pasta, whole-wheat, dry|g
+couscous|couscous|pantry|r g h k|Couscous, dry|g
+flour|cake flour|pantry|r g h k|Wheat flour, white, all-purpose|g
+brownflour|brown bread flour|pantry|r g h k|Wheat flour, whole-grain|g
+weetbix|wheat biscuit|pantry|r g h k u|Cereals ready-to-eat, WEETABIX|each 19 wheat biscuits
+crumbs|dry breadcrumbs|pantry|r g h y|Bread, white, toasted|g
+cornflour|cornflour|pantry|r k|Cornstarch|g
+sugarbeans|cooked sugar beans|pantry|b h k|Beans, pinto, mature seeds, cooked, boiled|g|tinned beans
+bakedbeans|baked beans in tomato sauce|pantry|b h k u|Beans, baked, canned, plain|g|baked beans
+kidneybeans|tinned kidney beans, drained|pantry|b h k|Beans, kidney, red, mature seeds, canned#121|g|kidney beans
+butterbeans|tinned butter beans, drained|pantry|b h k|Lima beans, large, mature seeds, canned|g|butter beans
+chickpeas|tinned chickpeas, drained|pantry|b h k|Chickpeas (garbanzo beans, bengal gram), mature seeds, canned, drained|g|chickpeas
+lentils|dry brown lentils|pantry|b h k|Lentils, raw|g|lentils
+redlentils|dry red lentils|pantry|b h k|Lentils, pink or red, raw|g|red lentils
+soya|dry soya mince|pantry|b y h g|Soy flour, defatted|g
+tintom|chopped tinned tomatoes|pantry||Tomatoes, crushed, canned|g
+tompaste|tomato paste|pantry||Tomato products, canned, paste, without salt added|g
+stock|stock cube|pantry|g y h m|Soup, beef broth or bouillon, powder, dry|each 10 stock cubes
+vegstock|vegetable stock cube|pantry|g y h|Soup, beef broth or bouillon, powder, dry|each 10 vegetable stock cubes|stock cubes
+coconutmilk|coconut milk|pantry||~Nuts, coconut milk, canned (liquid|ml 1
+peas|frozen peas|frozen|b h k|Peas, green, frozen, unprepared|g
+corn|frozen sweetcorn|frozen|r k h|Corn, sweet, yellow, frozen, kernels|g|frozen corn
+mixedveg|frozen mixed vegetables|frozen|b k r h|Vegetables, mixed, frozen, unprepared|g
+oil|sunflower oil|pantry||Oil, sunflower, linoleic, (approx|ml 0.92
+oliveoil|olive oil|pantry||Oil, olive|ml 0.92
+peanutbutter|peanut butter|pantry|p b|Peanut Butter, smooth|g
+mayo|mayonnaise|pantry|e w u|Salad dressing, mayonnaise|g
+lightmayo|light mayonnaise|pantry|e w u|Salad dressing, mayonnaise, light|g|mayonnaise
+chutney|fruit chutney|pantry|u h|@Fruit chutney|g
+tomsauce|tomato sauce|pantry|u h|Catsup|g
+atchar|mango atchar|pantry|h w|@Mango atchar|g|atchar
+soysauce|soy sauce|pantry|y g h|Soy sauce made from soy and wheat (shoyu)|ml 1.1
+worcester|Worcestershire sauce|pantry|f g h u|Sauce, worcestershire|ml 1.1
+mustard|mustard|pantry|w|Mustard, prepared|g
+vinegar|vinegar|pantry||Vinegar, cider|ml 1
+honey|honey|pantry|o u h|Honey|g
+sugar|sugar|pantry|u|Sugars, granulated|g|white sugar
+brownsugar|brown sugar|pantry|u|Sugars, brown|g
+jam|apricot jam|pantry|u h|Jams and preserves, apricot|g
+raisins|raisins|snacks|h|Raisins, dark, seedless|g
+peanuts|roasted peanuts|snacks|p b|Peanuts, all types, dry-roasted, with salt|g|peanuts
+almonds|almonds|snacks|n h|Nuts, almonds|g
+chia|chia seeds|pantry||Seeds, chia seeds|g
+seeds|sunflower seeds|snacks||Seeds, sunflower seed kernels, dried|g
+sesame|sesame seeds|pantry|t|Seeds, sesame seeds, whole, dried|g
+tahini|tahini|pantry|t|Seeds, sesame butter, tahini, from roasted|g
+cocoa|cocoa powder|pantry||Cocoa, dry powder, unsweetened|g
+darkchoc|dark chocolate|snacks|u d y|Chocolate, dark, 70-85%|g
+whey|vanilla whey protein|pantry|d y|Beverages, Protein powder whey based|g
+bakingpowder|baking powder|pantry||Leavening agents, baking powder, double-acting, sodium aluminum sulfate|ml 0.9
+yeast|instant yeast|pantry||Leavening agents, yeast, baker's, active dry|g
+curry|medium curry powder|pantry|w h|Spices, curry powder|ml 0.42|curry powder
+turmeric|turmeric|pantry||Spices, turmeric, ground|ml 0.6
+cumin|ground cumin|pantry||Spices, cumin seed|ml 0.42
+paprika|smoked paprika|pantry||Spices, paprika|ml 0.46
+cinnamon|ground cinnamon|pantry||Spices, cinnamon, ground|ml 0.52
+masala|garam masala|pantry|w h|Spices, curry powder|ml 0.42
+periperi|peri-peri spice|pantry|h|Spices, paprika|ml 0.46|peri-peri spice
+driedherbs|dried mixed herbs|pantry||Spices, thyme, dried|ml 0.2|mixed herbs
+chilliflakes|chilli flakes|pantry||Spices, paprika|ml 0.4
+pepper|black pepper|pantry||-|ml 0.5
+salt|salt|pantry||-|ml 1.2
+bay|bay leaf|pantry||-|each 0.2 bay leaves
+vanilla|vanilla essence|pantry||-|ml 1
+rooibos|rooibos tea bag|drinks||-|each 2.5 rooibos tea bags|rooibos tea

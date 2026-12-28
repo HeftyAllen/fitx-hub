@@ -19,6 +19,8 @@ import { toast } from "sonner";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isSameDay, isToday } from "date-fns";
 import { useChallenges } from "@/hooks/useChallenges";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
+import { isOurs } from "@/lib/our-recipes";
+import DishArt from "@/components/nutrition/DishArt";
 
 interface WorkoutPlan {
   id: string;
@@ -346,7 +348,7 @@ export default function CalendarView() {
                   <div key={me.id} className="space-y-2">
                     {me.meals.map((m, i) => (
                       <div key={`${m.id}-${i}`} className="flex min-w-0 items-center gap-2 p-2 rounded-xl bg-tone-amber/5 border border-tone-amber/20">
-                        {m.image
+                        {isOurs(m.id) ? <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg"><DishArt id={String(m.id)} /></div> : m.image
                           ? <img src={`https://spoonacular.com/recipeImages/${m.id}-90x90.jpg`} alt="" className="w-9 h-9 shrink-0 rounded-lg object-cover" />
                           : <div className="w-9 h-9 shrink-0 rounded-lg bg-secondary flex items-center justify-center text-base">🍽️</div>}
                         <div className="flex-1 min-w-0">

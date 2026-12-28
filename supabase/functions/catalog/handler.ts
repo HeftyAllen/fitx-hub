@@ -79,7 +79,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const left = quota(target.service, response.headers); if (left) await call("fitx_catalog_quota", left, server).catch(() => {});
     if (!response.ok) { console.error(`${target.service} answered ${response.status}`); return reply(response.status === 402 || response.status === 429 ? 429 : 502, { error: response.status === 402 || response.status === 429 ? "limit" : "unavailable" }); }
     const data = trim(target.service, await response.json());
-    await call("fitx_catalog_save", { p_service: target.service, p_key: target.key, p_data: data }, server).catch(() => {});
+    // The recipe service does not allow copies of its answers, so only exercises are kept.
+    if (target.service === "exercises") await call("fitx_catalog_save", { p_service: target.service, p_key: target.key, p_data: data }, server).catch(() => {});
     return reply(200, { data });
   } catch (error) {
     console.error(error instanceof Error ? error.message : "catalog failed");

@@ -8,7 +8,7 @@ import MemberPageHeader from "@/components/member/MemberPageHeader";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import {
-    generateMealPlan, canGenerateMealPlan, countMealPlan,
+    generateMealPlan,
   getRecentFoods, pushRecentFood,
   type RecentFood,
 } from "@/lib/spoonacular";
@@ -23,6 +23,8 @@ import {
 import { toast } from "sonner";
 import { suggestFoods } from "@/lib/food-words";
 import { findLocalFoods } from "@/lib/local-foods";
+import { isOurs } from "@/lib/our-recipes";
+import DishArt from "@/components/nutrition/DishArt";
 import { findMatches, index } from "@/lib/match";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
@@ -59,13 +61,13 @@ const DIETS = [
   { value: "",            label: "All" },
   { value: "vegetarian",  label: "Vegetarian" },
   { value: "vegan",       label: "Vegan" },
+  { value: "dairy free",  label: "Dairy-Free" },
   { value: "ketogenic",   label: "Keto" },
   { value: "paleo",       label: "Paleo" },
   { value: "gluten free", label: "Gluten-Free" },
   { value: "whole30",     label: "Whole30" },
   { value: "pescetarian", label: "Pescetarian" },
   { value: "primal",      label: "Primal" },
-  { value: "low fodmap",  label: "Low FODMAP" },
 ];
 
 const DEFAULT_MACRO_GOALS = { calories: 2200, protein: 150, carbs: 250, fat: 70, fiber: 30 };
@@ -790,7 +792,6 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
   const calories = typedCalories ?? targets.calorieTarget;
   const [generating, setGenerating] = useState(false);
   const [plan, setPlan] = useState<any | null>(null);
-  const [throttle, setThrottle] = useState(canGenerateMealPlan());
 
   // Load saved plan from Firestore
   useEffect(() => {
@@ -837,14 +838,11 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
         if (Object.values(cells).some(cell => cell?.removed)) await setDoc(typedRef, { cells: Object.fromEntries(Object.entries(cells).filter(([, cell]) => !cell?.removed)), updatedAt: Date.now() });
       }
       setPlan(result);
-      countMealPlan();
       void logActivity("meal.plan");
       toast.success("Meal plan generated and synced to calendar 🎉");
     } catch (e: any) {
-      if (e.message?.startsWith("MEAL_PLAN_THROTTLED:")) {
-        toast.error(`Plan generator on cooldown — try again in ${e.message.split(":")[1]}`);
-      } else if (e.message === "DAILY_LIMIT_REACHED") {
-        toast.error("Meal plans have reached today's limit. Please try again tomorrow.");
+      if (e.message?.startsWith("NOT_UNDERSTOOD:")) {
+        toast.error(`We don't know “${e.message.slice(15)}”, so no plan was made. Check the spelling under Intolerances.`);
       } else if (e.message === "NO_RECIPES") {
         toast.error("Not enough recipes match that diet. Try fewer restrictions.");
       } else {
@@ -852,7 +850,6 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
       }
     } finally {
       setGenerating(false);
-      setThrottle(canGenerateMealPlan());
     }
   };
 
@@ -869,12 +866,12 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
             <h3 className="font-bold text-base flex items-center gap-2">
               <Sparkles size={16} className="text-tone-amber" /> Generate Weekly Meal Plan
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Built from your calorie, protein and fat targets. You can make one new plan a day.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Built from FitX recipes to fit your calorie, protein and fat targets.</p>
           </div>
-          <button onClick={generate} disabled={generating || !throttle.ok}
+          <button onClick={generate} disabled={generating}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-bg text-primary-foreground text-sm font-bold shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed">
             {generating ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
-            {!throttle.ok ? `Wait ${throttle.nextAvailable}` : generating ? "Generating..." : plan ? "Regenerate" : "Generate Plan"}
+            {generating ? "Generating..." : plan ? "Regenerate" : "Generate Plan"}
           </button>
         </div>
 
@@ -941,12 +938,14 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
             </div>
           )}
 
+          {dayData.nutrients?.protein < MACRO_GOALS.protein * 0.75 && <p role="status" className="rounded-2xl border border-tone-amber/30 bg-tone-amber/10 p-4 text-sm">This day has less protein than your goal. A protein-rich snack or shake will help close the gap.</p>}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {dayData.meals.map((meal: any, idx: number) => (
-              <motion.div key={meal.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}
+              <motion.div key={`${dayName}-${idx}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}
                 className="glass-card overflow-hidden">
                 <button type="button" onClick={() => setOpened(meal)} aria-label={`Open ${meal.title}`} className="block w-full aspect-video bg-secondary overflow-hidden">
-                  {meal.image
+                  {isOurs(meal.id) ? <DishArt id={meal.id} /> : meal.image
                     ? <img src={`https://spoonacular.com/recipeImages/${meal.id}-636x393.${meal.imageType || 'jpg'}`} alt={meal.title} className="w-full h-full object-cover" />
                     : <div className="w-full h-full flex items-center justify-center"><ChefHat size={28} className="text-muted-foreground/30" /></div>}
                 </button>

@@ -114,7 +114,7 @@ export default function AdminContent() {
         })).filter(i => i.name);
         setResults(list.length ? list : EX_FALLBACK);
       } else {
-        const data = await searchRecipes(q.trim() || "high protein", filter ? { diet: filter } : {});
+        const data = await searchRecipes(q.trim(), filter ? { diet: filter } : {});
         const list: Item[] = (data?.results ?? []).slice(0, 20).map((r: any) => {
           const cals = r.nutrition?.nutrients?.find((n: any) => n.name === "Calories")?.amount;
           return { name: r.title, meta: cals ? `${Math.round(cals)} kcal` : undefined, detail: r.image };
@@ -152,7 +152,7 @@ export default function AdminContent() {
         days: days.map(dayToString),
         plan: days,
         imageUrl: null,
-        source: tab === "workouts" ? "exercisedb" : "spoonacular",
+        source: tab === "workouts" ? "exercisedb" : "fitx",
         status,
         createdAt: serverTimestamp(),
         createdBy: user?.uid ?? null,

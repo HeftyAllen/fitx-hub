@@ -33,6 +33,7 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
       usingPostgres ? "Google Firebase handles sign-in, photos and notifications. Supabase stores the rest of your app data on servers in London, United Kingdom."
         : "Google Firebase handles sign-in and notifications, and stores your photos and app data.",
       "Spoonacular, ExerciseDB and FatSecret answer recipe, exercise and food searches. They receive the search, not your name or email address.",
+      "Nutrition figures for FitX's own foods and recipes are worked out from US Department of Agriculture data, read through TempoLife's food database (licensed CC BY 4.0). They are estimates, and brands differ.",
       "OpenFreeMap draws the streets behind your route. Your phone asks it directly for the area you are looking at, so it sees that area and your internet address, not who you are or your route.",
       "Open Food Facts tells us what a barcode belongs to. Your phone asks it directly, so it sees the barcode and your internet address.",
       ...(usingPostgres ? ["Paystack takes online payments. It receives your email address and your payment details. We only see how you paid and, for a card, its type and last four digits."] : []),

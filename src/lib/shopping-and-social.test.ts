@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/firebase", () => ({ auth: {}, db: {}, storage: {} }));
 import { countBought, type GroceryItem } from "./grocery";
 import { basket, costOf, priceKey } from "./grocery-costs";
-import { activeFilters, NO_FILTERS, recipeQuery } from "./recipe-filters";
+import { activeFilters, NO_FILTERS } from "./recipe-filters";
 import { ago, postStats } from "./social";
 
 const item = (change: Partial<GroceryItem>) => ({ id: "1", name: "Full cream milk", qty: "2 L", checked: false, ...change }) as GroceryItem;
@@ -31,7 +31,6 @@ describe("buy again", () => {
 describe("recipe filters", () => {
   it("only sends and shows what is set", () => {
     const filters = { ...NO_FILTERS, query: "chicken", maxReadyTime: 30 };
-    expect(recipeQuery(filters, 12)).toEqual({ query: "chicken", options: { maxReadyTime: 30, number: 12 } });
     expect(activeFilters(filters)).toEqual([{ key: "maxReadyTime", label: "Under 30 minutes" }]);
   });
 });
