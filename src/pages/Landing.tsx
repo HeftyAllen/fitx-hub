@@ -10,7 +10,7 @@ import BarbellStory from "@/components/landing/BarbellStory";
 import LandingHero from "@/components/landing/LandingHero";
 import PricingSection from "@/components/landing/PricingSection";
 import { useLandingMotion } from "@/components/landing/useLandingMotion";
-import { allAvailableFeaturesFree, TRIAL_DAYS } from "@/lib/feature-access";
+import { allAvailableFeaturesFree, trialName, TRIAL_DAYS } from "@/lib/feature-access";
 import logoMark from "@/assets/logo-mark.svg";
 import trackImg from "@/assets/landing-track.jpg";
 import "@/components/landing/landing.css";
@@ -123,9 +123,9 @@ export default function Landing() {
   const startLabel = settings.signupEnabled ? settings.heroCta : "Sign in";
 
   const questions = [
-    { q: `Is ${brand.name} free?`, a: "Yes. The Free plan has no time limit and you don't need a card to sign up. The table above shows what the paid plans add." },
-    ...(paidVisible ? [{ q: `What happens after my ${TRIAL_DAYS} days of ${membership.proName}?`, a: `Your account goes back to the Free plan by itself. You aren't charged, and everything you saved stays on your account. Pick a paid plan if you want the extra tools back.` }] : []),
-    ...(allFree && paidVisible ? [{ q: `When do ${membership.plusName} and ${membership.proName} open?`, a: `There's no date yet, and nothing is locked until they do. Your ${TRIAL_DAYS} days of ${membership.proName} start when they open. Create a free account and tap Notify me on the plan you want. You won't be charged for doing that.` }] : []),
+    { q: `Is ${brand.name} free?`, a: "Yes. The Free plan has no time limit and you don't need a card to sign up. The table above shows what paying adds." },
+    ...(paidVisible ? [{ q: `What happens after my ${TRIAL_DAYS} days of ${trialName(config)}?`, a: `Your account goes back to the Free plan by itself. You aren't charged, and everything you saved stays on your account. Pick a paid plan if you want the extra tools back.` }] : []),
+    ...(allFree && paidVisible ? [{ q: membership.sellPremium ? `When do ${membership.plusName} and ${membership.proName} open?` : `When does ${membership.plusName} open?`, a: `There's no date yet, and nothing is locked until then. Your ${TRIAL_DAYS} days of ${trialName(config)} start when it does. Create a free account and tap Notify me on the plan you want. You won't be charged for doing that.` }] : []),
     { q: "Do I need signal in the gym?", a: "No. Once the app has loaded, your sets are kept on your phone and sync when you're back online." },
     { q: "Do I have to install anything?", a: "No. It runs in your browser on a phone, tablet or computer, and you can add it to your home screen to open it like an app." },
     { q: "Is it for beginners?", a: "Yes. Pick your goal and training days, and use the form guides in the exercise library while you learn the lifts." },
@@ -190,7 +190,7 @@ export default function Landing() {
             <div>{questions.map(({ q, a }) => <details key={q}><summary>{q}<Plus size={22} aria-hidden="true" /></summary><p>{a}</p></details>)}</div>
           </div>
         </section>
-        <Finale trialPlan={paidVisible ? membership.proName : ""} startTo={startTo} startLabel={startLabel} plates={showNutrition ? FULL_BAR : FULL_BAR.filter(plate => plate.label !== "EAT")} />
+        <Finale trialPlan={paidVisible ? trialName(config) : ""} startTo={startTo} startLabel={startLabel} plates={showNutrition ? FULL_BAR : FULL_BAR.filter(plate => plate.label !== "EAT")} />
       </main>
 
       <footer className="border-t border-border py-8">

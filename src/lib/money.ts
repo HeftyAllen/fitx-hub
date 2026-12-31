@@ -1,7 +1,7 @@
 import { auth } from "@/lib/firebase";
 import { databaseCall } from "@/lib/data/live";
 import { currentPlan, expiryMillis, trialDaysLeft, type AccessConfig, type MemberAccess, type PlanId } from "./feature-access";
-import { parseMonthlyPrice } from "./plan-pricing";
+import { parseMonthlyPrice, yearlyMonths } from "./plan-pricing";
 
 export type EntryKind = "payment" | "refund" | "cost";
 export type PaidPlan = Exclude<PlanId, "free">;
@@ -51,7 +51,7 @@ export const planName = (config: AccessConfig, plan: PlanId) => plan === "free" 
 /** What so many months should cost, with the yearly price for each full year. */
 export function priceFor(config: AccessConfig, plan: PaidPlan, months: number) {
   const monthly = planPrice(config, plan);
-  return monthly === null ? null : monthly * (Math.floor(months / 12) * config.membership.yearMonths + months % 12);
+  return monthly === null ? null : monthly * (Math.floor(months / 12) * yearlyMonths(config.membership) + months % 12);
 }
 export type Standing = "paid" | "given" | "trial" | "free";
 /** Where a member stands today. "Given" means they have a plan that no payment covers. */

@@ -19,10 +19,10 @@ export function speakLine(text: string, settings: Pick<VoiceSettings, "style" | 
 }
 
 /** Everything that happens while someone is out there: positions, clock, voice, and a copy kept safe on the phone. */
-export function useRunner({ uid, plan, draft, units }: { uid: string; plan: RunPlan; draft: RunDraft | null; units: UnitSystem }) {
+export function useRunner({ uid, plan, draft, units, quiet = false }: { uid: string; plan: RunPlan; draft: RunDraft | null; units: UnitSystem; /** No voice, whatever they chose, for someone whose plan doesn't have it. */ quiet?: boolean }) {
   const indoors = plan.sport === "treadmill", guide = guideOf(plan.guide), goal = plan.goal ?? null, each = unitMetres(units);
   const [stage, setStage] = useState<Stage>(draft ? "on" : "ready"), [count, setCount] = useState(3), [now, setNow] = useState(Date.now), [trouble, setTrouble] = useState<LocationTrouble | null>(null), [slept, setSlept] = useState(0), [full, setFull] = useState(false);
-  const [voice, setVoiceState] = useState(loadVoice), id = useRef(draft?.id ?? crypto.randomUUID()), tracker = useRef<Tracker>(draft?.tracker ?? newTracker(plan.sport, Date.now(), voice.auto)), marks = useRef(draft?.marks ?? [{ t: 0, d: 0 }]);
+  const [chosen, setVoiceState] = useState(loadVoice), voice = quiet ? { ...chosen, on: false } : chosen, id = useRef(draft?.id ?? crypto.randomUUID()), tracker = useRef<Tracker>(draft?.tracker ?? newTracker(plan.sport, Date.now(), chosen.auto)), marks = useRef(draft?.marks ?? [{ t: 0, d: 0 }]);
   const voiceNow = useRef(voice); voiceNow.current = voice;
   const { data: ghost } = useQuery({ queryKey: ["run-track", uid, plan.ghost?.id], queryFn: () => loadTrack(uid, plan.ghost!.id), enabled: !!plan.ghost, staleTime: Infinity, retry: 1 });
   const setVoice = useCallback((change: Partial<VoiceSettings>) => setVoiceState(old => { const next = { ...old, ...change }; saveVoice(next); if (!next.on && "speechSynthesis" in window) window.speechSynthesis.cancel(); return next; }), []);

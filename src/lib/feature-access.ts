@@ -3,13 +3,18 @@ import { safeExternalUrl } from "./site-settings";
 
 export const FEATURES = [
   { id: "training", label: "Training", description: "Workout plans, active sessions and exercise library", paths: ["/workout-planner", "/workout-session", "/exercise-library"] },
-  { id: "running", label: "Running", description: "Track runs, walks and rides with GPS, a voice coach and guided sessions", paths: ["/run", "/run/live", "/run/activity"] },
+  { id: "plans", label: "Unlimited workout plans", description: "Save as many workout plans as you like. Without this a member can save 4", parent: "training", paths: [] },
+  { id: "ready", label: "Every ready-made workout", description: "The medium and hard ready-made workouts. The easy ones come with Training", parent: "training", paths: [] },
+  { id: "running", label: "Running", description: "Track runs, walks and rides on a map", paths: ["/run", "/run/live", "/run/activity"] },
+  { id: "guided", label: "Guided runs and voice coach", description: "Sessions that tell you when to run and walk, zero to 5 km, and a voice in your ear", parent: "running", paths: [] },
   { id: "nutrition", label: "Nutrition", description: "Food diary, water and daily nutrition targets", paths: ["/nutrition"] },
   { id: "recipes", label: "Recipes", description: "Recipe search and saved recipes", parent: "nutrition", paths: ["/recipes"] },
   { id: "mealPlanner", label: "Meal planner", description: "Meal plans and calendar meal entries", parent: "nutrition", paths: ["/meal-planner"] },
   { id: "barcode", label: "Barcode scanner", description: "Food lookup by barcode inside Nutrition", parent: "nutrition", paths: [] },
   { id: "grocery", label: "Grocery list", description: "Shopping lists and meal-plan ingredients", parent: "nutrition", paths: ["/grocery", "/grocery-list"] },
-  { id: "progress", label: "Progress", description: "Weight, measurements and progress photos", paths: ["/progress"] },
+  { id: "progress", label: "Progress", description: "Weight and workout totals", paths: ["/progress"] },
+  { id: "body", label: "Progress photos and measurements", description: "Photos side by side, and waist, chest and arm sizes over time", parent: "progress", paths: [] },
+  { id: "history", label: "Your full history", description: "Everything you ever logged. Without this a member sees the last 3 months, and nothing is deleted", parent: "progress", paths: [] },
   { id: "records", label: "Personal records", description: "Achievements and training challenges", paths: ["/records"] },
   { id: "calendar", label: "Calendar", description: "Workout scheduling and personal events", paths: ["/calendar"] },
   { id: "rewards", label: "Rewards", description: "Badges and member rewards", paths: ["/rewards"] },
@@ -32,6 +37,10 @@ const membershipSchema = z.object({
   proPrice: z.string().trim().min(1).max(50).catch("R199 / month").default("R199 / month"),
   /** How many monthly payments a full year costs. */
   yearMonths: z.number().int().min(1).max(12).catch(10).default(10),
+  /** A cheaper year for a while. It ends by itself, and the usual yearly price comes back. */
+  offer: z.object({ months: z.number().int().min(1).max(11), until: z.string().refine(day => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day))) }).nullable().catch(null).default(null),
+  /** Off hides the second paid plan from everyone who doesn't already have it. */
+  sellPremium: z.boolean().catch(true).default(true),
   showFuturePlans: z.boolean().catch(true).default(true),
   plusRoadmap: z.string().max(800).catch("").default("Advanced weekly progress insights\nAdaptive training recommendations\nDownloadable progress summaries"),
   proRoadmap: z.string().max(800).catch("").default("Everything planned for Pro\nEnhanced coaching insights and follow-ups\nDeeper performance and nutrition reports"),
@@ -64,17 +73,22 @@ export function normalizeAccessConfig(raw: unknown): AccessConfig {
 /** What each plan includes once paid plans open. Each plan also includes everything in the plans before it. */
 export const PLAN_LAYOUT: Record<FeatureId, PlanId> = {
   training: "free", running: "free", nutrition: "free", progress: "free", calendar: "free", rewards: "free",
+  plans: "plus", ready: "plus", guided: "plus", body: "plus", history: "plus",
   recipes: "plus", mealPlanner: "plus", grocery: "plus", barcode: "plus", records: "plus",
   library: "pro", community: "pro",
 };
 /** Turned-off features stay off, and names and messages an admin has written are kept. */
 export function applyPlanLayout(config: AccessConfig): AccessConfig {
   return { ...config, features: Object.fromEntries(FEATURES.map(({ id }) => {
-    const policy = config.features[id], plan = PLAN_LAYOUT[id];
+    // With only one paid plan on sale, what would belong to the second one stays open instead of leading to a plan nobody can buy.
+    const policy = config.features[id], plan = PLAN_LAYOUT[id] === "pro" && !config.membership.sellPremium ? "free" : PLAN_LAYOUT[id];
     if (policy.mode === "disabled") return [id, policy];
     return [id, plan === "free" ? { ...policy, mode: "free" } : { ...policy, mode: "premium", requiredPlan: plan }];
   })) as Record<FeatureId, FeaturePolicy> };
 }
+/** The plans on sale, and the name of what a trial opens. */
+export const paidPlans = ({ membership }: AccessConfig): ("plus" | "pro")[] => membership.sellPremium ? ["plus", "pro"] : ["plus"];
+export const trialName = ({ membership }: AccessConfig) => membership.sellPremium ? membership.proName : membership.plusName;
 /** What to advertise: the published plans, or the planned ones while everything is still free. */
 export function advertisedAccess(config: AccessConfig) {
   return allAvailableFeaturesFree(config) ? applyPlanLayout(config) : config;

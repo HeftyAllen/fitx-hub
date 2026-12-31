@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useOnline } from "@/hooks/useOnline";
 import { logActivity } from "@/lib/activity";
-import { expiryMillis, trialDaysLeft, trialEndsAt, TRIAL_DAYS, type AccessConfig, type MemberAccess, type PlanId } from "@/lib/feature-access";
+import { expiryMillis, trialDaysLeft, trialEndsAt, trialName, TRIAL_DAYS, type AccessConfig, type MemberAccess, type PlanId } from "@/lib/feature-access";
 import { rand, shortDay } from "@/lib/money";
 import { payments, type Subscription } from "@/lib/payments";
 import RenewalDay from "./RenewalDay";
@@ -23,12 +23,12 @@ export const waitsUntil = (member: MemberAccess, plan: PlanId) => { const ends =
 /** One card that answers "what do I have, until when, and what will I pay", with the buttons to change it. */
 export default function PlanStatus({ config, member, sub, allFree, test, onWaiting }: { config: AccessConfig; member: MemberAccess; sub: Subscription | null; allFree: boolean; test: boolean; onWaiting: (reference: string) => void }) {
   const client = useQueryClient(), online = useOnline(), [asking, setAsking] = useState(false), [moving, setMoving] = useState(false), [busy, setBusy] = useState(false);
-  const { plusName, proName } = config.membership, { plan, trial, ends } = planHeld(member, sub), days = trialDaysLeft(member), renewing = sub && sub.status !== "non-renewing" ? sub : null;
+  const { plusName, proName } = config.membership, { plan: held, trial, ends } = planHeld(member, sub), trialPlan = trialName(config), plan = trial && !config.membership.sellPremium ? "plus" : held, days = trialDaysLeft(member), renewing = sub && sub.status !== "non-renewing" ? sub : null;
   const name = plan === "free" ? "Free" : plan === "plus" ? plusName : proName, Icon = plan === "free" ? Heart : plan === "plus" ? Zap : Crown, trialEnd = days ? shortDay(trialEndsAt(member)!) : "";
   const run = async (work: () => Promise<void>) => { setBusy(true); try { await work(); } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); } };
   const stop = () => run(async () => { await payments.cancel(); void logActivity("payment.stop"); await client.invalidateQueries({ queryKey: ["my-payments"] }); toast.success("Your card won't be charged again"); });
 
-  const text = allFree ? `Everything is unlocked until paid plans open. You then get ${TRIAL_DAYS} days of ${proName} before moving to Free. Nothing is charged unless you choose a plan.`
+  const text = allFree ? `Everything is unlocked until paid plans open. You then get ${TRIAL_DAYS} days of ${trialPlan} before moving to Free. Nothing is charged unless you choose a plan.`
     : renewing?.status === "attention" ? `Your last payment didn't go through. Pay again now to keep ${name}. You can use another card or another way to pay.`
     : renewing ? "Renews by itself. Stop any time and keep the time you've paid for."
     : trial ? `Your free trial. Everything is unlocked until ${trialEnd}, then you move to Free. You won't be charged.`
@@ -40,7 +40,7 @@ export default function PlanStatus({ config, member, sub, allFree, test, onWaiti
   return <section aria-label="Your plan" data-plan={allFree ? "free" : plan} className="member-pass p-6 sm:p-7">
     <div className="flex flex-wrap items-start gap-x-8 gap-y-6">
       <div className="min-w-0 flex-1 basis-72"><div className="flex items-center gap-4"><span className="member-tone-icon"><Icon size={22} aria-hidden="true" /></span><div><p className="text-sm text-muted-foreground">Your plan</p><h2 className="text-2xl font-semibold tracking-tight">{allFree ? "Everything is free" : `${name}${trial ? " trial" : ""}`}{test && sub && <span className="ml-2 align-middle text-sm font-medium text-muted-foreground">Test</span>}</h2></div></div>
-        <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground">{text}{!allFree && plan === "plus" && days > 0 && ` Your ${proName} trial stays open until ${trialEnd}.`}</p></div>
+        <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground">{text}{!allFree && !trial && plan === "plus" && days > 0 && config.membership.sellPremium && ` Your ${trialPlan} trial stays open until ${trialEnd}.`}</p></div>
       {facts.length > 0 && <dl className="flex flex-wrap gap-x-9 gap-y-4">{facts.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}</dl>}
     </div>
     {trial && !allFree && <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true"><div className="member-pass-bar h-full rounded-full" style={{ width: `${days / TRIAL_DAYS * 100}%` }} /></div>}

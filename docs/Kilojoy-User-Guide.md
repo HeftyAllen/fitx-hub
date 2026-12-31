@@ -118,6 +118,12 @@ Side-rail sections:
   to other devices. The navbar sun/moon icon toggles it instantly.
 - **Account** — password/sign-out and account actions.
 
+- **Your plan** (`/membership`) — every new account starts with 14 days of
+  everything. After that Free keeps workout logging, 4 workout plans, the easy
+  ready-made workouts, runs on a map, the food diary, weight and your last 3
+  months. Pro opens the rest. Nothing you saved is deleted when you move to Free,
+  and *Progress → Download* always gives you all of it.
+
 ---
 
 ## 7. Support

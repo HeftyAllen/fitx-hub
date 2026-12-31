@@ -97,3 +97,10 @@ it("opens a coach's groups to their own members on every plan, and to nobody els
   await access({ community: { mode: "disabled" } }); await expect(open("ann")).rejects.toMatchObject(no); await access({ community: { mode: "premium", requiredPlan: "pro" } });
   await ask("ann", "coach_end", { p_assignment: "coach_ann" }); await expect(open("ann")).rejects.toMatchObject(no);
 });
+it("keeps photos and measurements someone already has when their plan has no room for more", async () => {
+  const change = (op: string, id: string, who = "ann", kind = "progressPhotos") => ask(who, "commit", { commit_id: randomUUID(), writes: [{ op, path: `users/${who}/${kind}/${id}`, ...(op === "delete" ? {} : { data: { pose: "Front" } }) }] });
+  await change("set", "one"); await access({ body: { mode: "premium", requiredPlan: "plus" }, community: { mode: "free" } });
+  for (const kind of ["progressPhotos", "measurements"]) await expect(change("set", "two", "ann", kind)).rejects.toMatchObject(no); await change("set", "w", "ann", "weightLogs");
+  expect((await ask("ann", "query", { parent: "users/ann/progressPhotos" })).docs).toHaveLength(1); await change("delete", "one"); expect(await read("users/ann/progressPhotos/one")).toBeUndefined();
+  await add("memberAccess/ben", { plan: "plus", features: [], expiresAt: null }); await change("set", "mine", "ben"); await add("memberAccess/ann", { plan: "free", features: ["body"], expiresAt: null }); await change("set", "two");
+});

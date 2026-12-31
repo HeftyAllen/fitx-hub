@@ -161,8 +161,10 @@ it("never charges a price other than the one on the screen", async () => {
   // Settings saved when the app first shipped show today's names and prices, so that is what gets charged.
   await add("siteSettings/access", { membership: { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R149 / month" } }); expect(await shown("pro", 1)).toBe(19900);
   const w = world(), ref = await w.start("ann", "pro"); expect(w.pages.get(ref).amount).toBe("19900"); expect(w.plans).toMatchObject([{ name: "Premium monthly", amount: 19900 }]); expect(w.pages.get(await w.start("ann", "plus", 12, true)).amount).toBe("99000");
-  for (const membership of [{}, { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R149 / month", yearMonths: 11 }, { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R150 / month" }, { proPrice: "R250 / month" }])
+  for (const membership of [{}, { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R149 / month", yearMonths: 11 }, { plusName: "Plus", plusPrice: "R79 / month", proName: "Pro", proPrice: "R150 / month" }, { proPrice: "R250 / month" }, { offer: { months: 7, until: "2099-01-31" } }, { offer: { months: 7, until: "2020-01-31" } }, { offer: { months: 11, until: "2099-01-31" } }, { offer: { months: 8, until: "x" } }, { yearMonths: 12, offer: { months: 11, until: "2099-01-31" } }])
     for (const plan of ["plus", "pro"] as const) for (const months of [1, 12] as const) expect(priceCents(membership, plan, months), JSON.stringify([membership, plan, months])).toBe(priceFor(normalizeAccessConfig({ membership }), plan, months));
+  // An offer is charged until its last day is over in South Africa, and not a second longer.
+  const offer = { plusPrice: "R99 / month", offer: { months: 7, until: "2027-01-31" } }, last = Date.parse("2027-01-31T23:59:59+02:00"); expect(priceCents(offer, "plus", 12, last)).toBe(69300); expect(priceCents(offer, "plus", 12, last + 1000)).toBe(99000); expect(priceCents(offer, "plus", 1, last)).toBe(9900);
   const old = await w.ask("ann", { ...ORDER, plan: "pro", cents: 14900 }); expect(old).toMatchObject({ status: 409, body: { error: "price-changed" } }); expect(w.pages.size).toBe(2);
 });
 it("someone whose renewal failed can pay again at once, and the failed one stops", async () => {

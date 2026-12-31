@@ -55,7 +55,7 @@ function MemberProgramme({ assignment, programme, response }: { assignment: Coac
     setSaving(true);
     try {
       const plan = programmeWorkout(assignment.id, programme);
-      await setDoc(doc(db, "users", user.uid, "workoutPlans", plan.id), { ...plan, createdAt: serverTimestamp() }, { merge: true });
+      await setDoc(doc(db, "users", user.uid, "workoutPlans", plan.id), { ...plan, source: "coach", createdAt: serverTimestamp() }, { merge: true });
       toast.success("Added to your training plans.");
     } catch { toast.error("This workout could not be added. Check your connection and training access."); }
     finally { setSaving(false); }

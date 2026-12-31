@@ -11,11 +11,13 @@ import Shoes from "@/components/run/Shoes";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRuns, useRunSettings } from "@/hooks/useRuns";
+import { useLocked } from "@/hooks/useLocked";
 import { useUnits } from "@/hooks/useUnits";
 import { LADDER } from "@/lib/run/guides";
 import { clearDraft, loadDraft } from "@/lib/run/live";
 import { allBests, medalsOf, onFoot, paceUnit, showDistance, showPace, showTime, SPORTS, unitMetres, unitName, weeksOf, weekStreak, type RunSummary } from "@/lib/run/stats";
 import type { RunSettings } from "@/lib/run/store";
+import { historyFrom } from "@/lib/free-limits";
 import { countOf, profileKg, type UnitSystem } from "@/lib/units";
 import "@/components/run/run.css";
 
@@ -42,10 +44,11 @@ function Bests({ bests, units }: { bests: ReturnType<typeof allBests>; units: Un
 
 /** Every run is a drawing. The wall is what people come back to look at. */
 function Wall({ runs, waiting, units, onAdd }: { runs: RunSummary[]; waiting: Set<string>; units: UnitSystem; onAdd: () => void }) {
-  const [many, setMany] = useState(12), total = runs.reduce((sum, run) => sum + run.distance, 0);
+  const [many, setMany] = useState(12), limited = useLocked("history"), from = historyFrom(), recent = limited ? runs.filter(run => run.at >= from) : runs, older = runs.length - recent.length, total = runs.reduce((sum, run) => sum + run.distance, 0);
   return <section aria-label="Your lines"><div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3"><div><h2 className="wall-title">Every line is somewhere you went</h2><p className="mt-1.5 text-[15px] text-muted-foreground">{countOf(runs.length, "outing")}, {showDistance(total, units, 0)} {unitName(units)}, {countOf(Math.max(1, Math.round(runs.reduce((sum, run) => sum + run.seconds, 0) / 3600)), "hour")}</p></div><button type="button" className="member-action secondary" onClick={onAdd}><Plus size={17} />Add one you did</button></div>
-    <ul className="wall">{runs.slice(0, many).map((run, i) => <li key={run.id} className={i ? "" : "is-latest"}><Link to={`/run/activity?id=${run.id}`}><RouteArt line={run.line} metres={run.distance} width={200} height={170} /><span className="wall-far"><strong>{showDistance(run.distance, units)}</strong> {unitName(units)}</span><span className="wall-name">{run.name}</span><span className="wall-when">{day(run.at)}, {showPace(run.distance / Math.max(1, run.seconds), units, run.sport)} {paceUnit(units, run.sport)}{waiting.has(run.id) && <CloudOff size={13} aria-label="Waiting to sync" />}</span></Link></li>)}</ul>
-    {runs.length > many && <button type="button" className="member-action secondary mt-5 w-full" onClick={() => setMany(value => value + 24)}>Show more</button>}</section>;
+    <ul className="wall">{recent.slice(0, many).map((run, i) => <li key={run.id} className={i ? "" : "is-latest"}><Link to={`/run/activity?id=${run.id}`}><RouteArt line={run.line} metres={run.distance} width={200} height={170} /><span className="wall-far"><strong>{showDistance(run.distance, units)}</strong> {unitName(units)}</span><span className="wall-name">{run.name}</span><span className="wall-when">{day(run.at)}, {showPace(run.distance / Math.max(1, run.seconds), units, run.sport)} {paceUnit(units, run.sport)}{waiting.has(run.id) && <CloudOff size={13} aria-label="Waiting to sync" />}</span></Link></li>)}</ul>
+    {recent.length > many && <button type="button" className="member-action secondary mt-5 w-full" onClick={() => setMany(value => value + 24)}>Show more</button>}
+    {older > 0 && <p className="mt-5 text-[15px] text-muted-foreground">{countOf(older, "older outing")} from before {day(from)} {older === 1 ? "is" : "are"} saved too. <Link to="/membership?feature=history" className="font-semibold text-primary underline">See your full history</Link></p>}</section>;
 }
 
 export default function Run() {

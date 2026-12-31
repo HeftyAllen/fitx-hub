@@ -15,7 +15,8 @@ import { allAvailableFeaturesFree, expiryMillis, planFeatures, trialDaysLeft } f
 import { memberGreetingName } from "@/lib/member-identity";
 import { addMonths, paidUntil, planName, planPrice, priceFor, rand, shortDay, type PaidPlan } from "@/lib/money";
 import { cellphone, fits, openPaystack, payments, renews, WAYS, type Opened, type Order, type Way } from "@/lib/payments";
-import { parseMonthlyPrice } from "@/lib/plan-pricing";
+import { offerWords, WasPrice } from "@/components/member/YearPrice";
+import { parseMonthlyPrice, yearOffer } from "@/lib/plan-pricing";
 import "@/components/member/pay.css";
 
 type Choice = Way | "card";
@@ -34,10 +35,10 @@ export default function Checkout() {
   const plan = params.get("plan") as PaidPlan, months = params.get("yearly") ? 12 : 1, each = months === 12 ? "year" : "month", valid = plan === "plus" || plan === "pro";
   if (loading || isLoading) return <AppLayout><p role="status" className="p-7 text-sm text-muted-foreground">Opening checkout…</p></AppLayout>;
   const cents = valid && parseMonthlyPrice(plan === "plus" ? config.membership.plusPrice : config.membership.proPrice)?.symbol === "R" ? priceFor(config, plan, months) : null;
-  if (!pay?.open || !cents || allAvailableFeaturesFree(config) || waitsUntil(member, plan)) return <Navigate to="/membership" replace />;
+  if (!pay?.open || !cents || allAvailableFeaturesFree(config) || waitsUntil(member, plan) || (plan === "pro" && !config.membership.sellPremium && pay.sub?.plan !== "pro")) return <Navigate to="/membership" replace />;
 
   const name = planName(config, plan), sub = pay.sub && pay.sub.status !== "non-renewing" ? pay.sub : null, ends = expiryMillis(member.expiresAt), trial = trialDaysLeft(member), once = !(way === "card" || renews(way)) || !renew;
-  const same = sub?.status === "active" && sub.plan === plan && sub.months === months, saved = months === 12 ? planPrice(config, plan)! * 12 - cents : 0;
+  const same = sub?.status === "active" && sub.plan === plan && sub.months === months, saved = months === 12 ? planPrice(config, plan)! * 12 - cents : 0, offer = months === 12 ? yearOffer(config.membership) : null, usual = planPrice(config, plan)! * config.membership.yearMonths;
   const note = same ? "" : sub?.status === "attention" ? "This replaces the payment that failed. You won't be charged for that one." : sub ? sub.plan === plan ? `Your ${sub.months === 12 ? "yearly" : "monthly"} payment stops. The time you've already paid for is added on.` : `${planName(config, sub.plan)} stops and ${name} starts today. Time left on ${planName(config, sub.plan)} isn't carried over.`
     : member.plan !== "free" && member.plan !== plan && ends && ends > Date.now() ? `${name} replaces the ${planName(config, member.plan)} plan you have until ${shortDay(ends)}.` : member.plan === "free" && trial ? `Your plan starts today. The ${trial} ${trial === 1 ? "day" : "days"} left on your free trial ${trial === 1 ? "isn't" : "aren't"} added on.` : "";
   const holder = memberGreetingName(userProfile, user?.displayName), PlanIcon = plan === "pro" ? Crown : Zap, slide = { duration: motionEnabled ? .28 : 0, ease: [.3, .8, .3, 1] as const };
@@ -74,8 +75,8 @@ export default function Checkout() {
         <div className="pay-pass-stub">
           <div role="radiogroup" aria-label="How long" className="grid grid-cols-2 rounded-full border border-border bg-background p-1">{([[1, "Monthly"], [12, "Yearly"]] as const).map(([value, label]) => <button key={value} role="radio" aria-checked={months === value} disabled={busy} onClick={() => setParams({ plan, ...(value === 12 ? { yearly: "1" } : {}) }, { replace: true })} className={`relative min-h-10 rounded-full text-sm font-semibold ${months === value ? "text-primary-foreground" : "text-muted-foreground"}`}>{months === value && <motion.span layoutId="pay-term" transition={motionEnabled ? { type: "spring", stiffness: 420, damping: 34 } : { duration: 0 }} className="absolute inset-0 rounded-full bg-primary" />}<span className="relative">{label}</span></button>)}</div>
           <p className="mt-5 text-sm text-muted-foreground">You pay today</p>
-          <motion.p key={cents} initial={motionEnabled ? { y: 14, opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={slide} className="mt-1 text-5xl font-bold tracking-tight tabular-nums">{rand(cents)}</motion.p>
-          {saved > 0 && <p className="mt-2 text-sm font-semibold text-tone-mint">You save {rand(saved)} on a year</p>}
+          <motion.p key={cents} initial={motionEnabled ? { y: 14, opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={slide} className="mt-1 text-5xl font-bold tracking-tight tabular-nums">{offer && <WasPrice text={rand(usual)} className="mr-3 text-2xl font-semibold tracking-normal" />}{rand(cents)}</motion.p>
+          {offer ? <><p className="mt-2 text-sm font-semibold text-tone-mint">You save {rand(usual - cents)}</p><p className="mt-1 text-sm text-muted-foreground">{offerWords(offer, rand(usual))}{!once && ` If yours keeps renewing, you keep paying ${rand(cents)}.`}</p></> : saved > 0 && <p className="mt-2 text-sm font-semibold text-tone-mint">You save {rand(saved)} on a year</p>}
           <p className="mt-4 flex gap-2.5 text-sm"><CalendarClock size={18} className="pay-accent mt-0.5 shrink-0" /><span>{once ? `Yours until ${shortDay(paidUntil(member, plan, months))}. Nothing renews.` : `Next payment ${shortDay(addMonths(new Date(), months))}, then every ${each}. Stop any time.`}</span></p>
           {adds.length > 0 && <div className="mt-5 hidden border-t border-border pt-5 lg:block"><p className="text-sm font-semibold">Everything in {planName(config, below)}, plus</p><ul className="mt-3 space-y-2.5">{adds.map(feature => <li key={feature.id} className="flex gap-2 text-sm"><Check size={16} className="pay-accent mt-0.5 shrink-0" />{config.features[feature.id].label || feature.label}</li>)}</ul></div>}
         </div>

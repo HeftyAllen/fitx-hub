@@ -2,6 +2,9 @@ import { logActivity } from "@/lib/activity";
 import { useState, useEffect, useRef, useMemo } from "react";
 import FeatureGate from "@/components/member/FeatureGate";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
+import ProPrompt from "@/components/member/ProPrompt";
+import { useLocked } from "@/hooks/useLocked";
+import { historyFrom, OLDER } from "@/lib/free-limits";
 import { type FeatureId } from "@/lib/feature-access";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
@@ -438,6 +441,7 @@ function DiaryTab() {
   const { user, userProfile } = useAuth();
   const uid = user?.uid ?? null;
   const [date, setDate] = useState(new Date());
+  const limited = useLocked("history"), [asking, setAsking] = useState(false);
   const dateStr = format(date, "yyyy-MM-dd");
 
   const [dayLog, setDayLog] = useState<DayLog>({ date: dateStr, foods: [], water: 0 });
@@ -533,18 +537,19 @@ function DiaryTab() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
 
+      {asking && <ProPrompt feature="history" {...OLDER} onClose={() => setAsking(false)} />}
       {/* Left column: diary */}
       <div className="space-y-4 min-w-0">
         {/* Day header */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
-            <button onClick={() => setDate(subDays(date, 1))}
+            <button aria-label="The day before" onClick={() => { const back = subDays(date, 1); if (limited && back.getTime() < historyFrom()) setAsking(true); else setDate(back); }}
               className="w-8 h-8 rounded-lg bg-secondary hover:bg-secondary/70 flex items-center justify-center text-muted-foreground transition-colors">‹</button>
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-secondary text-sm font-bold">
               <CalendarDays size={14} className="text-primary" />
               {format(date, "EEEE, d MMM")}
             </div>
-            <button onClick={() => setDate(addDays(date, 1))}
+            <button aria-label="The day after" onClick={() => setDate(addDays(date, 1))}
               className="w-8 h-8 rounded-lg bg-secondary hover:bg-secondary/70 flex items-center justify-center text-muted-foreground transition-colors">›</button>
             {format(date, "yyyy-MM-dd") !== format(new Date(), "yyyy-MM-dd") && (
               <button onClick={() => setDate(new Date())}

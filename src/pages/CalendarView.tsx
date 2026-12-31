@@ -19,6 +19,9 @@ import { toast } from "sonner";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isSameDay, isToday } from "date-fns";
 import { useChallenges } from "@/hooks/useChallenges";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
+import ProPrompt from "@/components/member/ProPrompt";
+import { useLocked } from "@/hooks/useLocked";
+import { historyFrom, OLDER } from "@/lib/free-limits";
 import { isOurs } from "@/lib/our-recipes";
 import DishArt from "@/components/nutrition/DishArt";
 
@@ -84,6 +87,7 @@ export default function CalendarView() {
   const [typedMeals, setTypedMeals] = useState<Record<string, WeekCells>>({});
   const [selectedDate, setSelectedDate] = useState<Date | null>(() => new Date());
   const [showAddModal, setShowAddModal] = useState(false);
+  const limited = useLocked("history"), [asking, setAsking] = useState(false);
   const [loading, setLoading] = useState(true);
   const { challenges } = useChallenges(recordsAllowed);
 
@@ -182,7 +186,7 @@ export default function CalendarView() {
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-5 rounded-2xl">
             {/* Month nav */}
             <div className="flex items-center justify-between mb-5">
-              <Button aria-label="Previous month" size="icon" variant="ghost" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="rounded-xl h-9 w-9">
+              <Button aria-label="Previous month" size="icon" variant="ghost" onClick={() => { const back = subMonths(currentMonth, 1); if (limited && endOfMonth(back).getTime() < historyFrom()) setAsking(true); else setCurrentMonth(back); }} className="rounded-xl h-9 w-9">
                 <ChevronLeft size={18} />
               </Button>
               <h3 className="font-heading font-bold text-lg">
@@ -474,6 +478,7 @@ export default function CalendarView() {
           )}
         </AnimatePresence>
       </div>
+      {asking && <ProPrompt feature="history" {...OLDER} onClose={() => setAsking(false)} />}
     </AppLayout>
   );
 }

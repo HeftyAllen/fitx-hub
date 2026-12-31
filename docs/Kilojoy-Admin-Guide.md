@@ -126,7 +126,23 @@ Changes here apply across the whole app for every member, live:
   set primary and accent colours, and choose corner radius. A live preview shows
   the result before you save.
 - **App identity** — app name and tagline used in headers and metadata.
-- **Feature flags** — turn modules on or off for members.
+- **Feature access** — choose who gets each part of the app: *Off*, *Free*, *Pro*
+  or *Premium*. The page says how many members would lose something before you
+  publish.
+
+**Plans and prices** (*Money → Plans and prices*)
+- Free is the everyday app: logging, tracking runs on a map, the food diary,
+  weight, 4 workout plans, the easy ready-made workouts and the last 3 months of
+  history. Pro opens everything else. New members get 14 days of Pro first.
+- Nothing is ever deleted when someone moves to Free. Extra plans, older history,
+  photos and measurements stay saved, and they can download all of it.
+- **Yearly offer** shows the usual yearly price crossed out beside the cheaper
+  one until the last day you choose. After midnight on that day the usual price
+  comes back by itself, on the screen and in the payment. Members who bought
+  during the offer keep renewing at the price they paid. Let an offer really end:
+  one that is always on isn't an offer, and advertising it as one misleads people.
+- **Sell Premium too** is off while there is nothing extra in it. Turn it on when
+  coaching is ready, then choose what belongs to it in Feature access.
 - **Defaults** — default unit system and theme for new accounts.
 
 Because branding is served from global site settings, one save updates every

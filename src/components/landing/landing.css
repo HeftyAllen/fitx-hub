@@ -143,6 +143,7 @@
 .landing-compare tbody th { padding: 17px 12px 17px 0; font-size: 15px; font-weight: 600; text-align: left; }
 .landing-compare tbody th > span { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: hsl(var(--muted-foreground)); }
 .landing-compare-group th { padding-top: 40px !important; color: hsl(var(--primary-ink)); }
+.landing-compare.is-two thead th { width: 22%; } .landing-compare.is-two thead th:first-child { width: 56%; }
 .landing-compare-cell { padding: 17px 4px; text-align: center; }
 @media (max-width: 767px) { .landing-compare thead th { width: 19%; font-size: 13px; } .landing-compare thead th:first-child { width: 43%; } .landing-compare tbody th { font-size: 14px; } .landing-compare tbody th > span { display: none; } }
 

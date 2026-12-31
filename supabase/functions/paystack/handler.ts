@@ -21,15 +21,21 @@ class Refused extends Error { constructor(public status: number, public code: st
  */
 export function currentPlans(saved: Json): Json {
   const first = saved.plusName === "Plus" && saved.plusPrice === "R79 / month" && saved.proName === "Pro" && saved.proPrice === "R149 / month";
-  return first ? { yearMonths: saved.yearMonths } : saved;
+  return first ? { yearMonths: saved.yearMonths, offer: saved.offer } : saved;
+}
+/** How many monthly payments a year costs today: an offer until the end of its last day in South Africa, then the usual. Must match yearOffer in src/lib/plan-pricing.ts. */
+export function yearlyMonths(membership: Json, now = Date.now()): number {
+  const year = Number(membership.yearMonths ?? 10), usual = Number.isInteger(year) && year >= 1 && year <= 12 ? year : 10, offer = membership.offer as { months?: unknown; until?: unknown } | null | undefined;
+  const months = offer?.months, until = String(offer?.until ?? "");
+  return Number.isInteger(months) && (months as number) >= 1 && (months as number) < usual && /^\d{4}-\d{2}-\d{2}$/.test(until) && Date.parse(`${until}T24:00:00+02:00`) > now ? months as number : usual;
 }
 /** The price in cents, read the same way the app reads "R99 / month". Null when it isn't a price. */
-export function priceCents(saved: Json, plan: "plus" | "pro", months: 1 | 12): number | null {
+export function priceCents(saved: Json, plan: "plus" | "pro", months: 1 | 12, now = Date.now()): number | null {
   const membership = currentPlans(saved);
   const text = String(membership[plan === "plus" ? "plusPrice" : "proPrice"] ?? (plan === "plus" ? "R99 / month" : "R199 / month"));
   const found = /^R\s?(\d[\d\s,]*(?:\.\d{1,2})?)\s*(?:\/|per|a)\s*mo(?:nth)?$/i.exec(text.trim());
-  const monthly = found ? Math.round(Number(found[1].replace(/[\s,]/g, "")) * 100) : 0, year = Number(membership.yearMonths ?? 10);
-  return monthly > 0 ? months === 1 ? monthly : monthly * (Number.isInteger(year) && year >= 1 && year <= 12 ? year : 10) : null;
+  const monthly = found ? Math.round(Number(found[1].replace(/[\s,]/g, "")) * 100) : 0;
+  return monthly > 0 ? months === 1 ? monthly : monthly * yearlyMonths(membership, now) : null;
 }
 export interface DayChoice { day: number; date: string; days: number; cents: number }
 /** Paystack bills everyone from the 29th on the 28th, because of February, so that's the latest day there is. */

@@ -11,6 +11,7 @@ import VoiceDialog from "@/components/run/VoiceDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRunner, type Runner } from "@/hooks/useRunner";
 import { useSessionMotion } from "@/hooks/useSessionMotion";
+import { useLocked } from "@/hooks/useLocked";
 import { useUnits } from "@/hooks/useUnits";
 import { readDistance } from "@/lib/run/files";
 import type { Point } from "@/lib/run/geo";
@@ -42,14 +43,14 @@ function GuideStrip({ run, units }: { run: Runner; units: UnitSystem }) {
 }
 
 function Live({ uid, plan, draft, onFinish }: { uid: string; plan: RunPlan; draft: RunDraft | null; onFinish: (run: Runner) => void }) {
-  const go = useNavigate(), units = useUnits(), { motionEnabled } = useSessionMotion(), run = useRunner({ uid, plan, draft, units }), { tracker, stage } = run, [pocket, setPocket] = useState(false), [voices, setVoices] = useState(false), [leaving, setLeaving] = useState(false);
+  const go = useNavigate(), units = useUnits(), { motionEnabled } = useSessionMotion(), quiet = useLocked("guided"), run = useRunner({ uid, plan, draft, units, quiet }), { tracker, stage } = run, [pocket, setPocket] = useState(false), [voices, setVoices] = useState(false), [leaving, setLeaving] = useState(false);
   const indoors = plan.sport === "treadmill", paused = tracker.phase === "paused" && stage === "on", waiting = tracker.phase === "waiting" && stage === "on", goal = run.goal, byDistance = !!goal && "metres" in goal, part = goal ? Math.min(1, (byDistance ? run.metres / goal.metres : run.seconds / (goal as { seconds: number }).seconds)) : null;
   const leave = () => { if (stage === "on") setLeaving(true); else go("/run"); };
   // Indoors there is nothing to measure, so the clock is the star. Everywhere else it is the distance.
   const clockFirst = indoors || (!!goal && !byDistance);
   return <div className={`member-shell run-live ${indoors ? "is-indoors" : ""} ${stage === "on" ? "is-on" : ""}`}>
     {!indoors && <RunMap className="run-live-map" points={stage === "on" ? tracker.points : []} breaks={tracker.breaks} here={tracker.here} ghost={run.ghostHere} follow label="Where you are" />}
-    <header className="run-live-top"><button type="button" aria-label={stage === "on" ? "Leave" : "Back"} onClick={leave}><ArrowLeft size={21} /></button>{!indoors && <span className="run-signal" data-signal={run.trouble ? "none" : run.signal} role="status"><Satellite size={16} />{run.trouble ? "No location" : SIGNAL[run.signal]}</span>}<button type="button" aria-label={run.voice.on ? "Voice, on" : "Voice, off"} onClick={() => setVoices(true)}>{run.voice.on ? <Volume2 size={21} /> : <VolumeX size={21} />}</button></header>
+    <header className="run-live-top"><button type="button" aria-label={stage === "on" ? "Leave" : "Back"} onClick={leave}><ArrowLeft size={21} /></button>{!indoors && <span className="run-signal" data-signal={run.trouble ? "none" : run.signal} role="status"><Satellite size={16} />{run.trouble ? "No location" : SIGNAL[run.signal]}</span>}{quiet ? <span className="w-11" /> : <button type="button" aria-label={run.voice.on ? "Voice, on" : "Voice, off"} onClick={() => setVoices(true)}>{run.voice.on ? <Volume2 size={21} /> : <VolumeX size={21} />}</button>}</header>
     <main className="run-panel">
       {stage === "on" && <h1 className="sr-only">{SPORTS[plan.sport].label}</h1>}
       {run.guide && <GuideStrip run={run} units={units} />}

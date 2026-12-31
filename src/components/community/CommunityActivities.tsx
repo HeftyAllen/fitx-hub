@@ -91,7 +91,7 @@ function ActivityCard({ group, activity, responses, member, host, onEdit }: { gr
   async function saveWorkout() {
     if (!user || !canRespond || !online || busy) return;
     setBusy(true);
-    try { const plan = communityWorkout(group.id, activity); await setDoc(doc(db, "users", user.uid, "workoutPlans", plan.id), { ...plan, createdAt: serverTimestamp() }, { merge: true }); toast.success("Added to your training plans."); }
+    try { const plan = communityWorkout(group.id, activity); await setDoc(doc(db, "users", user.uid, "workoutPlans", plan.id), { ...plan, source: "coach", createdAt: serverTimestamp() }, { merge: true }); toast.success("Added to your training plans."); }
     catch { toast.error("This workout could not be saved."); } finally { setBusy(false); }
   }
   function startWorkout() {

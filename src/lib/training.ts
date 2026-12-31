@@ -6,7 +6,7 @@ export { planMinutes } from "@/lib/workout";
 
 export interface CatalogExercise { id: string; name: string; gifUrl?: string; bodyPart: string; equipment: string; target: string; instructions?: string[]; secondaryMuscles?: string[] }
 export interface PlanExercise extends CatalogExercise { sets: number; reps: number; restSeconds: number; timed?: boolean; sides?: boolean; photo?: string }
-export interface WorkoutPlan { id: string; name: string; exercises: PlanExercise[]; createdAt?: { seconds?: number }; days?: string[] }
+export interface WorkoutPlan { id: string; name: string; exercises: PlanExercise[]; /** "library" when a coach made it. */ source?: string; createdAt?: { seconds?: number }; days?: string[] }
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Muscles for an exercise someone writes themselves, with the body part and target the service would use. */
 export const OWN_MUSCLES: [string, string, string][] = [["Chest", "chest", "pectorals"], ["Back", "back", "upper back"], ["Shoulders", "shoulders", "delts"], ["Upper arms", "upper arms", "arms"], ["Forearms", "lower arms", "forearms"], ["Core", "waist", "abs"], ["Thighs", "upper legs", "quads"], ["Hamstrings", "upper legs", "hamstrings"], ["Glutes", "upper legs", "glutes"], ["Calves", "lower legs", "calves"], ["Cardio", "cardio", "cardiovascular system"], ["Neck", "neck", "neck"]];

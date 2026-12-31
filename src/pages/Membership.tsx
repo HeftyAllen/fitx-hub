@@ -13,25 +13,26 @@ import { PaymentResult, useMyPayments } from "@/components/member/CardPayments";
 import PlanStatus, { planHeld, waitsUntil } from "@/components/member/PlanStatus";
 import { priceFor, shortDay, type PaidPlan } from "@/lib/money";
 import { fits, WAYS, type Way } from "@/lib/payments";
-import { formatPrice, parseMonthlyPrice, roadmapLines, yearlyPrice } from "@/lib/plan-pricing";
-import { advertisedAccess, allAvailableFeaturesFree, membershipInterestPlan, planFeatures, TRIAL_DAYS, type PlanId } from "@/lib/feature-access";
+import { formatPrice, parseMonthlyPrice, roadmapLines, yearlyMonths, yearlyPrice, yearOffer, freeParts, offerPercent } from "@/lib/plan-pricing";
+import { offerWords, WasPrice } from "@/components/member/YearPrice";
+import { advertisedAccess, allAvailableFeaturesFree, membershipInterestPlan, paidPlans, planFeatures, trialName, TRIAL_DAYS, type PlanId } from "@/lib/feature-access";
 
 export default function Membership() {
   const { config, member, fromCache, loading, error } = useFeatureAccess();
   const { user, userProfile } = useAuth();
   const online = useOnline();
-  const [saving, setSaving] = useState(false), [yearly, setYearly] = useState(false), [params, setParams] = useSearchParams();
+  const [saving, setSaving] = useState(false), [picked, setYearly] = useState<boolean | null>(null), offer = yearOffer(config.membership), yearly = picked ?? !!offer, yearCosts = yearlyMonths(config.membership), [params, setParams] = useSearchParams();
   const pay = useMyPayments().data, sub = pay?.sub ?? null, months = yearly ? 12 : 1, paid = params.get("paid") ?? "";
-  const { plan: held, trial } = planHeld(member, sub);
+  const { plan: has, trial } = planHeld(member, sub), selling = paidPlans(config), held: PlanId = trial && !selling.includes("pro") ? "plus" : has;
   const nameOf = (plan: PlanId) => plan === "free" ? "Free" : plan === "plus" ? config.membership.plusName : config.membership.proName;
   const allFree = allAvailableFeaturesFree(config);
   const advertised = advertisedAccess(config);
   const interest = membershipInterestPlan(userProfile?.membershipInterest);
-  const plans: PlanId[] = allFree && !config.membership.showFuturePlans ? ["free"] : ["free", "plus", "pro"];
+  const plans: PlanId[] = allFree && !config.membership.showFuturePlans ? ["free"] : ["free", "plus", ...(selling.includes("pro") || held === "pro" ? ["pro" as const] : [])];
 
   const canPay = !!pay?.open && !allFree, cents = (plan: PaidPlan) => parseMonthlyPrice(plan === "plus" ? config.membership.plusPrice : config.membership.proPrice)?.symbol === "R" ? priceFor(config, plan, months) : null;
   const renewing = sub && sub.status !== "non-renewing" ? sub : null, paysNow = (plan: PlanId) => renewing?.status === "active" && renewing.plan === plan && renewing.months === months;
-  const free = config.membership.yearMonths < 12 ? 12 - config.membership.yearMonths : 0;
+  const free = 12 - yearCosts;
 
   async function saveInterest(plan: "plus" | "pro" | null) {
     if (!user || !online || saving) return;
@@ -67,21 +68,22 @@ export default function Membership() {
       {paid && <PaymentResult reference={paid} onDone={() => setParams({}, { replace: true })} />}
       <PlanStatus config={config} member={member} sub={sub} allFree={allFree} test={!!pay?.test} onWaiting={reference => setParams({ paid: reference }, { replace: true })} />
       <section aria-labelledby="plans-title"><div className="flex flex-wrap items-center justify-between gap-4"><h2 id="plans-title" className="text-xl font-semibold tracking-tight">{held === "free" || trial || allFree ? "Choose a plan" : "All plans"}</h2>
-        {plans.length > 1 && <div role="radiogroup" aria-label="How often to pay" className="flex rounded-full border border-border bg-card p-1">{([[false, "Monthly"], [true, free ? `Yearly, ${free} ${free === 1 ? "month" : "months"} free` : "Yearly"]] as const).map(([value, label]) => <button key={label} role="radio" aria-checked={yearly === value} onClick={() => setYearly(value)} className={`min-h-10 rounded-full px-4 text-sm font-semibold sm:px-5 ${yearly === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{label}</button>)}</div>}</div>
-      <div className={`mt-5 grid grid-cols-1 ${plans.length > 1 ? "lg:grid-cols-3" : "max-w-xl"} items-stretch gap-5`}>
+        {plans.length > 1 && <div role="radiogroup" aria-label="How often to pay" className="flex rounded-full border border-border bg-card p-1">{([[false, "Monthly"], [true, offer ? `Yearly, ${offerPercent(offer, config.membership)}% off` : free ? `Yearly, ${free} ${free === 1 ? "month" : "months"} free` : "Yearly"]] as const).map(([value, label]) => <button key={label} role="radio" aria-checked={yearly === value} onClick={() => setYearly(value)} className={`min-h-10 rounded-full px-4 text-sm font-semibold sm:px-5 ${yearly === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{label}</button>)}</div>}</div>
+      <div className={`mt-5 grid grid-cols-1 ${plans.length > 2 ? "lg:grid-cols-3" : plans.length > 1 ? "lg:grid-cols-2" : "max-w-xl"} items-stretch gap-5`}>
         {plans.map(plan => {
           const future = allFree && plan !== "free", below = plan === "pro" ? "plus" : plan === "plus" ? "free" : null;
           const already = below ? planFeatures(advertised, below).map(feature => feature.id) : [], included = planFeatures(advertised, plan).filter(feature => !already.includes(feature.id));
           const extras = plan === "free" ? [] : roadmapLines(plan === "plus" ? config.membership.plusRoadmap : config.membership.proRoadmap), text = plan === "plus" ? config.membership.plusPrice : config.membership.proPrice, monthly = plan === "free" ? null : parseMonthlyPrice(text);
-          const [amount, per] = plan === "free" ? ["R0", ""] : !monthly ? [text, ""] : yearly ? [formatPrice(yearlyPrice(monthly, config.membership.yearMonths)), " / year"] : [formatPrice(monthly), " / month"];
+          const [amount, per] = plan === "free" ? ["R0", ""] : !monthly ? [text, ""] : yearly ? [formatPrice(yearlyPrice(monthly, yearCosts)), " / year"] : [formatPrice(monthly), " / month"];
+          const deal = monthly && offer, usual = monthly ? formatPrice(yearlyPrice(monthly, config.membership.yearMonths)) : "";
           const mine = (held === plan && !allFree) || (allFree && plan === "free"), badge = future ? "Coming soon" : mine ? trial ? "On trial" : "Your plan" : "";
           return <section key={plan} aria-label={`${nameOf(plan)} plan`} data-plan={plan} className={`member-plan-card member-card flex flex-col p-6 ${plan === "free" && plans.length > 1 ? "max-lg:order-last" : ""} ${mine ? "is-current" : ""}`}>
             <div className="flex min-h-7 items-center justify-between gap-2"><h3 className="text-lg font-semibold">{nameOf(plan)}</h3>{badge && <span className="member-plan-badge">{badge}</span>}</div>
-            <p className="mt-4"><span className={`${monthly || plan === "free" ? "text-4xl" : "text-2xl"} font-semibold tracking-tight tabular-nums`}>{amount}</span><span className="text-sm text-muted-foreground">{per}</span></p>
-            <p className="mb-5 mt-1.5 min-h-5 text-sm text-muted-foreground">{plan === "free" ? `Starts with ${TRIAL_DAYS} days of ${nameOf("pro")}` : future ? "Planned price. No charge today." : monthly ? yearly ? `Works out to ${formatPrice({ ...monthly, amount: Math.round(monthly.amount * config.membership.yearMonths / 12 * 100) / 100 })} a month` : `Or ${formatPrice(yearlyPrice(monthly, config.membership.yearMonths))} a year` : ""}</p>
+            <p className="mt-4">{deal && yearly && <WasPrice text={usual} className="mr-2.5 text-xl font-semibold text-muted-foreground" />}<span className={`${monthly || plan === "free" ? "text-4xl" : "text-2xl"} font-semibold tracking-tight tabular-nums`}>{amount}</span><span className="text-sm text-muted-foreground">{per}</span></p>
+            <p className="mb-5 mt-1.5 min-h-5 text-sm text-muted-foreground">{plan === "free" ? `Starts with ${TRIAL_DAYS} days of ${trialName(config)}` : future ? "Planned price. No charge today." : monthly ? yearly ? `Works out to ${formatPrice({ ...monthly, amount: Math.round(monthly.amount * yearCosts / 12 * 100) / 100 })} a month` : `Or ${formatPrice(yearlyPrice(monthly, yearCosts))} a year` : ""}{deal && yearly && <span className="mt-1 block">{offerWords(deal, usual)}</span>}</p>
             {button(plan, future)}
             <p className="mb-3.5 mt-6 border-t border-border pt-5 text-sm font-semibold">{!below ? "What you get" : included.length ? `Everything in ${nameOf(below)}, plus` : `Everything in ${nameOf(below)}`}</p>
-            <ul className="space-y-3 text-sm">{!below && <li className="flex gap-2.5"><Check size={17} className="member-plan-accent mt-0.5 shrink-0" aria-hidden="true" />Profile, Today and support</li>}{included.map(feature => <li key={feature.id} className="flex gap-2.5"><Check size={17} className="member-plan-accent mt-0.5 shrink-0" aria-hidden="true" />{config.features[feature.id].label || feature.label}</li>)}</ul>
+            <ul className="space-y-3 text-sm">{!below && <li className="flex gap-2.5"><Check size={17} className="member-plan-accent mt-0.5 shrink-0" aria-hidden="true" />Profile, Today and support</li>}{!below && freeParts(advertised).map(line => <li key={line} className="flex gap-2.5"><Check size={17} className="member-plan-accent mt-0.5 shrink-0" aria-hidden="true" />{line}</li>)}{included.map(feature => <li key={feature.id} className="flex gap-2.5"><Check size={17} className="member-plan-accent mt-0.5 shrink-0" aria-hidden="true" />{config.features[feature.id].label || feature.label}</li>)}</ul>
             {extras.length > 0 && <div className="mt-6 text-sm text-muted-foreground"><p className="font-semibold">Still being built</p><ul className="mt-2 space-y-1.5">{extras.map(line => <li key={line}>{line}</li>)}</ul></div>}
           </section>;
         })}

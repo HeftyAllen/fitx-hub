@@ -18,12 +18,15 @@ import {
 import {
   Scale, Camera, TrendingUp, TrendingDown, Plus, Trash2, X,
   ChevronDown, Target, Dumbbell, Award, ArrowUpRight, ArrowDownRight,
-  Download, Share2, Loader2, Image, BarChart3, Ruler,
+  Download, Share2, Loader2, LockKeyhole, Image, BarChart3, Ruler,
 } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ShareDialog from "@/components/community/ShareDialog";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
+import ProPrompt from "@/components/member/ProPrompt";
+import { useLocked } from "@/hooks/useLocked";
+import { OLDER } from "@/lib/free-limits";
 import { usingPostgres } from "@/lib/data/firestore";
 import { localDay, workoutDate } from "@/lib/member-metrics";
 import { parseMeasurement } from "@/lib/onboarding";
@@ -138,6 +141,9 @@ export default function Progress() {
   const [loadingAll, setLoadingAll] = useState(true);
 
   const photoInputRef = useRef<HTMLInputElement>(null);
+  // Without these someone still sees and can delete what they saved before. They just can't add to it.
+  const noBody = useLocked("body"), recentOnly = useLocked("history"), [asking, setAsking] = useState<"body" | "history" | null>(null);
+  const pickPhoto = () => noBody ? setAsking("body") : photoInputRef.current?.click(), measure = (open: boolean) => noBody && open ? setAsking("body") : setShowMeasureForm(open);
 
   /* ──────────────── FETCH ──────────────── */
   useEffect(() => {
@@ -414,9 +420,9 @@ export default function Progress() {
               <SectionTitle icon={Scale} label="Weight History" desc="Track your weight over time" />
               <div className="flex items-center gap-2 flex-wrap">
                 {TIME_RANGES.map(r => (
-                  <button key={r} onClick={() => setWeightRange(r)}
+                  <button key={r} aria-pressed={weightRange === r} onClick={() => recentOnly && !["1M", "3M"].includes(r) ? setAsking("history") : setWeightRange(r)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${weightRange === r ? "gradient-bg text-primary-foreground shadow-md shadow-primary/20" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
-                    {r}
+                    {r}{recentOnly && !["1M", "3M"].includes(r) && <LockKeyhole size={11} className="ml-1 inline align-[-1px]" aria-label="locked" />}
                   </button>
                 ))}
                 <button onClick={() => setShowWeightForm(!showWeightForm)}
@@ -527,9 +533,9 @@ export default function Progress() {
           <div className="glass-card p-6">
             <div className="flex items-center justify-between mb-5">
               <SectionTitle icon={Ruler} label="Body Measurements" desc={`All measurements in ${units === "kg" ? "cm" : "inches"}`} />
-              <button onClick={() => setShowMeasureForm(!showMeasureForm)}
+              <button onClick={() => measure(!showMeasureForm)}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-bg text-primary-foreground text-xs font-bold shadow-md shadow-primary/20">
-                <Plus size={13} /> Log
+                {noBody ? <LockKeyhole size={13} /> : <Plus size={13} />} Log
               </button>
             </div>
 
@@ -585,7 +591,7 @@ export default function Progress() {
                 </div>
                 <p className="text-sm font-medium mb-1">No measurements yet</p>
                 <p className="text-xs mb-3">Track your chest, waist, arms and more</p>
-                <button onClick={() => setShowMeasureForm(true)} className="text-xs text-primary font-semibold flex items-center gap-1">
+                <button onClick={() => measure(true)} className="text-xs text-primary font-semibold flex items-center gap-1">
                   <Plus size={13} /> Add first measurement
                 </button>
               </div>
@@ -606,7 +612,7 @@ export default function Progress() {
               <SectionTitle icon={Camera} label="Progress Photos" desc="Document your transformation visually" />
               <div className="flex items-center gap-2 flex-wrap">
                 {photos.length >= 2 && (
-                  <button onClick={() => setCompareMode(!compareMode)}
+                  <button onClick={() => noBody ? setAsking("body") : setCompareMode(!compareMode)}
                     className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all ${compareMode ? "gradient-bg text-primary-foreground shadow-md shadow-primary/20" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
                     <Image size={13} /> {compareMode ? "Exit Compare" : "Compare"}
                   </button>
@@ -619,9 +625,9 @@ export default function Progress() {
                     </select>
                     <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                   </div>
-                  <button onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto}
+                  <button onClick={pickPhoto} disabled={uploadingPhoto}
                     className="flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-bg text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 disabled:opacity-60">
-                    {uploadingPhoto ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                    {uploadingPhoto ? <Loader2 size={13} className="animate-spin" /> : noBody ? <LockKeyhole size={13} /> : <Plus size={13} />}
                     Upload
                   </button>
                   <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
@@ -702,7 +708,7 @@ export default function Progress() {
                 ))}
 
                 {/* Upload placeholder */}
-                <button onClick={() => photoInputRef.current?.click()}
+                <button onClick={pickPhoto}
                   className="aspect-[3/4] rounded-2xl border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center text-muted-foreground hover:text-primary group">
                   {uploadingPhoto
                     ? <Loader2 size={22} className="animate-spin mb-2" />
@@ -717,7 +723,7 @@ export default function Progress() {
                 </div>
                 <p className="text-sm font-medium mb-1">No photos yet</p>
                 <p className="text-xs mb-4">Upload your first progress photo to start tracking visually</p>
-                <button onClick={() => photoInputRef.current?.click()}
+                <button onClick={pickPhoto}
                   className="flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-bg text-primary-foreground text-xs font-bold shadow-lg shadow-primary/20">
                   {uploadingPhoto ? <Loader2 size={13} className="animate-spin" /> : <Camera size={14} />}
                   {uploadingPhoto ? "Uploading..." : "Upload First Photo"}
@@ -758,6 +764,8 @@ export default function Progress() {
 
       {sharing && <ShareDialog onClose={() => setSharing(false)} text={workoutStats.total ? `${countOf(workoutStats.total, "workout")} done so far${workoutStats.volume ? `, and ${showVolume(workoutStats.volume, userProfile?.units)} lifted` : ""}.` : ""} />}
       <ConfirmDialog open={!!dropping} onOpenChange={open => { if (!open) setDropping(null); }} danger title="Delete this photo?" description="It's removed for good, and can't be brought back." confirm="Delete photo" cancel="Keep it" onConfirm={() => void deletePhoto(dropping)} />
+      {asking === "body" && <ProPrompt feature="body" title="See what the scale can't show" text="Photos side by side, and your waist, chest and arms over time. Your weight stays free to track, and anything you added before stays here." onClose={() => setAsking(null)} />}
+      {asking === "history" && <ProPrompt feature="history" {...OLDER} onClose={() => setAsking(null)} />}
       {/* ── LIGHTBOX ── */}
       <AnimatePresence>
         {selectedPhoto && (

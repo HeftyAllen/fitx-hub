@@ -14,6 +14,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { countOf, plural } from "@/lib/units";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { readyWorkout } from "@/lib/ready-workouts";
+import ProPrompt from "@/components/member/ProPrompt";
+import { useLocked } from "@/hooks/useLocked";
 import { ago, deletePostPhotos, leaveCommunity, social, socialError, type Person, type Post, type Reaction } from "@/lib/social";
 import "./community.css";
 import { Face } from "./Face";
@@ -45,7 +47,7 @@ function SeeMap({ route, title }: { route: string; title: string }) {
 }
 
 function PostCard({ post, onPerson, open = false }: { post: Post; onPerson: (uid: string) => void; open?: boolean }) {
-  const { user } = useAuth(), client = useQueryClient(), go = useNavigate(), ready = readyWorkout(post.details.ready), [comments, setComments] = useState(open), [ask, setAsk] = useState<"delete" | "block" | "report" | null>(null);
+  const { user } = useAuth(), client = useQueryClient(), go = useNavigate(), ready = readyWorkout(post.details.ready), limited = useLocked("ready"), [asking, setAsking] = useState(false), [comments, setComments] = useState(open), [ask, setAsk] = useState<"delete" | "block" | "report" | null>(null);
   /** Shows the change at once everywhere this post is on screen, and puts it back if it failed. */
   const patch = (change: (post: Post) => Post | null) => {
     const apply = (list: Post[]) => list.flatMap(item => { if (item.id !== post.id) return [item]; const next = change(item); return next ? [next] : []; });
@@ -67,7 +69,7 @@ function PostCard({ post, onPerson, open = false }: { post: Post; onPerson: (uid
       </DropdownMenuContent></DropdownMenu>
     </header>
     {post.photos.length > 0 && <div className="flex snap-x snap-mandatory overflow-x-auto bg-black scrollbar-hide" tabIndex={post.photos.length > 1 ? 0 : undefined} aria-label={post.photos.length > 1 ? `${post.photos.length} photos, scroll sideways` : undefined}>{post.photos.map((url, index) => <img key={url} src={url} loading="lazy" alt={`Photo ${index + 1} from ${post.by.name}`} className="aspect-[4/5] max-h-[640px] w-full shrink-0 snap-center object-cover sm:aspect-square" />)}</div>}
-    {(post.body || post.kind !== "post") && <div className={`space-y-4 px-4 sm:px-5 ${post.photos.length ? "pt-4" : ""}`}>{post.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.body}</p>}<Stats kind={post.kind} details={post.details} />{post.kind === "run" && post.details.place && post.details.route && <SeeMap route={post.details.route} title={post.details.title ?? "Route"} />}{ready && !post.mine && <button type="button" className="member-action secondary w-full" onClick={() => go("/workout-session", { state: { plan: { id: ready.id, name: ready.name, exercises: ready.exercises } } })}><Play size={16} fill="currentColor" />Do this workout</button>}</div>}
+    {(post.body || post.kind !== "post") && <div className={`space-y-4 px-4 sm:px-5 ${post.photos.length ? "pt-4" : ""}`}>{post.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.body}</p>}<Stats kind={post.kind} details={post.details} />{post.kind === "run" && post.details.place && post.details.route && <SeeMap route={post.details.route} title={post.details.title ?? "Route"} />}{ready && !post.mine && <button type="button" className="member-action secondary w-full" onClick={() => limited && ready.level !== "easy" ? setAsking(true) : go("/workout-session", { state: { plan: { id: ready.id, name: ready.name, exercises: ready.exercises } } })}><Play size={16} fill="currentColor" />Do this workout</button>}{asking && <ProPrompt feature="ready" title="Ready for something harder?" text="The easy workouts are free for every part of the body. The medium and hard ones come with a paid plan." onClose={() => setAsking(false)} />}</div>}
     {thanks && <p className="px-4 pt-3 text-sm text-muted-foreground sm:px-5">{thanks} liked this</p>}
     <footer className="mt-1 flex flex-wrap items-center justify-between gap-1 p-2 sm:px-3"><Reactions post={post} busy={cheer.isPending} onReact={kind => cheer.mutate(kind)} />
       <button type="button" aria-expanded={comments} onClick={() => setComments(value => !value)} className="flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary"><MessageCircle size={19} />{post.comments > 0 ? countOf(post.comments, "comment") : "Comment"}</button>
