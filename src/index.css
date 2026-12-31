@@ -437,29 +437,30 @@ body, h1, h2, h3, h4, h5, h6 { font-family: var(--brand-font, Inter, sans-serif)
 .member-page-title { overflow-wrap: anywhere; }
 
 /* Training keeps the current set in focus, with the full session close at hand. */
-.coach-programme-studio { border-top: 1px solid hsl(var(--border)); padding-top: 22px; }
-.coach-sync-badge { display: inline-flex; align-items: center; gap: 6px; border-radius: calc(var(--radius, 1.25rem) * 0.4); background: hsl(var(--primary) / .09); color: hsl(var(--primary-ink)); font-size: 11px; padding: 7px 9px; }
+.workspace-shell label :is(input, textarea, select), .coach-field-label :is(input, textarea) { font-weight: 400; }
+.coach-field-label.flex { display: flex; }
+.coach-sync-badge { display: inline-flex; align-items: center; gap: 6px; border-radius: calc(var(--radius, 1.25rem) * 0.4); background: hsl(var(--primary) / .09); color: hsl(var(--primary-ink)); font-size: 13px; font-weight: 600; padding: 7px 9px; }
 .coach-shared-card { border: 1px solid hsl(var(--tone) / .25); border-radius: calc(var(--radius, 1.25rem) * 0.75); padding: 16px; background: linear-gradient(125deg, hsl(var(--tone) / .07), transparent 70%), hsl(var(--card)); min-width: 0; }
 .member-shell .member-card.coach-shared-card { border-color: hsl(var(--tone) / .25); background: linear-gradient(125deg, hsl(var(--tone) / .07), transparent 70%), hsl(var(--card)); }
-.coach-response-line { border-top: 1px solid hsl(var(--border)); margin-top: 13px; padding-top: 11px; font-size: 11px; }
-.coach-member-feedback { display: flex; gap: 8px; margin-top: 10px; border-radius: calc(var(--radius, 1.25rem) * 0.45); padding: 11px; background: hsl(var(--secondary)); font-size: 12px; overflow-wrap: anywhere; }
+.coach-response-line { border-top: 1px solid hsl(var(--border)); margin-top: 13px; padding-top: 11px; font-size: 13px; }
+.coach-member-feedback { display: flex; gap: 8px; margin-top: 10px; border-radius: calc(var(--radius, 1.25rem) * 0.45); padding: 11px; background: hsl(var(--secondary)); font-size: 14px; overflow-wrap: anywhere; }
 .coach-member-feedback svg { flex-shrink: 0; margin-top: 2px; color: hsl(var(--tone)); }
 .coach-compose, .coach-feedback-box { border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius, 1.25rem) * 0.7); padding: 16px; background: hsl(var(--secondary) / .2); }
-:is(.coach-compose, .coach-feedback-box) summary { display: flex; gap: 8px; align-items: center; list-style: none; cursor: pointer; font-size: 12px; font-weight: 600; }
+:is(.coach-compose, .coach-feedback-box) summary { display: flex; gap: 8px; align-items: center; list-style: none; cursor: pointer; font-size: 14px; font-weight: 600; min-height: 28px; }
 :is(.coach-compose, .coach-feedback-box) summary::-webkit-details-marker { display: none; }
 .coach-kind-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.coach-kind-picker button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 8px; min-height: 75px; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius, 1.25rem) * 0.6); font-size: 11px; color: hsl(var(--muted-foreground)); background: hsl(var(--card)); }
+.coach-kind-picker button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 8px; min-height: 75px; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius, 1.25rem) * 0.6); font-size: 13px; font-weight: 600; color: hsl(var(--muted-foreground)); background: hsl(var(--card)); }
 .coach-kind-picker button[aria-pressed="true"] { color: hsl(var(--tone)); border-color: hsl(var(--tone) / .5); background: hsl(var(--tone) / .1); box-shadow: inset 0 -2px hsl(var(--tone) / .6); }
 .coach-kind-picker button:hover { border-color: hsl(var(--tone) / .5); }
-.coach-field-label { display: block; font-size: 11px; font-weight: 550; }
+.coach-field-label { display: block; font-size: 13px; font-weight: 600; }
 .coach-exercise-builder { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius, 1.25rem) * 0.6); padding: 14px; }
-.coach-recipient { display: inline-flex; align-items: center; gap: 7px; padding: 9px 11px; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius, 1.25rem) * 0.5); background: hsl(var(--card)); font-size: 11px; }
+.coach-recipient { display: inline-flex; align-items: center; gap: 7px; padding: 9px 11px; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius, 1.25rem) * 0.5); background: hsl(var(--card)); font-size: 14px; cursor: pointer; }
 .coach-recipient:has(input:checked) { color: hsl(var(--primary-ink)); border-color: hsl(var(--primary) / .4); background: hsl(var(--primary) / .07); }
 .coach-recipient input { accent-color: hsl(var(--primary)); }
 .coach-member-exercises { margin-top: 18px; padding-block: 5px; border-top: 1px solid hsl(var(--border)); border-bottom: 1px solid hsl(var(--border)); }
 .coach-member-exercises li { display: flex; gap: 11px; padding: 11px 0; align-items: center; }
-.coach-member-exercises li > span { display: grid; place-items: center; width: 29px; height: 29px; flex-shrink: 0; background: hsl(var(--tone) / .1); color: hsl(var(--tone)); border-radius: calc(var(--radius, 1.25rem) * 0.4); font-size: 11px; font-weight: 600; }
-.coach-member-exercises strong { display: block; font-size: 12px; font-weight: 550; overflow-wrap: anywhere; }
-.coach-member-exercises small { display: block; font-size: 11px; color: hsl(var(--muted-foreground)); margin-top: 4px; }
+.coach-member-exercises li > span { display: grid; place-items: center; width: 29px; height: 29px; flex-shrink: 0; background: hsl(var(--tone) / .1); color: hsl(var(--tone)); border-radius: calc(var(--radius, 1.25rem) * 0.4); font-size: 13px; font-weight: 600; }
+.coach-member-exercises strong { display: block; font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
+.coach-member-exercises small { display: block; font-size: 13px; color: hsl(var(--muted-foreground)); margin-top: 4px; }
 .member-nav-link[data-section="coaching"] > svg:first-child { color: hsl(var(--tone-violet)); }
-@media (max-width: 639px) { .coach-kind-picker button { padding-inline: 5px; font-size: 11px; } .coach-compose { padding: 12px; } .coach-compose summary > span { display: none; } }
+@media (max-width: 639px) { .coach-kind-picker button { padding-inline: 5px; font-size: 12px; } .coach-compose { padding: 12px; } .coach-compose summary > span { display: none; } }

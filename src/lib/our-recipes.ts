@@ -20,6 +20,7 @@ const PRICED_AS: Record<string, string> = { tintom: "Tomatoes" };
 const saved = new Map<string, number | null>();
 /** What the food in one serving costs, to the nearest R5, or null when too much of it has no official price. */
 export function costPerServing(recipe: OurRecipe): number | null {
+  if (!isOurs(recipe.id)) return null;
   if (saved.has(recipe.id)) return saved.get(recipe.id)!;
   let rand = 0, weight = 0, known = 0;
   for (const item of recipe.ingredients) {
@@ -68,8 +69,10 @@ const suits = (recipe: OurRecipe, want: OurFilters) => (!want.diet || (DIET[want
   && (!want.avoid || (!recipe.contains.some(name => want.avoid!.allergens.has(name)) && !want.avoid.words.some(word => has(recipe, word))));
 const TITLES = index(OUR_RECIPES, recipe => recipe.title), ALL = index(OUR_RECIPES, recipe => `${recipe.title} ${recipe.also} ${recipe.cuisine} ${recipe.type} ${recipe.diets.join(" ")} ${recipe.ingredients.map(item => item.n).join(" ")}`);
 const FILLER = new Set(["and", "with", "a", "the", "recipe", "recipes", "for", "in", "of", "some", "easy"]);
-export function findOurRecipes(query: string, want: OurFilters = {}): OurRecipe[] {
-  const typed = wordsOf(query).filter(word => !FILLER.has(word)).join(" "); if (!typed) return OUR_RECIPES.filter(recipe => suits(recipe, want));
-  return [...new Set([...findMatches(typed, TITLES, 200), ...findMatches(typed, ALL, 200, 0)])].filter(recipe => suits(recipe, want));
+/** `more` is what coaches wrote. It goes first, and every filter holds for it too. */
+export function findOurRecipes(query: string, want: OurFilters = {}, more: OurRecipe[] = []): OurRecipe[] {
+  const typed = wordsOf(query).filter(word => !FILLER.has(word)).join(" "); if (!typed) return [...more, ...OUR_RECIPES].filter(recipe => suits(recipe, want));
+  const theirs = more.length ? index(more, recipe => `${recipe.title} ${recipe.also} ${recipe.type} ${recipe.diets.join(" ")} ${recipe.ingredients.map(item => item.n).join(" ")}`) : [];
+  return [...new Set([...findMatches(typed, theirs, 60, 0), ...findMatches(typed, TITLES, 200), ...findMatches(typed, ALL, 200, 0)])].filter(recipe => suits(recipe, want));
 }
 export const suggestOurRecipes = (typed: string, limit = 5) => { const named = findMatches(typed, TITLES, limit); return named.length ? named : findMatches(typed, ALL, limit, 0); };

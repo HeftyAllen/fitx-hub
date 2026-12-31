@@ -13,19 +13,12 @@ import { motion } from "framer-motion";
 import { Dumbbell, UtensilsCrossed, Check, Library as LibraryIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { logActivity } from "@/lib/activity";
+import { libraryWorkouts, type LibraryPlan as SavedPlan } from "@/lib/library-plans";
+import { countOf } from "@/lib/units";
 
 type LibType = "workouts" | "mealPlans";
 
-interface LibraryPlan {
-  id: string;
-  title: string;
-  description?: string;
-  type: LibType;
-  status: "draft" | "published";
-  days?: any[];
-  exercises?: any[];
-  meta?: any;
-}
+type LibraryPlan = SavedPlan & { type: LibType };
 
 /** Embeddable section — can be dropped into other pages. */
 export function LibrarySection({ defaultTab = "workouts", showTabs = true }: { defaultTab?: LibType; showTabs?: boolean }) {
@@ -70,8 +63,9 @@ export function LibrarySection({ defaultTab = "workouts", showTabs = true }: { d
         planId: plan.id, type: plan.type, title: plan.title,
         acceptedAt: serverTimestamp(),
       });
-      const targetCollection = plan.type === "workouts" ? "workoutPlans" : "mealPlans";
-      batch.set(doc(db, "users", user.uid, targetCollection, plan.id), {
+      const targetCollection = plan.type === "workouts" ? "workoutPlans" : "mealPlans", workouts = plan.type === "workouts" ? libraryWorkouts(plan) : [];
+      for (const { id, ...workout } of workouts) batch.set(doc(db, "users", user.uid, "workoutPlans", id), { ...workout, source: "library", sourceId: plan.id, createdAt: serverTimestamp() }, { merge: true });
+      if (!workouts.length) batch.set(doc(db, "users", user.uid, targetCollection, plan.id), {
         name: plan.title,
         title: plan.title,
         description: plan.description ?? null,
@@ -130,9 +124,7 @@ export function LibrarySection({ defaultTab = "workouts", showTabs = true }: { d
                 </div>
                 <div className="flex items-center justify-between mt-auto">
                   <span className="text-xs text-muted-foreground">
-                    {p.type === "workouts"
-                      ? `${p.exercises?.length || 0} exercise${(p.exercises?.length || 0) === 1 ? "" : "s"}`
-                      : `${p.days?.length || 0} day${(p.days?.length || 0) === 1 ? "" : "s"}`}
+                    {[countOf(p.days?.length || 1, "day"), p.type === "workouts" && p.plan ? countOf(p.plan.reduce((sum, day) => sum + day.items.length, 0), "exercise") : ""].filter(Boolean).join(", ")}
                   </span>
                   {accepted ? (
                     <span className="flex items-center gap-1 text-xs font-bold text-tone-mint">

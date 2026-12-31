@@ -1,369 +1,119 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  collection, doc, onSnapshot, serverTimestamp, setDoc, deleteDoc, query, orderBy,
-} from "@/lib/data/firestore";
-import { db } from "@/lib/firebase";
-import { teamError } from "@/hooks/useRows";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Trash2, Plus, Eye, EyeOff, Dumbbell, UtensilsCrossed, Search,
-  Loader2, Send, X, Save, Flame, Activity,
-} from "lucide-react";
-import { logActivity } from "@/lib/activity";
+import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import { Dumbbell, Eye, EyeOff, Pencil, Plus, Search, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { toast } from "sonner";
-import { useOnline } from "@/hooks/useOnline";
-import { useAdmin } from "@/hooks/useAdmin";
+import AdminHeader from "@/components/admin/AdminHeader";
+import AdminTabs from "@/components/admin/AdminTabs";
+import CoachRecipes from "@/components/admin/CoachRecipes";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
-import { searchRecipes } from "@/lib/spoonacular";
-import { searchExercises, getExercisesByBodyPart } from "@/lib/api";
+import { useAdmin } from "@/hooks/useAdmin";
+import { useOnline } from "@/hooks/useOnline";
+import { teamError } from "@/hooks/useRows";
+import { logActivity } from "@/lib/activity";
+import { asOurs, coachRecipes } from "@/lib/coach-recipes";
+import { collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, usingPostgres } from "@/lib/data/firestore";
+import { exerciseNames, partOf, PARTS, suggestExercises, tidy, workFirst } from "@/lib/exercise-finder";
+import { db } from "@/lib/firebase";
+import { dayText, exerciseItem, type LibraryDay, type LibraryItem, type LibraryPlan } from "@/lib/library-plans";
+import { findOurRecipes } from "@/lib/our-recipes";
+import { countOf } from "@/lib/units";
 
-type LibType = "workouts" | "mealPlans";
-
-interface Item { name: string; meta?: string; detail?: string }
-interface Day { title: string; items: Item[] }
-
-interface LibraryPlan {
-  id: string;
-  title: string;
-  description?: string;
-  status: "draft" | "published";
-  days?: string[];
-  imageUrl?: string;
-  source?: string;
-  createdAt?: any;
-}
-
-const BODY_PARTS = ["all", "chest", "back", "shoulders", "upper arms", "upper legs", "waist", "cardio"];
-const DIETS = ["", "high protein", "vegetarian", "vegan", "keto", "low carb"];
-
-/* Offline catalogues so the builder always works even if a provider quota is hit */
-const EX_FALLBACK: Item[] = [
-  { name: "Bench press", meta: "Chest" },
-  { name: "Bent-over row", meta: "Back" },
-  { name: "Overhead press", meta: "Shoulders" },
-  { name: "Romanian deadlift", meta: "Hamstrings" },
-  { name: "Lat pulldown", meta: "Back" },
-  { name: "Goblet squat", meta: "Quads" },
-];
-const MEAL_FALLBACK: Item[] = [
-  { name: "Grilled chicken salad", meta: "420 kcal" },
-  { name: "Greek yogurt parfait", meta: "280 kcal" },
-  { name: "Salmon and quinoa bowl", meta: "510 kcal" },
-  { name: "Veggie stir-fry", meta: "390 kcal" },
-  { name: "Overnight oats", meta: "340 kcal" },
-  { name: "Turkey chili", meta: "460 kcal" },
-];
-
-function dayToString(d: Day, i: number) {
-  const head = d.title?.trim() || `Day ${i + 1}`;
-  const body = d.items.map(it => (it.meta ? `${it.name} (${it.meta})` : it.name)).join(", ");
-  return body ? `Day ${i + 1} — ${head}: ${body}` : `Day ${i + 1} — ${head}`;
-}
+type Kind = "workouts" | "mealPlans";
+type Tab = Kind | "recipes";
+const TABS: [Tab, string][] = [["workouts", "Workout plans"], ["mealPlans", "Meal plans"], ...(usingPostgres ? [["recipes", "Recipes"] as [Tab, string]] : [])];
+const DIETS = [["", "Any diet"], ["high protein", "High protein"], ["vegetarian", "Vegetarian"], ["vegan", "Vegan"], ["low carb", "Low carb"], ["keto", "Keto"], ["gluten free", "Gluten free"], ["dairy free", "Dairy free"]];
+const WORDS = { workouts: { one: "workout plan", item: "exercise", icon: Dumbbell, day: "Push day", hint: "Beginner strength, 3 days a week" }, mealPlans: { one: "meal plan", item: "meal", icon: UtensilsCrossed, day: "High protein day", hint: "A week of easy dinners" } } as const;
+const field = "h-11 rounded-xl border border-border bg-background px-3 text-sm";
 
 export default function AdminContent() {
-  const { user } = useAuth();
-  const { canPerform } = useAdmin();
-  const online = useOnline();
-  const [tab, setTab] = useState<LibType>("workouts");
-  const [plans, setPlans] = useState<LibraryPlan[]>([]);
+  const [params, setParams] = useSearchParams(), asked = params.get("tab") as Tab, tab = TABS.some(([id]) => id === asked) ? asked : "workouts";
+  return <div className="space-y-6">
+    <AdminHeader title="Plan studio">{tab === "recipes" ? "Share what you cook with the people you coach, or with everyone." : "Plans here go to every member with the coach library. To plan for one person, open their own page."}</AdminHeader>
+    <AdminTabs label="Plan studio" tabs={TABS} value={tab} onChange={value => setParams(value === "workouts" ? {} : { tab: value }, { replace: true })} />
+    {tab === "recipes" ? <CoachRecipes /> : <Plans key={tab} kind={tab} />}
+  </div>;
+}
 
-  const [title, setTitle] = useState("");
-  const [desc, setDesc] = useState("");
-  const [days, setDays] = useState<Day[]>([{ title: "", items: [] }]);
-  const [activeDay, setActiveDay] = useState(0);
+function Plans({ kind }: { kind: Kind }) {
+  const { user } = useAuth(), { canPerform, canManageSystem } = useAdmin(), online = useOnline(), words = WORDS[kind], Icon = words.icon, may = online && canPerform("publish-content");
+  const [plans, setPlans] = useState<LibraryPlan[] | null>(null), [failed, setFailed] = useState(false), [editing, setEditing] = useState<LibraryPlan | "new" | null>(null), [removing, setRemoving] = useState<LibraryPlan | null>(null);
+  useEffect(() => onSnapshot(query(collection(db, `library_${kind}`), orderBy("createdAt", "desc")), snap => { setPlans(snap.docs.map(item => ({ ...(item.data() as Omit<LibraryPlan, "id">), id: item.id }))); setFailed(false); }, () => setFailed(true)), [kind]);
+  const owns = (plan: LibraryPlan) => canManageSystem || plan.createdBy === user?.uid;
+  const toggle = async (plan: LibraryPlan) => { const status = plan.status === "published" ? "draft" : "published";
+    try { await setDoc(doc(db, `library_${kind}`, plan.id), { status, publishedAt: serverTimestamp() }, { merge: true }); if (status === "published") logActivity("library.plan.publish", { id: plan.id, type: kind, title: plan.title }); toast.success(status === "published" ? "Members can see it now" : "Hidden from members"); }
+    catch (error) { toast.error(teamError(error, "That did not save. Check your connection and try again.")); } };
+  const remove = async (plan: LibraryPlan) => { try { await deleteDoc(doc(db, `library_${kind}`, plan.id)); logActivity("library.plan.delete", { id: plan.id, type: kind, title: plan.title }); toast.success("Plan deleted"); } catch (error) { toast.error(teamError(error, "The plan could not be deleted. Check your connection and try again.")); } };
+  if (editing) return <Builder kind={kind} plan={editing === "new" ? null : editing} onClose={() => setEditing(null)} />;
+  return <div className="space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">{plans ? plans.length ? `${countOf(plans.length, words.one)}, ${plans.filter(plan => plan.status === "published").length} visible to members` : "" : "Loading…"}</p>{(plans?.length ?? 0) > 0 && <Button className="workspace-button gap-2" disabled={!may} onClick={() => setEditing("new")}><Plus size={16} />New {words.one}</Button>}</div>
+    {failed && <p role="alert" className="text-sm text-destructive">The plans could not load. Check your connection.</p>}
+    {plans?.length === 0 && <div className="workspace-card px-6 py-12 text-center"><Icon size={30} className="mx-auto workspace-accent" /><p className="mt-3 text-lg font-bold">Build your first {words.one}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{kind === "workouts" ? "Pick exercises for each day. Members add the plan to their own training and start it from there." : "Pick meals for each day. Members add the plan to their own account."}</p><Button className="workspace-button mt-5 gap-2" disabled={!may} onClick={() => setEditing("new")}><Plus size={16} />New {words.one}</Button></div>}
+    {!!plans?.length && <ul className="workspace-card divide-y divide-border">{plans.map(plan => <li key={plan.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${plan.status === "published" ? "bg-[hsl(var(--workspace)/.12)] workspace-accent" : "bg-secondary text-muted-foreground"}`}><Icon size={19} /></span>
+      <div className="min-w-0 flex-1 basis-52"><p className="break-words font-bold">{plan.title}</p><p className="mt-0.5 text-[13px] text-muted-foreground">{countOf(plan.days?.length ?? 0, "day")}. {plan.status === "published" ? "Members can see it." : "Draft, only the team can see it."}{plan.createdBy === user?.uid && canManageSystem ? " Made by you." : ""}</p>{plan.description && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{plan.description}</p>}</div>
+      {owns(plan) && <div className="flex items-center gap-1"><Button size="sm" variant="outline" className="gap-1.5" disabled={!may} onClick={() => void toggle(plan)}>{plan.status === "published" ? <><EyeOff size={15} />Hide</> : <><Eye size={15} />Publish</>}</Button>{plan.plan && <Button size="icon" variant="ghost" aria-label={`Edit ${plan.title}`} disabled={!may} onClick={() => setEditing(plan)}><Pencil size={16} /></Button>}<Button size="icon" variant="ghost" aria-label={`Delete ${plan.title}`} disabled={!may} onClick={() => setRemoving(plan)}><Trash2 size={16} /></Button></div>}</li>)}</ul>}
+    <ConfirmDialog open={!!removing} onOpenChange={open => { if (!open) setRemoving(null); }} title={`Delete “${removing?.title}”?`} description="It leaves the coach library for good. Members who already added it keep their copy." confirm="Delete plan" danger onConfirm={() => { if (removing) void remove(removing); }} />
+  </div>;
+}
 
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState("");
-  const [results, setResults] = useState<Item[]>([]);
-  const [busy, setBusy] = useState(false);
+/** Something to add, and how it goes into the plan. */
+interface Choice { key: string; name: string; note: string; item: LibraryItem }
+const capital = (name: string) => name[0].toUpperCase() + name.slice(1);
+function useChoices(kind: Kind, typed: string, filter: string): Choice[] {
+  const { data: names } = useQuery({ queryKey: ["exercise-names"], queryFn: exerciseNames, staleTime: Infinity, gcTime: Infinity, retry: 1, enabled: kind === "workouts" });
+  const { data: own } = useQuery({ queryKey: ["my-recipes"], queryFn: () => coachRecipes.list(true), enabled: usingPostgres && kind === "mealPlans", staleTime: 6e4, retry: 1 });
+  return useMemo(() => {
+    const text = typed.trim(), as = (item: LibraryItem): Choice => ({ key: item.name, name: item.name, note: [item.exercise?.target ?? item.meta, item.exercise?.equipment].filter(Boolean).join(", "), item });
+    let list: Choice[];
+    if (kind === "workouts") {
+      const part = partOf(filter), fits = (row: { name: string; part: string; target: string }) => !part || part.fits({ name: row.name, bodyPart: row.part, target: row.target }) && (part.id !== "stretch" || /stretch/i.test(row.name));
+      const rows = text ? suggestExercises(text, names, 60).filter(fits) : workFirst((names?.rows ?? []).filter(row => fits(row.item)).sort((a, b) => a.after - b.after).slice(0, 60).map(row => row.item));
+      list = rows.slice(0, 30).map(row => as(exerciseItem(capital(tidy(row.name)), row.part, row.target, row.gear)));
+    } else list = findOurRecipes(text, { diet: filter }, (own ?? []).filter(recipe => recipe.mine).map(asOurs)).slice(0, 30).map(recipe => as({ name: recipe.title, meta: `${recipe.per[0]} kcal, ${Math.round(recipe.per[1])} g protein` }));
+    if (text.length > 1 && !list.some(row => row.name.toLowerCase() === text.toLowerCase())) list.push({ key: `own ${text}`, name: capital(text), note: "Add it as you typed it", item: kind === "workouts" ? exerciseItem(capital(text), partOf(filter)?.ask[1][0] ?? "general", "", "body weight") : { name: capital(text) } });
+    return list;
+  }, [kind, typed, filter, names, own]);
+}
 
-  useEffect(() => {
-    const unsub = onSnapshot(
-      query(collection(db, `library_${tab}`), orderBy("createdAt", "desc")),
-      snap => setPlans(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }))),
-      () => toast.error("Plans could not load. Check your connection."),
-    );
-    return unsub;
-  }, [tab]);
-
-  // reset builder when switching library
-  useEffect(() => {
-    setDays([{ title: "", items: [] }]); setActiveDay(0);
-    setTitle(""); setDesc(""); setQ(""); setFilter("");
-    setResults(tab === "workouts" ? EX_FALLBACK : MEAL_FALLBACK);
-  }, [tab]);
-
-  const published = plans.filter(p => p.status === "published").length;
-  const totalItems = useMemo(() => days.reduce((n, d) => n + d.items.length, 0), [days]);
-
-  async function runSearch() {
-    setBusy(true);
+function Builder({ kind, plan, onClose }: { kind: Kind; plan: LibraryPlan | null; onClose: () => void }) {
+  const { user } = useAuth(), { canPerform } = useAdmin(), online = useOnline(), words = WORDS[kind], Icon = words.icon;
+  const [title, setTitle] = useState(plan?.title ?? ""), [about, setAbout] = useState(plan?.description ?? ""), [days, setDays] = useState<LibraryDay[]>(plan?.plan ?? [{ title: "", items: [] }]), [at, setAt] = useState(0), [typed, setTyped] = useState(""), [filter, setFilter] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [leaving, setLeaving] = useState(false), [dirty, setDirty] = useState(false);
+  const choices = useChoices(kind, typed, filter), day = days[at];
+  const change = (next: Partial<LibraryDay>) => { setDirty(true); setDays(list => list.map((item, i) => i === at ? { ...item, ...next } : item)); };
+  const amounts = (index: number, next: { sets?: number; reps?: number }) => change({ items: day.items.map((item, i) => i === index && item.exercise ? { ...item, exercise: { ...item.exercise, ...next } } : item) });
+  const save = async (status: "draft" | "published") => {
+    if (!online || !canPerform("publish-content")) return setError("You're offline, or your role can't save plans.");
+    if (!title.trim()) return setError("Give the plan a name first.");
+    const full = days.filter(item => item.items.length || item.title.trim()); if (!full.some(item => item.items.length)) return setError(`Add at least one ${words.item}.`);
+    setBusy(true); setError(""); const id = plan?.id ?? `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     try {
-      if (tab === "workouts") {
-        const raw = q.trim()
-          ? await searchExercises(q.trim())
-          : await getExercisesByBodyPart(filter || "chest");
-        const list: Item[] = (Array.isArray(raw) ? raw : []).slice(0, 20).map((e: any) => ({
-          name: String(e.name ?? "").replace(/\b\w/g, c => c.toUpperCase()),
-          meta: e.bodyPart ?? e.target,
-          detail: e.equipment,
-        })).filter(i => i.name);
-        setResults(list.length ? list : EX_FALLBACK);
-      } else {
-        const data = await searchRecipes(q.trim(), filter ? { diet: filter } : {});
-        const list: Item[] = (data?.results ?? []).slice(0, 20).map((r: any) => {
-          const cals = r.nutrition?.nutrients?.find((n: any) => n.name === "Calories")?.amount;
-          return { name: r.title, meta: cals ? `${Math.round(cals)} kcal` : undefined, detail: r.image };
-        });
-        setResults(list.length ? list : MEAL_FALLBACK);
-      }
-    } catch (e: any) {
-      toast.error(e?.message === "DAILY_LIMIT_REACHED" ? "Today's search limit is reached. Showing the built-in list." : "Search failed. Showing the built-in list.");
-      setResults(tab === "workouts" ? EX_FALLBACK : MEAL_FALLBACK);
-    } finally { setBusy(false); }
-  }
-
-  function addItem(it: Item) {
-    setDays(prev => prev.map((d, i) => i === activeDay
-      ? { ...d, items: [...d.items, tab === "workouts" ? { ...it, detail: it.detail ?? "4x8" } : it] }
-      : d));
-  }
-  function removeItem(dayIdx: number, itemIdx: number) {
-    setDays(prev => prev.map((d, i) => i === dayIdx ? { ...d, items: d.items.filter((_, j) => j !== itemIdx) } : d));
-  }
-  function setItemDetail(dayIdx: number, itemIdx: number, detail: string) {
-    setDays(prev => prev.map((d, i) => i === dayIdx
-      ? { ...d, items: d.items.map((it, j) => j === itemIdx ? { ...it, detail } : it) } : d));
-  }
-
-  async function save(status: "draft" | "published") {
-    if (!online || !canPerform("publish-content")) { toast.error("Reconnect with a content-author role to save this plan."); return; }
-    if (!title.trim()) { toast.error("Give the plan a title"); return; }
-    if (!totalItems) { toast.error("Add at least one item from the library"); return; }
-    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    try {
-      await setDoc(doc(db, `library_${tab}`, id), {
-        title: title.trim(),
-        description: desc.trim() || null,
-        days: days.map(dayToString),
-        plan: days,
-        imageUrl: null,
-        source: tab === "workouts" ? "exercisedb" : "fitx",
-        status,
-        createdAt: serverTimestamp(),
-        createdBy: user?.uid ?? null,
-      });
-      logActivity("library.plan.create", { id, type: tab, title: title.trim() });
-      if (status === "published") logActivity("library.plan.publish", { id, type: tab });
-      setTitle(""); setDesc(""); setDays([{ title: "", items: [] }]); setActiveDay(0);
-      toast.success(status === "published" ? "Published to every member" : "Draft saved");
-    } catch (e: any) {
-      toast.error(teamError(e, "The plan could not be saved. Check your connection and try again."));
-    }
-  }
-
-  async function togglePublish(p: LibraryPlan) {
-    if (!online || !canPerform("publish-content")) return;
-    const next = p.status === "published" ? "draft" : "published";
-    await setDoc(doc(db, `library_${tab}`, p.id), { status: next, publishedAt: serverTimestamp() }, { merge: true });
-    if (next === "published") logActivity("library.plan.publish", { id: p.id, type: tab });
-    toast.success(next === "published" ? "Published — visible in Library" : "Unpublished");
-  }
-
-  async function remove(p: LibraryPlan) {
-    if (!online || !canPerform("publish-content")) return;
-    if (!confirm(`Delete "${p.title}"?`)) return;
-    await deleteDoc(doc(db, `library_${tab}`, p.id));
-    logActivity("library.plan.delete", { id: p.id, type: tab });
-    toast.success("Deleted");
-  }
-
-  const isWorkout = tab === "workouts";
-  const ItemIcon = isWorkout ? Activity : Flame;
-
-  return (
-    <div className="space-y-8">
-      <header className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight md:text-4xl">Plan studio</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Find {isWorkout ? "exercises" : "recipes"}, add them to a plan and publish it for members.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Badge variant="outline">{plans.length} total</Badge>
-          <Badge>{published} published</Badge>
-        </div>
-      </header>
-
-      <div className="flex gap-2">
-        {([
-          { v: "workouts" as LibType, label: "Workout plans", icon: Dumbbell },
-          { v: "mealPlans" as LibType, label: "Meal plans", icon: UtensilsCrossed },
-        ]).map(t => (
-          <button key={t.v} onClick={() => setTab(t.v)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-              tab === t.v ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"
-            }`}>
-            <t.icon size={15} /> {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* BUILDER */}
-      <Card className="p-5 md:p-6 space-y-5">
-        <div className="flex items-center gap-2 text-lg font-bold">
-          <Plus size={18} /> New {isWorkout ? "workout" : "meal"} plan
-        </div>
-
-        <div className="space-y-3">
-          <Input placeholder="Title" value={title} onChange={e => setTitle(e.target.value)} />
-          <Textarea placeholder="Short description shown to users" rows={2}
-            value={desc} onChange={e => setDesc(e.target.value)} />
-        </div>
-
-        {/* day tabs */}
-        {days.length > 1 && (
-          <div className="flex gap-1.5 flex-wrap">
-            {days.map((d, i) => (
-              <button key={i} onClick={() => setActiveDay(i)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  activeDay === i ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground hover:text-foreground"
-                }`}>
-                Day {i + 1}
-                <span className="ml-1.5 opacity-60">{d.items.length}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {days.map((d, di) => (
-          <div key={di} className={di === activeDay ? "space-y-2" : "hidden"}>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Day {di + 1}</p>
-            <Input
-              placeholder={isWorkout ? "Push — chest, shoulders, triceps" : "High protein day"}
-              value={d.title}
-              onChange={e => setDays(prev => prev.map((x, i) => i === di ? { ...x, title: e.target.value } : x))}
-            />
-            <div className="divide-y divide-border rounded-xl border border-border">
-              {d.items.map((it, ii) => (
-                <div key={ii} className="flex items-center gap-2 px-3 py-2">
-                  <ItemIcon size={14} className="text-primary shrink-0" />
-                  <span className="text-sm font-semibold truncate">{it.name}</span>
-                  {it.meta && <span className="text-[11px] text-muted-foreground truncate">{it.meta}</span>}
-                  <div className="ml-auto flex items-center gap-1.5">
-                    {isWorkout && (
-                      <Input className="h-7 w-16 text-center text-xs" value={it.detail ?? ""}
-                        onChange={e => setItemDetail(di, ii, e.target.value)} />
-                    )}
-                    <Button size="icon" variant="ghost" aria-label="Remove from the plan" className="h-9 w-9" onClick={() => removeItem(di, ii)}>
-                      <X size={13} />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-              {d.items.length === 0 && (
-                <p className="px-3 py-4 text-xs text-muted-foreground text-center">
-                  Nothing yet — add {isWorkout ? "exercises" : "meals"} from the search below.
-                </p>
-              )}
-
-              {/* provider search */}
-              <div className="p-3 space-y-2 bg-secondary/30">
-                <div className="flex flex-wrap gap-2">
-                  <div className="relative basis-full sm:flex-1 sm:basis-0">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input className="pl-9" placeholder={isWorkout ? "Search exercises…" : "Search recipes…"}
-                      value={q} onChange={e => setQ(e.target.value)}
-                      onKeyDown={e => e.key === "Enter" && runSearch()} />
-                  </div>
-                  <select
-                    className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm sm:flex-none"
-                    value={filter} onChange={e => setFilter(e.target.value)}
-                  >
-                    {(isWorkout ? BODY_PARTS : DIETS).map(o => (
-                      <option key={o} value={o === "all" ? "" : o}>
-                        {o === "" ? "All diets" : o === "all" ? "All body parts" : o}
-                      </option>
-                    ))}
-                  </select>
-                  <Button aria-label="Search" onClick={runSearch} disabled={busy}>
-                    {busy ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-                  </Button>
-                </div>
-                <div className="max-h-[280px] overflow-y-auto divide-y divide-border rounded-lg bg-background">
-                  {results.map((r, i) => (
-                    <div key={`${r.name}-${i}`} className="flex items-center gap-2 px-3 py-2">
-                      <ItemIcon size={13} className="text-muted-foreground shrink-0" />
-                      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-snug">{r.name}</span>{r.meta && <span className="block text-xs text-muted-foreground">{r.meta}</span>}</span>
-                      <Button size="sm" variant="outline" className="ml-auto h-9 shrink-0 px-3 text-xs"
-                        onClick={() => addItem(r)}>
-                        <Plus size={11} className="mr-1" /> Add
-                      </Button>
-                    </div>
-                  ))}
-                  {results.length === 0 && (
-                    <p className="px-3 py-4 text-xs text-muted-foreground text-center">No results — try another term.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        ))}
-
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button variant="outline" onClick={() => { setDays(p => [...p, { title: "", items: [] }]); setActiveDay(days.length); }}>
-            <Plus size={14} className="mr-1" /> Add day
-          </Button>
-          <div className="flex-1" />
-          <Button variant="outline" disabled={!online} onClick={() => save("draft")}><Save size={14} className="mr-1" /> Save draft</Button>
-          <Button disabled={!online} onClick={() => save("published")}><Send size={14} className="mr-1" /> Publish now</Button>
-        </div>
-      </Card>
-
-      {/* LIST */}
-      <Card>
-        <div className="p-4 border-b border-border text-sm font-semibold flex items-center justify-between">
-          <span>{isWorkout ? "Workout" : "Meal"} library ({plans.length})</span>
-          <span className="text-xs font-normal text-muted-foreground">Toggle the eye to publish or unpublish.</span>
-        </div>
-        <ul className="divide-y divide-border">
-          {plans.map(p => (
-            <li key={p.id} className="p-4 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center shrink-0 text-primary">
-                {isWorkout ? <Dumbbell size={16} /> : <UtensilsCrossed size={16} />}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Badge variant={p.status === "published" ? "default" : "outline"}>{p.status}</Badge>
-                  {p.source && <Badge variant="secondary" className="text-[10px]">{p.source}</Badge>}
-                  <span className="font-semibold">{p.title}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {p.days?.length || 0} day{(p.days?.length || 0) === 1 ? "" : "s"}
-                  </span>
-                </div>
-                {p.description && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{p.description}</p>}
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <Button size="sm" variant="ghost" disabled={!online} onClick={() => togglePublish(p)}
-                  title={p.status === "published" ? "Unpublish" : "Publish"}>
-                  {p.status === "published" ? <EyeOff size={14} /> : <Eye size={14} />}
-                </Button>
-                <Button size="sm" variant="ghost" className="text-destructive" disabled={!online} onClick={() => remove(p)}>
-                  <Trash2 size={14} />
-                </Button>
-              </div>
-            </li>
-          ))}
-          {plans.length === 0 && (
-            <li className="p-6 text-center text-sm text-muted-foreground">No plans yet — build one above.</li>
-          )}
-        </ul>
-      </Card>
+      await setDoc(doc(db, `library_${kind}`, id), { title: title.trim(), description: about.trim() || null, days: full.map(dayText), plan: full, status, ...(plan ? { updatedAt: serverTimestamp() } : { imageUrl: null, source: "fitx", createdAt: serverTimestamp(), createdBy: user?.uid ?? null }) }, { merge: true });
+      if (!plan) logActivity("library.plan.create", { id, type: kind, title: title.trim() }); if (status === "published" && plan?.status !== "published") logActivity("library.plan.publish", { id, type: kind, title: title.trim() });
+      toast.success(status === "published" ? "Members can see your plan now" : "Draft saved"); onClose();
+    } catch (problem) { setError(teamError(problem, "The plan could not be saved. Check your connection and try again.")); } finally { setBusy(false); }
+  };
+  return <div className="space-y-5">
+    <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{plan ? `Edit ${words.one}` : `New ${words.one}`}</h2><Button variant="ghost" className="gap-2" onClick={() => dirty ? setLeaving(true) : onClose()}><X size={16} />Close</Button></div>
+    <div className="workspace-card grid gap-4 p-5 md:grid-cols-2 md:p-6"><label className="text-sm font-semibold">Name<Input className="mt-1.5 h-11" value={title} maxLength={120} placeholder={words.hint} onChange={event => { setTitle(event.target.value); setDirty(true); }} /></label><label className="text-sm font-semibold">Who it is for<Input className="mt-1.5 h-11" value={about ?? ""} maxLength={600} placeholder="People new to the gym" onChange={event => { setAbout(event.target.value); setDirty(true); }} /></label></div>
+    <div role="tablist" aria-label="Days" className="flex flex-wrap items-center gap-2">{days.map((item, i) => <button key={i} role="tab" aria-selected={at === i} onClick={() => setAt(i)} className={`min-h-10 rounded-xl border px-4 text-sm font-semibold ${at === i ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}>Day {i + 1}{item.items.length ? <span className="ml-1.5 opacity-70">{item.items.length}</span> : null}</button>)}
+      {days.length < 14 && <Button variant="ghost" className="gap-1.5" onClick={() => { setDays(list => [...list, { title: "", items: [] }]); setAt(days.length); setDirty(true); }}><Plus size={15} />Add a day</Button>}</div>
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+      <section aria-label={`Day ${at + 1}`} className="workspace-card p-5"><div className="flex items-end gap-2"><label className="min-w-0 flex-1 text-sm font-semibold">Name of day {at + 1}<Input className="mt-1.5 h-11" value={day.title} maxLength={80} placeholder={words.day} onChange={event => change({ title: event.target.value })} /></label>{days.length > 1 && <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`Remove day ${at + 1}`} onClick={() => { setDays(list => list.filter((_, i) => i !== at)); setAt(Math.max(0, at - 1)); setDirty(true); }}><Trash2 size={16} /></Button>}</div>
+        {!day.items.length ? <p className="mt-4 rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">Nothing in this day yet. Add {words.item}s from the list.</p>
+          : <ol className="mt-4 divide-y divide-border">{day.items.map((item, i) => <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3"><span className="min-w-0 flex-1 basis-40"><span className="block break-words text-[15px] font-semibold leading-snug">{item.name}</span>{(item.exercise?.target || item.meta) && <span className="block text-[13px] text-muted-foreground">{item.exercise?.target || item.meta}</span>}</span>
+            {item.exercise && <span className="flex items-center gap-1.5 text-sm text-muted-foreground"><Input type="number" min={1} max={10} aria-label={`Sets of ${item.name}`} className="h-10 w-14 px-1 text-center text-foreground" value={item.exercise.sets} onChange={event => amounts(i, { sets: Math.min(10, Math.max(1, Number(event.target.value) || 1)) })} />×<Input type="number" min={1} max={300} aria-label={`${item.exercise.timed ? "Seconds" : "Reps"} of ${item.name}`} className="h-10 w-16 px-1 text-center text-foreground" value={item.exercise.reps} onChange={event => amounts(i, { reps: Math.min(300, Math.max(1, Number(event.target.value) || 1)) })} />{item.exercise.timed ? "sec" : "reps"}</span>}
+            <Button size="icon" variant="ghost" aria-label={`Remove ${item.name}`} onClick={() => change({ items: day.items.filter((_, j) => j !== i) })}><X size={16} /></Button></li>)}</ol>}</section>
+      <section aria-label={`Add ${words.item}s`} className="workspace-card overflow-hidden"><div className="flex flex-wrap gap-2 p-4"><div className="relative min-w-0 flex-1 basis-48"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input className="h-11 pl-9" aria-label={`Find ${words.item}s`} value={typed} placeholder={kind === "workouts" ? "Find an exercise" : "Find a recipe"} onChange={event => setTyped(event.target.value)} /></div>
+          <select aria-label={kind === "workouts" ? "Muscle" : "Diet"} className={field} value={filter} onChange={event => setFilter(event.target.value)}>{kind === "workouts" ? [<option key="" value="">All muscles</option>, ...PARTS.map(part => <option key={part.id} value={part.id}>{part.label}</option>)] : DIETS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></div>
+        <ul className="max-h-[420px] divide-y divide-border overflow-y-auto border-t border-border">{choices.map(choice => <li key={choice.key}><button type="button" aria-label={`Add ${choice.name}`} onClick={() => change({ items: [...day.items, choice.item] })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-secondary/60"><Icon size={16} className="shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-snug">{choice.name}</span>{choice.note && <span className="block text-[13px] text-muted-foreground">{choice.note}</span>}</span><Plus size={17} className="shrink-0 workspace-accent" /></button></li>)}{!choices.length && <li className="px-4 py-8 text-center text-sm text-muted-foreground">Nothing here yet. Try another word.</li>}</ul></section>
     </div>
-  );
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={!online || busy} onClick={() => void save("draft")}>Save as draft</Button><Button className="workspace-button" disabled={!online || busy} onClick={() => void save("published")}>{busy ? "Saving…" : "Publish to members"}</Button></div>
+    <ConfirmDialog open={leaving} onOpenChange={setLeaving} title="Close without saving?" description="What you changed here is lost." confirm="Close" cancel="Keep editing" danger onConfirm={onClose} />
+  </div>;
 }

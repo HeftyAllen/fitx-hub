@@ -33,7 +33,7 @@ Rules:
 
 ## 2. Navigation
 
-The sidebar shows only the tools allowed for the signed-in role. Each role has its own workspace name, visual accent and dashboard priorities. Administrators manage coach assignments; coaches see their assigned members and record check-ins.
+The sidebar shows only the tools allowed for the signed-in role. Each role has its own workspace name, visual accent and dashboard priorities. Administrators manage coach assignments; coaches invite and look after their own members and record check-ins.
 
 ---
 
@@ -60,7 +60,7 @@ Each dashboard uses a role-specific focus panel, quick actions and metrics from 
 
 ## 5. Content
 
-Build what members see in their Coach Library and recipe sections.
+Build what members see in their Coach Library and recipe sections. Coaches can change only the plans and recipes they made; administrators can change all of them.
 
 - **Exercise search** — pull live exercises from the exercise database by name,
   body part or equipment, with animations and target muscles.
@@ -72,6 +72,10 @@ Build what members see in their Coach Library and recipe sections.
 - Available to Administrators and Coaches. Support staff handle tickets and read announcements.
 
 ---
+
+**Recipes.** The coach picks ingredients and amounts, and the calories, protein and allergens are worked out. A recipe goes to the coach's own members or to everyone, and shows in Recipes with the coach's name.
+
+**Invite codes.** Every coach has a six-character code, a link and a QR square under *My members*. Anyone who opens the link or types the code connects to that coach, on any plan, and new people can sign up from the same link. The coach can switch the code off or get a new one; members they have stay. You see all codes under *Coach assignments* and can still assign someone by hand. Either side can end the coaching. What a coach shares follows the plan you set for *Coach library* in Feature access.
 
 ## 6. Activity
 

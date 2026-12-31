@@ -23,7 +23,7 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
     { title: "Who can see it", points: [
       "You, when you are signed in.",
       "Administrators can see your profile details and your activity trail, and can reach your stored records when they need to help you or fix a fault. Moderators see your account summary and activity trail. Analysts see the activity trail.",
-      "A coach you are assigned to sees the goal, feedback and check-ins you share with each other.",
+      "A coach you connect with, or are assigned to, sees your name, your goal, which of their programmes you finish and the messages you send them. They can keep private notes about your coaching. They don't see your weight, photos, food diary or email address. You can leave a coach at any time.",
       "Everyone in the community sees your chosen name, posts and comments, and your weekly workout count if you turn that on. If you choose to be seen while you train, they also see the name of the workout you are busy with. Nobody sees you there until you join.",
       "Nobody else sees the route of a run unless you share it. You choose each time whether others see only its shape, the real map without the first and last stretch, or no route. If you join the distance board, others see how far you went on foot that week. We never show anyone that you are out on a run right now.",
       "Members of a coach group you join see your name and what you post there.",

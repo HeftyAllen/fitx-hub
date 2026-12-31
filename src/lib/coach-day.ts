@@ -3,6 +3,7 @@ import { timestampMillis } from "./community";
 
 export interface CheckIn { nextDate?: string | null; createdAt?: unknown }
 export type Due = { state: "never" | "late" | "today" | "soon" | "fine" | "unplanned"; text: string; order: number };
+export const DUE_TONE = { never: "amber", late: "rose", today: "amber", soon: "blue", fine: "mint", unplanned: "blue" } as const;
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / 864e5);
 export const localDay = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 

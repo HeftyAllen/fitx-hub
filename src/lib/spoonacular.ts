@@ -20,6 +20,7 @@ export async function searchOnline(query: string, { diet, cuisine, maxCalories, 
   return catalog<{ results?: any[] }>("recipes.search", { query, number: 12, ...(diet && diet !== "dairy free" ? { diet } : {}), ...(cuisine && ELSEWHERE[cuisine] ? { cuisine: ELSEWHERE[cuisine] } : {}), ...(maxCalories ? { maxCalories } : {}), ...(maxReadyTime ? { maxReadyTime } : {}), ...(minProtein ? { minProtein } : {}), ...(type ? { type } : {}), ...(without ? { intolerances: without } : {}) });
 }
 export async function getRecipeById(id: number | string): Promise<any> {
+  if (typeof id === "string" && id.startsWith("coach-")) { const { coachRecipes, coachRecipeId, showCoachRecipe } = await import("./coach-recipes"), found = (await coachRecipes.list()).find(recipe => recipe.id === coachRecipeId(id)); return found ? showCoachRecipe(found) : null; }
   if (typeof id !== "string" || !id.startsWith("fitx-")) return catalog("recipes.get", { id });
   const { ourRecipe, asRecipe } = await ours(), recipe = ourRecipe(id); return recipe ? asRecipe(recipe) : null;
 }

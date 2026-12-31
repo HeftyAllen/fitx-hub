@@ -56,4 +56,7 @@ if (new Set(recipes.map(recipe => recipe.id)).size !== recipes.length) problems.
 if (problems.length) { console.error([...new Set(problems)].join("\n")); if (!show) process.exit(1); }
 writeFileSync(new URL("../../src/lib/our-recipes.json", here), `[\n${recipes.map(recipe => JSON.stringify(recipe)).join(",\n")}\n]\n`);
 if (from > 0) writeFileSync(new URL("usda-ingredients.json", here), `[\n${[...used.values()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(row => JSON.stringify(row)).join(",\n")}\n]\n`);
+// The same ingredients, for coaches writing recipes of their own: name, what 100 g holds, how it is measured, and what is in it.
+const upper = text => text[0].toUpperCase() + text.slice(1), animal = what => what.includes("m") ? "meat" : what.includes("o") ? "honey" : "";
+writeFileSync(new URL("../../src/lib/raw-foods.json", here), `[\n${[...things.values()].map(thing => JSON.stringify([upper(thing.name), thing.per100.map((value, i) => i ? round(value) : Math.round(value)), thing.unit, thing.size, thing.many, thing.aisle, Object.entries(ALLERGENS).filter(([letter]) => thing.what.includes(letter)).map(([, name]) => name), animal(thing.what)])).join(",\n")}\n]\n`);
 console.log(`${recipes.length} recipes`);

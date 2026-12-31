@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, setDoc, getDoc, deleteField, Timestamp } from "firebase/firestore";
+import { doc, setDoc, getDoc, updateDoc, deleteField, Timestamp } from "firebase/firestore";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { readFile } from "node:fs/promises";
 import { computeTargets } from "../../src/lib/nutrition";
@@ -363,6 +363,7 @@ test("coach records a real check-in for an assigned member", async ({
   await login(page, "coach");
   await page.goto("/admin/coaching");
   await page.getByRole("button", { name: /Alex Member/ }).click();
+  await page.getByRole("tab", { name: "Check-ins", exact: true }).click();
   await page
     .getByLabel("New check-in", { exact: true })
     .fill("Keep your next workout focused on controlled form.");
@@ -1744,4 +1745,88 @@ test("South African foods show at once, work when the food service is down, and 
   await rows.first().click(); await expect(box.getByText("Worked out from a typical home recipe")).toBeVisible(); await box.getByLabel("Measured in").selectOption({ label: "1 vetkoek" });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/food-portion.png` });
   await box.getByRole("button", { name: "Add 254 kcal" }).click(); await expect(page.getByRole("button", { name: "Remove Vetkoek" })).toBeVisible();
+});
+
+test("a new member joins with a coach's code, leaves and comes back", async ({ page, browser }) => {
+  test.setTimeout(150000); const other = await browser.newContext({ viewport: { width: 390, height: 844 } }), member = await other.newPage();
+  await member.route("**/fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
+  const fixture = (status: string) => env.withSecurityRulesDisabled(async ctx => { const second = doc(ctx.firestore(), "coachAssignments", "fixture-second-assignment"); await updateDoc(doc(ctx.firestore(), "coachAssignments", "community-second-assignment"), { status }); if ((await getDoc(second)).exists()) await updateDoc(second, { status }); }); await fixture("archived");
+  const fits = async (target: Page) => expect(await target.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  try {
+    await login(page, "coach"); await page.goto("/admin/coaching"); const card = page.getByRole("region", { name: "Invite your people" });
+    await expect(card.getByLabel("Your code")).toHaveText(/^[A-Z2-9]{3} [A-Z2-9]{3}$/); const first = (await card.getByLabel("Your code").innerText()).replace(" ", "");
+    await page.screenshot({ path: "test-results/coach-invite-desktop.png", fullPage: true });
+    // A coach with nobody yet is shown how to begin.
+    await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "coachAssignments", "fixture-assignment"), { status: "archived" })); await page.goto("/admin"); await expect(page.getByRole("region", { name: "Get started" }).getByRole("link")).toHaveCount(3); await page.getByRole("button", { name: /Switch to light mode/ }).click(); await page.screenshot({ path: "test-results/coach-start-light.png", fullPage: true });
+    await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "coachAssignments", "fixture-assignment"), { status: "active" })); await expect(page.getByRole("region", { name: "Your members" }).getByRole("link", { name: /Alex Member/ })).toBeVisible(); await page.screenshot({ path: "test-results/coach-home-light.png", fullPage: true }); await page.goto("/admin/coaching");
+    await card.getByRole("button", { name: "Show the code full size" }).click(); await expect(page.getByRole("dialog").getByRole("img", { name: /Square code/ })).toBeVisible(); await page.screenshot({ path: "test-results/coach-invite-big.png" }); await page.keyboard.press("Escape");
+    await card.getByRole("button", { name: "Get a new code" }).click(); await page.getByRole("alertdialog").getByRole("button", { name: "Get a new code" }).click(); await expect(card.getByLabel("Your code")).not.toHaveText(`${first.slice(0, 3)} ${first.slice(3)}`);
+    const code = (await card.getByLabel("Your code").innerText()).replace(" ", "");
+    // Someone who has never used the app opens the link, signs up, sets up a profile and lands on the invitation.
+    await member.goto(`/join/${code}`); await expect(member.getByRole("heading", { name: "You're invited to train with a coach" })).toBeVisible(); await member.screenshot({ path: "test-results/join-visitor.png" }); await fits(member);
+    await member.getByRole("link", { name: "I have an account" }).click(); await expect(member.getByText("we'll take you straight back to your coach's invitation", { exact: false })).toBeVisible();
+    await member.getByLabel("Email", { exact: true }).fill("member2@fitx.test"); await member.getByLabel("Password", { exact: true }).fill(password); await member.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(member.getByRole("heading", { name: /^Train with .+\?$/ })).toBeVisible(); await member.screenshot({ path: "test-results/join-ready.png", fullPage: true }); await fits(member);
+    await member.getByLabel(/What do you want to work on/).fill("Run my first 5 km"); await member.getByRole("button", { name: /^Connect with/ }).click(); await expect(member.getByRole("heading", { name: /^You're connected with/ })).toBeVisible(); await member.screenshot({ path: "test-results/join-done.png" });
+    const row = page.getByRole("region", { name: "Member list" }).getByRole("button", { name: /Run my first 5 km/ }); await expect(row).toBeVisible(); await row.click();
+    await page.getByRole("button", { name: "Change" }).click(); await page.getByLabel("Goal", { exact: true }).fill("Run 10 km"); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(page.getByText("Goal saved")).toBeVisible();
+    await member.getByRole("link", { name: "Open My coach" }).click(); await expect(member.getByText("Run 10 km")).toBeVisible(); await member.screenshot({ path: "test-results/my-coach-mobile.png", fullPage: true }); await fits(member);
+    await member.getByRole("button", { name: "Leave coach" }).click(); await member.getByRole("alertdialog").getByRole("button", { name: "Leave coach" }).click(); await expect(member.getByLabel("Coach code")).toBeVisible(); await expect(row).toHaveCount(0);
+    // An old code no longer works, and typing the new one by hand does.
+    await member.getByLabel("Coach code").fill(first.toLowerCase()); await member.getByRole("button", { name: "Next" }).click(); await expect(member.getByRole("heading", { name: "That code doesn't work" })).toBeVisible(); await member.screenshot({ path: "test-results/join-wrong.png" });
+    await member.getByLabel("Coach code").fill(`${code.slice(0, 3)} ${code.slice(3)}`); await member.getByRole("button", { name: "Next" }).click(); await member.getByRole("button", { name: /^Connect with/ }).click(); await expect(member.getByRole("heading", { name: /^You're connected with/ })).toBeVisible();
+    await page.goto("/admin/coaching"); await page.getByRole("region", { name: "Member list" }).getByRole("button", { name: /Run 10 km/ }).click(); await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: "test-results/coach-member-mobile.png", fullPage: true }); await fits(page);
+    await page.getByRole("button", { name: "End coaching" }).click(); await page.getByRole("alertdialog").getByRole("button", { name: "End coaching" }).click(); await expect(page.getByText(/Coaching has ended, so/)).toBeVisible();
+    await page.getByRole("button", { name: "All members" }).click(); await page.getByRole("button", { name: /^Show \d+ ended$/ }).click(); await expect(page.getByRole("region", { name: "Member list" }).getByRole("button", { name: /Run 10 km/ })).toBeVisible(); await page.screenshot({ path: "test-results/coach-members-mobile.png", fullPage: true }); await fits(page);
+  } finally { await fixture("active"); await other.close(); }
+});
+test("a coach writes a recipe that works itself out, and only their member sees it", async ({ page, browser }) => {
+  test.setTimeout(150000); const other = await browser.newContext(), member = await other.newPage();
+  try {
+    await login(page, "coach"); await page.goto("/admin/content?tab=recipes"); await page.screenshot({ path: "test-results/coach-recipes-empty.png" }); await page.getByRole("button", { name: "New recipe" }).click();
+    await page.getByLabel("Name", { exact: true }).fill("Coach's oats bowl"); await page.getByRole("combobox", { name: "Meal" }).selectOption("breakfast"); await page.getByLabel("Servings").fill("1"); await page.getByLabel(/A tip from you/).fill("Eat it an hour before you train."); const stored = await fakeStorage(page); await page.getByLabel("Photo of the dish").setInputFiles("public/icon-512.png");
+    const add = async (i: number, amount: string, typed: string, pick: string, unit?: string) => { await page.getByLabel(`Ingredient ${i}`, { exact: true }).fill(typed); await page.getByRole("option", { name: new RegExp(`^${pick}`) }).first().click(); if (unit) await page.getByLabel(`Unit ${i}`, { exact: true }).selectOption({ label: unit }); await page.getByLabel(`Amount ${i}`, { exact: true }).fill(amount); };
+    await add(1, "50", "rolled", "Rolled oats"); await add(2, "1", "low fat m", "Low fat milk", "cups"); await add(3, "1", "banan", "Banana");
+    await expect(page.getByLabel("Calories in one serving")).not.toHaveValue("0"); const allergens = page.getByRole("region", { name: "Allergens" });
+    for (const name of ["Milk", "Gluten"]) await expect(allergens.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true"); await expect(page.getByRole("button", { name: "Vegan", exact: true })).toBeDisabled();
+    await allergens.getByRole("button", { name: "Milk", exact: true }).click(); await expect(allergens.getByRole("alert")).toContainText("milk"); await allergens.getByRole("button", { name: "Milk", exact: true }).click();
+    await page.getByRole("button", { name: "Vegetarian", exact: true }).click(); await page.getByRole("textbox", { name: "Method" }).fill("1. Simmer the oats in the milk.\n2. Slice the banana on top."); await page.screenshot({ path: "test-results/coach-recipe-editor.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: "test-results/coach-recipe-editor-mobile.png", fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByRole("button", { name: "Publish recipe" }).click(); await expect(page.getByText("Your members can see it")).toBeVisible(); expect([...stored]).toEqual([expect.stringMatching(/^users\/.+\/recipes\//)]); await page.screenshot({ path: "test-results/coach-recipes.png", fullPage: true });
+    await page.getByRole("button", { name: "Edit", exact: true }).click(); await expect(page.getByLabel("Unit 2", { exact: true })).toHaveValue("cup"); await expect(page.getByRole("textbox", { name: "Method" })).toHaveValue("Simmer the oats in the milk.\nSlice the banana on top."); await page.getByRole("button", { name: "Close" }).click();
+    await login(member, "member"); await member.goto("/coaching"); await member.getByRole("button", { name: /Coach's oats bowl/ }).first().click(); const box = member.getByRole("dialog"); await expect(box.getByText("1 cup low fat milk")).toBeVisible(); await expect(box.getByText(/^Contains milk/)).toBeVisible(); await expect(box.getByText("Eat it an hour before you train.")).toBeVisible(); await member.screenshot({ path: "test-results/coach-recipe-member.png" }); await member.keyboard.press("Escape");
+    await member.goto("/recipes"); await member.getByLabel("Search recipes").fill("oats bowl"); await expect(member.getByRole("button", { name: /Coach's oats bowl/ }).first()).toBeVisible(); await member.getByRole("button", { name: "Filters" }).click(); await member.getByLabel(/Leave out/).fill("milk"); await expect(member.getByRole("button", { name: /Coach's oats bowl/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Delete Coach's oats bowl" }).click(); await page.getByRole("button", { name: "Delete recipe" }).click(); await expect(page.getByText("Share what you cook")).toBeVisible(); await expect.poll(() => stored.size).toBe(0);
+  } finally { await other.close(); }
+});
+test("a published workout plan can be added and started by a member", async ({ page, browser }) => {
+  test.setTimeout(120000); const other = await browser.newContext(), member = await other.newPage();
+  try {
+    await login(page, "coach"); await page.goto("/admin/content"); await page.getByRole("button", { name: "New workout plan" }).first().click();
+    await page.getByLabel("Name", { exact: true }).fill("Two day strength"); await page.getByLabel("Name of day 1").fill("Push"); await page.getByLabel("Find exercises").fill("bench pre"); await page.getByRole("button", { name: "Add Barbell bench press", exact: true }).click(); await page.getByLabel("Sets of Barbell bench press").fill("4");
+    await page.getByRole("button", { name: "Add a day" }).click(); await page.getByLabel("Find exercises").fill("goblet"); await page.getByRole("button", { name: "Add Dumbbell goblet squat", exact: true }).click(); await page.screenshot({ path: "test-results/plan-builder.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: "test-results/plan-builder-mobile.png", fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByRole("button", { name: "Publish to members" }).click(); await expect(page.getByText("2 days. Members can see it.")).toBeVisible(); await page.screenshot({ path: "test-results/plan-studio.png", fullPage: true });
+    await login(member, "member"); await member.goto("/library"); const card = member.locator(".glass-card").filter({ hasText: "Two day strength" }); await expect(card.getByText("2 days, 2 exercises")).toBeVisible(); await card.getByRole("button", { name: "Add to my plans" }).click(); await expect(card.getByText("Added")).toBeVisible();
+    await member.goto("/workout-planner"); await expect(member.getByRole("heading", { name: "Two day strength: Push" })).toBeVisible(); await expect(member.getByRole("heading", { name: "Two day strength: Day 2" })).toBeVisible();
+    await page.getByRole("button", { name: "Delete Two day strength" }).click(); await page.getByRole("button", { name: "Delete plan" }).click(); await expect(page.getByText("Build your first workout plan")).toBeVisible();
+    await env.withSecurityRulesDisabled(async ctx => { const { deleteDoc, getDocs, collection } = await import("firebase/firestore"), db = ctx.firestore(); for (const name of ["workoutPlans", "libraryOptIns"]) for (const row of (await getDocs(collection(db, "users", identities.member, name))).docs) if (row.data().title === "Two day strength" || row.data().source === "library") await deleteDoc(doc(db, "users", identities.member, name, row.id)); });
+  } finally { await other.close(); }
+});
+test("someone new signs up from a coach's link and ends up connected", async ({ page, browser }) => {
+  test.setTimeout(120000); const other = await browser.newContext(), fresh = await other.newPage(); await fresh.route("**/fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
+  let uid = "";
+  try {
+    await login(page, "coach"); await page.goto("/admin/coaching"); await expect(page.getByLabel("Your code")).toHaveText(/^[A-Z2-9]{3} [A-Z2-9]{3}$/); const code = (await page.getByLabel("Your code").innerText()).replace(" ", "");
+    await fresh.goto(`/join/${code}`); await fresh.getByRole("link", { name: "Create an account" }).click(); await fresh.getByLabel("Email", { exact: true }).fill("invited-friend@fitx.test"); await fresh.getByLabel("Password", { exact: true }).fill(password); await fresh.getByRole("button", { name: "Sign Up", exact: true }).click();
+    await expect(fresh).toHaveURL(/\/onboarding$/); await fillOnboardingBasics(fresh, "Invited Friend"); await finishOnboardingSteps(fresh); await fresh.getByRole("button", { name: "Enter Dashboard", exact: true }).click();
+    await expect(fresh.getByRole("heading", { name: /^Train with .+\?$/ })).toBeVisible(); await fresh.getByRole("button", { name: /^Connect with/ }).click(); await expect(fresh.getByRole("heading", { name: /^You're connected with/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Member list" }).getByRole("button", { name: /Invited Friend/ })).toBeVisible();
+    // Answered, so signing in again goes to Today as usual.
+    await fresh.goto("/"); await expect(fresh).toHaveURL(/\/dashboard$/);
+  } finally {
+    await env.withSecurityRulesDisabled(async ctx => { const { getDocs, collection } = await import("firebase/firestore"); for (const row of (await getDocs(collection(ctx.firestore(), "coachAssignments"))).docs) if (row.data().memberName === "Invited Friend") { uid = row.id; await updateDoc(doc(ctx.firestore(), "coachAssignments", row.id), { status: "archived" }); } });
+    await other.close();
+  }
+  expect(uid).not.toBe("");
 });

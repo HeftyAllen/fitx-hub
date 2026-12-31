@@ -13,6 +13,7 @@ import FeatureGate from "@/components/member/FeatureGate";
 import { featureForPath } from "@/lib/feature-access";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { safeReturnPath, signInPath } from "@/lib/return-path";
+import { waitingInvitation } from "@/lib/coach-codes";
 import { AnimatePresence } from "framer-motion";
 import OfflineBanner from "@/components/OfflineBanner";
 import ThemeSync from "@/components/ThemeSync";
@@ -62,6 +63,7 @@ const Membership = lazy(() => import("./pages/Membership"));
 const Checkout = lazy(() => import("./pages/Checkout"));
 const AdminCoaching = lazy(() => import("./pages/admin/AdminCoaching"));
 const MyCoach = lazy(() => import("./pages/MyCoach"));
+const JoinCoach = lazy(() => import("./pages/JoinCoach"));
 const Run = lazy(() => import("./pages/Run"));
 const RunLive = lazy(() => import("./pages/RunLive"));
 const RunActivity = lazy(() => import("./pages/RunActivity"));
@@ -120,7 +122,7 @@ function RootRedirect() {
   if (!user || previewing) return <Landing />;
   if (profileError) return <ProfileRecovery />;
   if (needsOnboarding) return <Navigate to="/onboarding" replace />;
-  return <Navigate to="/dashboard" replace />;
+  return <Navigate to={waitingInvitation() ?? "/dashboard"} replace />;
 }
 
 function AuthRedirect() {
@@ -130,7 +132,7 @@ function AuthRedirect() {
   if (!user || previewing) return <Auth />;
   if (profileError) return <ProfileRecovery />;
   return (
-    <Navigate to={needsOnboarding ? "/onboarding" : safeReturnPath(searchParams.get("next")) ?? "/dashboard"} replace />
+    <Navigate to={needsOnboarding ? "/onboarding" : safeReturnPath(searchParams.get("next")) ?? waitingInvitation() ?? "/dashboard"} replace />
   );
 }
 
@@ -186,6 +188,8 @@ function AppRoutes() {
           }
         />
         <Route path="/exercise-library" element={<Navigate to="/workout-planner?tab=exercises" replace />} />
+        <Route path="/join" element={<JoinCoach />} />
+        <Route path="/join/:code" element={<JoinCoach />} />
         <Route path="/coaching" element={<ProtectedRoute><MyCoach /></ProtectedRoute>} />
         <Route path="/run" element={<ProtectedRoute><Run /></ProtectedRoute>} />
         <Route path="/run/live" element={<ProtectedRoute><RunLive /></ProtectedRoute>} />

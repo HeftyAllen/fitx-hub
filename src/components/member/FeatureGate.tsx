@@ -5,6 +5,7 @@ import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { featureDefinition, type FeatureId } from "@/lib/feature-access";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAdmin } from "@/hooks/useAdmin";
+import { usingPostgres } from "@/lib/data/firestore";
 export function FeatureNotice({ feature }: { feature: FeatureId }) {
   const { getAccess, config } = useFeatureAccess();
   const { isAdmin } = useAdmin();
@@ -25,6 +26,7 @@ export function FeatureNotice({ feature }: { feature: FeatureId }) {
       <Link to={isAdmin ? "/dashboard?view=member" : "/dashboard"} className="member-action secondary">Back to Today</Link>
       <Link to="/support" className="member-action secondary">Contact support</Link>
     </div>
+    {usingPostgres && feature === "library" && !disabled && <p className="text-sm text-muted-foreground">Did a coach give you a code? <Link to="/join" className="font-semibold text-primary underline">Enter it here</Link>. You can also leave a coach there.</p>}
   </section>;
 }
 export default function FeatureGate({ feature, children, inline = false }: { feature: FeatureId; children: ReactNode; inline?: boolean }) {

@@ -11,6 +11,7 @@ import { lastWay, linkEmail, openedFromLink, WAYS, waysOn, type Way } from "@/li
 import { logActivity } from "@/lib/activity";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { safeReturnPath } from "@/lib/return-path";
+import { waitingInvitation } from "@/lib/coach-codes";
 import { BrandName, BuiltBy } from "@/components/BrandName";
 
 const MIN_PASSWORD = 6; // Firebase Auth's minimum
@@ -136,6 +137,7 @@ export default function Auth() {
               ? "We'll email you a secure link to set a new password"
               : mode === "confirm" ? "Type the email address the link was sent to, so we know it's you."
               : linking ? "We'll email you a link that signs you in. No password needed."
+              : (returning ?? waitingInvitation())?.startsWith("/join/") ? `${isSignUp ? "Create your account" : "Sign in"} and we'll take you straight back to your coach's invitation.`
               : returning ? "Sign in to continue. We'll take you straight to the page you opened."
               : isSignUp ? brand.tagline : settings.loginDescription}
           </p>

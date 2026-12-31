@@ -40,6 +40,9 @@ Your home screen shows:
 - Build a workout by adding exercises, sets, reps and weight.
 - Search the exercise database by name, body part or equipment; each exercise
   includes a demo animation and target muscles.
+- **Your own coach** — open the link your coach sent, or type their code in
+  *More → My coach*. You see who it is and what they can see before you connect.
+  Their workouts, classes, meals and recipes appear there. *Leave coach* ends it.
 - **Coach Library tab** — plans and workouts published by the team. Open one and
   copy it into your own planner.
 - When you save a workout you can optionally **Sync to Calendar** and pick which

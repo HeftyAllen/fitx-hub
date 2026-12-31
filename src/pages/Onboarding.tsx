@@ -1,3 +1,4 @@
+import { waitingInvitation } from "@/lib/coach-codes";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -108,7 +109,7 @@ export default function Onboarding() {
       await refreshProfile();
       try { sessionStorage.removeItem(onboardingDraftKey(user.uid)); } catch { /* Optional local draft. */ }
       void logActivity("account.consent", { version: LEGAL_VERSION });
-      navigate("/dashboard", { replace: true });
+      navigate(waitingInvitation() ?? "/dashboard", { replace: true });
     } catch (error) {
       setSaveError(onboardingSaveError(error));
     } finally {

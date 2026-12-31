@@ -9,6 +9,7 @@ import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from 
 import { db } from "@/lib/firebase";
 import { getRecipeById, searchOnline } from "@/lib/spoonacular";
 import { asRecipe, findOurRecipes, isOurs, readAvoided } from "@/lib/our-recipes";
+import { asOurs, coachRecipeId, isCoachRecipe, showCoachRecipe, useCoachRecipes } from "@/lib/coach-recipes";
 import DishArt from "@/components/nutrition/DishArt";
 import { MEAL_CHOICES, mealNow } from "@/lib/diary";
 import { addOrRaise, listGrocery } from "@/lib/grocery";
@@ -45,6 +46,12 @@ function useSavedRecipes() {
   return { saved, toggle };
 }
 
+/** A row of recipes to open, for pages other than the finder. */
+export function RecipeRow({ recipes, onLog }: { recipes: any[]; onLog: LogRecipe }) {
+  const [open, setOpen] = useState<any | null>(null), { saved, toggle } = useSavedRecipes(), has = (recipe: any) => !!saved?.some(item => item.id === recipe.id);
+  return <><div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{recipes.map(recipe => <Card key={recipe.id} recipe={recipe} saved={has(recipe)} onOpen={() => setOpen(recipe)} onSave={() => void toggle(recipe)} />)}</div>
+    {open && <RecipeDetail recipe={open} onClose={() => setOpen(null)} onLog={onLog} saved={has(open)} onSave={() => void toggle(open)} />}</>;
+}
 export function RecipeDetail({ recipe: first, onClose, onLog, saved, onSave }: { recipe: any; onClose: () => void; onLog: LogRecipe; saved?: boolean; onSave?: () => void }) {
   const { user } = useAuth(), { getAccess } = useFeatureAccess();
   const [meal, setMeal] = useState<string>(mealNow()), [portions, setPortions] = useState(Number(first.portions) || 1), [busy, setBusy] = useState<"" | "log" | "list">("");
@@ -64,10 +71,11 @@ export function RecipeDetail({ recipe: first, onClose, onLog, saved, onSave }: {
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="aspect-[16/9] overflow-hidden bg-secondary"><Look recipe={recipe} /></div>
       <div className="space-y-6 p-5 sm:p-6">
-        <div><DialogTitle className="text-2xl font-extrabold leading-tight tracking-tight">{recipe.title}</DialogTitle><DialogDescription className="mt-2">{[recipe.readyInMinutes && `${recipe.readyInMinutes} minutes`, recipe.servings && `makes ${countOf(recipe.servings, "serving")}`, recipe.cost && `about R${recipe.cost} a serving`].filter(Boolean).join(", ") || "Recipe"}</DialogDescription></div>
+        <div><DialogTitle className="text-2xl font-extrabold leading-tight tracking-tight">{recipe.title}</DialogTitle><DialogDescription className="mt-2">{[recipe.readyInMinutes && `${recipe.readyInMinutes} minutes`, recipe.servings && `makes ${countOf(recipe.servings, "serving")}`, recipe.cost && `about R${recipe.cost} a serving`].filter(Boolean).join(", ") || "Recipe"}</DialogDescription>{recipe.by && <p className="mt-2 text-sm font-semibold text-primary">By {recipe.by}</p>}{recipe.note && <p className="mt-3 rounded-2xl bg-primary/10 px-4 py-3 text-[15px]">{recipe.note}</p>}</div>
         <div className="grid grid-cols-4 gap-2 rounded-2xl bg-secondary/60 p-3 text-center">{macros.map(([label, value, unit]) => <div key={label}><p className="text-lg font-bold tabular-nums">{Math.round(value * portions)}{unit}</p><p className="text-xs text-muted-foreground">{label}</p></div>)}</div>
-        {isOurs(recipe.id) && recipe.contains && <p className="rounded-2xl bg-secondary/60 px-4 py-3 text-sm">{recipe.contains.length ? <><strong>Contains {listed(recipe.contains)}.</strong> </> : <><strong>Made without the common allergens.</strong> </>}<span className="text-muted-foreground">Shop-bought sauces, spices and stock differ, so check the labels if you have an allergy.</span></p>}
+        {(isOurs(recipe.id) || isCoachRecipe(recipe.id)) && recipe.contains && <p className="rounded-2xl bg-secondary/60 px-4 py-3 text-sm">{recipe.contains.length ? <><strong>Contains {listed(recipe.contains)}.</strong> </> : recipe.by ? <><strong>{recipe.by} listed no common allergens.</strong> </> : <><strong>Made without the common allergens.</strong> </>}<span className="text-muted-foreground">Shop-bought sauces, spices and stock differ, so check the labels if you have an allergy.</span></p>}
         {isLoading && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={15} className="animate-spin" />Loading the method…</p>}
+        {full === null && isCoachRecipe(first.id) && <p role="status" className="text-sm text-muted-foreground">This coach doesn't share this recipe with you any more, so the ingredients and method are gone.</p>}
         {error && !ingredients.length && <p role="alert" className="text-sm text-muted-foreground">The ingredients and method could not load right now. You can still log this recipe.</p>}
         {ingredients.length > 0 && <section><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-bold">Ingredients</h3>{getAccess("grocery").state === "allowed" && <button type="button" disabled={!!busy} onClick={shop} className="member-action secondary"><ShoppingBasket size={15} />{busy === "list" ? "Adding…" : "Add to grocery list"}</button>}</div><ul className="grid grid-cols-1 gap-x-6 text-[15px] sm:grid-cols-2">{ingredients.map((item: any, index: number) => <li key={index} className="border-b border-border py-2.5">{item.original}</li>)}</ul></section>}
         {steps.length > 0 && <section><h3 className="mb-3 text-lg font-bold">Method</h3><ol className="space-y-4">{steps.map((step: any, index: number) => <li key={index} className="flex gap-3 text-[15px] leading-relaxed"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">{index + 1}</span>{step.step}</li>)}</ol></section>}
@@ -84,7 +92,7 @@ function Card({ recipe, saved, onOpen, onSave }: { recipe: any; saved: boolean; 
   return <article className="member-card group relative overflow-hidden">
     <button type="button" onClick={onOpen} className="block w-full text-left">
       <div className="aspect-[4/3] overflow-hidden bg-secondary"><Look recipe={recipe} className="transition-transform duration-500 group-hover:scale-[1.03]" /></div>
-      <div className="p-4"><h3 className="line-clamp-2 min-h-[2.6em] text-[15px] font-bold leading-snug">{recipe.title}</h3><p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground"><span><strong className="text-foreground">{amount(recipe, "Calories")}</strong> kcal</span><span><strong className="text-foreground">{amount(recipe, "Protein")} g</strong> protein</span>{recipe.readyInMinutes > 0 && <span className="inline-flex items-center gap-1"><Clock size={13} />{recipe.readyInMinutes} min</span>}{recipe.cost > 0 && <span>about R{recipe.cost}</span>}</p></div>
+      <div className="p-4"><h3 className="line-clamp-2 min-h-[2.6em] text-[15px] font-bold leading-snug">{recipe.title}</h3>{recipe.by && <p className="mt-1 truncate text-sm font-semibold text-primary">By {recipe.by}</p>}<p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground"><span><strong className="text-foreground">{amount(recipe, "Calories")}</strong> kcal</span><span><strong className="text-foreground">{amount(recipe, "Protein")} g</strong> protein</span>{recipe.readyInMinutes > 0 && <span className="inline-flex items-center gap-1"><Clock size={13} />{recipe.readyInMinutes} min</span>}{recipe.cost > 0 && <span>about R{recipe.cost}</span>}</p></div>
     </button>
     <button type="button" onClick={onSave} aria-pressed={saved} aria-label={`${saved ? "Remove" : "Save"} ${recipe.title}`} className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm"><Bookmark size={18} className={saved ? "fill-current" : ""} /></button>
   </article>;
@@ -92,10 +100,11 @@ function Card({ recipe, saved, onOpen, onSave }: { recipe: any; saved: boolean; 
 
 export default function RecipeFinder({ onLog, caloriesLeft }: { onLog: LogRecipe; caloriesLeft?: number }) {
   const [text, setText] = useState(""), [filters, setFilters] = useState<RecipeFilters>(NO_FILTERS), [view, setView] = useState<"find" | "saved">("find"), [panel, setPanel] = useState(false), [selected, setSelected] = useState<any | null>(null), [count, setCount] = useState(12);
+  const { user } = useAuth(), { data: coaches } = useCoachRecipes(user?.uid), theirs = useMemo(() => new Map((coaches ?? []).map(recipe => [recipe.id, recipe])), [coaches]);
   const { saved, toggle } = useSavedRecipes(), avoid = useMemo(() => readAvoided(filters.avoid), [filters.avoid]);
-  const found = useMemo(() => { const hits = findOurRecipes(filters.query, { ...filters, avoid }), later = !filters.query && mealNow() !== "breakfast";
+  const found = useMemo(() => { const hits = findOurRecipes(filters.query, { ...filters, avoid }, [...theirs.values()].map(asOurs)), later = !filters.query && mealNow() !== "breakfast";
     // Past breakfast time, porridge waits its turn.
-    return (later ? [...hits.filter(recipe => recipe.type !== "breakfast"), ...hits.filter(recipe => recipe.type === "breakfast")] : hits).map(asRecipe); }, [filters, avoid]);
+    return (later ? [...hits.filter(recipe => recipe.type !== "breakfast"), ...hits.filter(recipe => recipe.type === "breakfast")] : hits).map(recipe => isCoachRecipe(recipe.id) ? showCoachRecipe(theirs.get(coachRecipeId(recipe.id))!) : asRecipe(recipe)); }, [filters, avoid, theirs]);
   // The outside service answers only so many times a day, so it is asked when a member wants to look wider, never by itself.
   const [wide, setWide] = useState(""), asked = JSON.stringify(filters);
   const { data, isFetching, error } = useQuery({ queryKey: ["recipes-online", asked], queryFn: () => searchOnline(filters.query, filters), staleTime: 36e5, gcTime: 36e5, retry: false, enabled: wide === asked && !!filters.query });

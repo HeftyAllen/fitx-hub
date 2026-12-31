@@ -6,7 +6,7 @@ export interface TrailEvent { id: string; userId: string; userEmail?: string | n
 export type Names = (uid: string) => string | undefined;
 export type Kind = "training" | "food" | "progress" | "account" | "community" | "team" | "fault";
 export const KINDS: Record<Kind, string> = { training: "Training", food: "Food", progress: "Progress", account: "Accounts", community: "Support and payments", team: "Team changes", fault: "Faults" };
-const FIRST: Record<string, Kind> = { workout: "training", run: "training", plan: "training", library: "training", meal: "food", progress: "progress", record: "progress", auth: "account", account: "account", support: "community", payment: "community", admin: "team", app: "fault" };
+const FIRST: Record<string, Kind> = { workout: "training", run: "training", plan: "training", library: "training", meal: "food", progress: "progress", record: "progress", auth: "account", account: "account", support: "community", coach: "community", payment: "community", admin: "team", app: "fault" };
 export const kindOf = (action: string): Kind => action.startsWith("library.plan.") && action !== "library.plan.optIn" ? "team" : FIRST[action.split(".")[0]] ?? "account";
 
 /** A whole sentence without the person's name in front, such as "made Ann a coach". */
@@ -22,6 +22,9 @@ export function sentence({ action, meta = {} }: Pick<TrailEvent, "action" | "met
     case "admin.membership.revoke": return `moved ${who} to Free`;
     case "admin.payment.stop": return `stopped ${who}'s card payments`;
     case "admin.settings.update": return meta?.category ? `changed settings (${String(meta.category).toLowerCase()})` : "changed settings";
+    case "coach.join": return `connected with ${who} as their coach`;
+    case "coach.leave": return `stopped training with ${who}`;
+    case "coach.end": return `stopped coaching ${who}`;
     case "app.error": return "hit a fault";
     default: { const label = activityLabel(action); return `${label[0].toLowerCase()}${label.slice(1)}${about}`; }
   }
