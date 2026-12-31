@@ -5,7 +5,7 @@ import RunMap from "@/components/run/RunMap";
 import { decodeLine } from "@/lib/run/geo";
 import { showDistance, SPORTS } from "@/lib/run/stats";
 import { ArrowUp, Bell, Flag, Loader2, Map as MapIcon, MessageCircle, MoreHorizontal, PenLine, Play, Search, Send, Trash2, UserMinus, UserPlus, Users, UserX } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -166,6 +166,9 @@ export default function CommunityFeed() {
   const [tab, setTab] = useState<"everyone" | "following" | "people">("everyone"), [share, setShare] = useState(false), [person, setPerson] = useState(""), [edit, setEdit] = useState(false), [news, setNews] = useState(false), [post, setPost] = useState("");
   // Beside the feed there is room to find people. On a phone that gets its own tab, since the feed has no end to scroll past.
   const wide = useMediaQuery("(min-width: 1024px)"), shown = wide && tab === "people" ? "everyone" : tab;
+  // A notification opens the post or the person it is about.
+  const [params, setParams] = useSearchParams(), askedPost = params.get("post"), askedPerson = params.get("person");
+  useEffect(() => { if (!askedPost && !askedPerson) return; if (askedPost) setPost(askedPost); else setPerson(askedPerson!); setParams({}, { replace: true }); }, [askedPost, askedPerson, setParams]);
   const show = (uid: string) => { setNews(false); setPost(""); setPerson(uid); };
   if (isLoading) return <p role="status" className="py-12 text-center text-sm text-muted-foreground">Opening the community…</p>;
   if (error || !me?.open) return <div role="alert" className="member-card p-8 text-center"><p>The community can't be reached right now.</p><button type="button" className="member-action mt-4" onClick={() => void refetch()}>Try again</button></div>;

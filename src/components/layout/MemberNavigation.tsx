@@ -7,7 +7,7 @@ import { useBrand } from "@/contexts/SiteSettingsContext";
 import { useAdmin } from "@/hooks/useAdmin";
 import { memberGreetingName } from "@/lib/member-identity";
 import { useTheme } from "@/contexts/ThemeContext";
-import { useNotifications, type NotifCategory } from "@/hooks/useNotifications";
+import { useNotifications } from "@/hooks/useNotifications";
 import QuickLog from "./QuickLog";
 import NotificationCenter from "@/components/notifications/NotificationCenter";
 import { usingPostgres } from "@/lib/data/firestore";
@@ -64,9 +64,7 @@ export default function MemberNavigation() {
   const label = (item: NavItem) => { const id = featureForPath(item.to); return item.to === "/coaching" ? item.label : id ? config.features[id].label || item.label : item.label; };
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<NotifCategory | "all">("all");
-  const prefs = userProfile?.notifications;
-  const { notifications, unreadCount, markRead, markAllRead, dismiss, dismissAll, formatTime } = useNotifications(prefs);
+  const inbox = useNotifications(), { unread } = inbox;
   if (!user) return null;
   const name = memberGreetingName(userProfile, user.displayName) || "Your profile";
   const destination = (item: NavItem) => item.to === "/dashboard" && isAdmin ? "/dashboard?view=member" : item.to;
@@ -116,7 +114,7 @@ export default function MemberNavigation() {
       <div className="flex items-center gap-1 sm:gap-3">
         <div className="hidden md:block"><SyncStatus compact /></div>
         <button onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="member-icon-button">{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
-        <button onClick={() => setNotifOpen(o => !o)} aria-label="Notifications" className="member-icon-button relative"><Bell size={18} />{unreadCount > 0 && <span className="absolute right-1 top-1 h-2 w-2 bg-primary rounded-full" />}</button>
+        <button onClick={() => setNotifOpen(true)} aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} aria-haspopup="dialog" className="member-icon-button relative"><Bell size={18} />{unread > 0 && <span className="bell-count" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}</button>
         <Link to="/settings" className="member-avatar !w-8 !h-8 sm:!w-9 sm:!h-9" aria-label="Profile & settings">{avatar ? <img src={avatar} alt="" /> : name[0].toUpperCase()}</Link>
       </div>
     </header>
@@ -135,6 +133,6 @@ export default function MemberNavigation() {
           <button type="button" onClick={() => void logout()} className="member-nav-link w-full"><LogOut size={18} />Log out</button></div>
       </SheetContent>
     </Sheet>
-    <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} unreadCount={unreadCount} activeFilter={activeFilter} onFilterChange={setActiveFilter} onMarkRead={markRead} onMarkAllRead={markAllRead} onDismiss={dismiss} onDismissAll={dismissAll} formatTime={formatTime} />
+    <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} inbox={inbox} />
   </>;
 }

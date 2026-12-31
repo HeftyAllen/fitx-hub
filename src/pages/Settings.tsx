@@ -7,6 +7,7 @@ import { useBrand } from "@/contexts/SiteSettingsContext";
 import AppLayout from "@/components/layout/AppLayout";
 import MemberPageHeader from "@/components/member/MemberPageHeader";
 import AccountSecurity from "@/components/settings/AccountSecurity";
+import NoticeChoices from "@/components/settings/NoticeChoices";
 import PushNotifications from "@/components/settings/PushNotifications";
 import { syncPushPreferences } from "@/lib/pushNotifications";
 import { motion } from "framer-motion";
@@ -269,7 +270,7 @@ export default function Settings() {
   };
 
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<"profile" | "metrics" | "prefs" | "notif" | "appearance" | "account">(params.get("section") === "prefs" ? "prefs" : "profile");
+  const [tab, setTab] = useState<"profile" | "metrics" | "prefs" | "notif" | "appearance" | "account">(["prefs", "notif"].includes(params.get("section") ?? "") ? params.get("section") as "prefs" | "notif" : "profile");
 
 
   const initials = profile.name ? profile.name.split(" ").map(p => p[0]).join("").toUpperCase().slice(0, 2)
@@ -473,11 +474,12 @@ export default function Settings() {
 
             {tab === "notif" && (
               <section>
-                <SectionHeader label="Notifications" desc={`Control when and how ${brand.name} notifies you`} />
+                <SectionHeader label="Notifications" desc="Choose what shows under the bell, and what reaches this phone" />
+                <div className="glass-card mb-4 px-5 py-1"><NoticeChoices /></div>
                 <div className="glass-card px-5 py-1">
                   <PushNotifications preferences={profile.notifications as unknown as Record<string, boolean>} />
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">Announcements from {brand.name} always appear under the bell. Turn this on to get them when the app is closed too.</p>
+                <p className="mt-3 text-xs text-muted-foreground">News from {brand.name}, messages from support and your coach, and anything about your plan always show under the bell. Turn on phone notifications to get news when the app is closed too.</p>
               </section>
             )}
 
