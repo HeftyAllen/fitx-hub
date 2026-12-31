@@ -665,13 +665,15 @@ test("community disabled, paid, expired and child-feature gates are enforced in 
   await communityFixture();
   const member = dbFor("member"), admin = dbFor("admin"), coach = dbFor("coach");
   await enableCommunity("premium", "pro");
-  await assertFails(getDoc(groupRef(member)));
+  // In PostgreSQL a member's own coach's groups are free on every plan. The old Firestore rules still asked for the plan.
+  const withoutPlan = process.env.VITEST ? assertSucceeds : assertFails;
+  await withoutPlan(getDoc(groupRef(member)));
   const grant = { plan: "free", features: ["community"], expiresAt: null, updatedAt: serverTimestamp(), updatedBy: "admin" };
   await assertSucceeds(setDoc(doc(admin, "memberAccess", "member"), grant));
   await assertSucceeds(getDoc(groupRef(member)));
   await assertFails(setDoc(doc(member, "memberAccess", "member"), { ...grant, plan: "pro" }));
   await setDoc(doc(admin, "memberAccess", "member"), { ...grant, expiresAt: Timestamp.fromMillis(1) });
-  await assertFails(getDoc(groupRef(member)));
+  await withoutPlan(getDoc(groupRef(member)));
   await setDoc(doc(admin, "memberAccess", "member"), { ...grant, plan: "pro" });
   await enableCommunity("disabled");
   await assertFails(getDoc(groupRef(member)));

@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import FeatureGate from "@/components/member/FeatureGate";
 import CommunityFeed, { FeedReports } from "@/components/community/CommunityFeed";
-import { usingPostgres } from "@/lib/data/firestore";
+import { collection, query, usingPostgres, where } from "@/lib/data/firestore";
+import { db } from "@/lib/firebase";
+import { useRows } from "@/hooks/useRows";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, Plus, MessageCircle, Users, CalendarDays, ShieldCheck, LockKeyhole, Sparkles } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
@@ -60,12 +62,14 @@ export default function Community({ team = false }: { team?: boolean }) {
   const select = (id: string) => { const next = new URLSearchParams(params); next.set("group", id); next.set("view", "groups"); next.delete("tab"); setParams(next); };
   const feed = usingPostgres && !team, view = feed && params.get("view") !== "groups" && !params.get("group") ? "feed" : "groups";
   const moderates = team && usingPostgres && (role === "admin" || role === "moderator");
-  const access = useFeatureAccess().getAccess("community");
+  const access = useFeatureAccess().getAccess("community"), coaches = useRows(`coached:${user?.uid}`, () => usingPostgres && !team && user ? query(collection(db, "coachAssignments"), where("memberId", "==", user.uid), where("status", "==", "active")) : null);
+  // Your own coach's groups are free, whatever plan you are on.
+  const coached = access.state === "premium" && coaches.rows.length > 0;
   const body = <div className={`${team ? "community-page space-y-5" : "community-page px-4 md:px-7 max-w-[1500px] mx-auto"} ${selected ? "has-open-room" : ""}`}>
     <MemberPageHeader eyebrow={team ? "Your coaching community" : "Better together"} title="Community" description={team ? "Coach groups, shared sessions and conversations that keep members connected." : feed ? "Share your training, follow friends and cheer each other on." : "Talk with your coach, join a class and build your next workout together."} actions={canCreate ? <Button onClick={() => setCreateOpen(true)}><Plus size={16} />Create group</Button> : undefined} />
     {feed && <div role="tablist" aria-label="Community" className="community-sections mb-6 flex gap-6 border-b border-border">{([["feed", "Feed"], ["groups", "Coach groups"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setParams(id === "groups" ? { view: "groups" } : {})} className={`-mb-px border-b-2 px-1 py-3 text-sm font-semibold ${view === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</button>)}</div>}
     {moderates && <FeedReports />}
-    {view === "feed" ? <CommunityFeed /> : <GroupGate open={team || access.state === "allowed"}>{error && <p className="community-info text-destructive" role="alert">{error}</p>}
+    {view === "feed" ? <CommunityFeed /> : <GroupGate open={team || access.state === "allowed" || coached}>{error && <p className="community-info text-destructive" role="alert">{error}</p>}
     <div className={`community-layout ${selected ? "has-selected-group" : ""}`}>
       <aside className="community-group-list" aria-label="Your community groups"><div className="flex justify-between items-center mb-4"><h2 className="text-sm font-semibold">{team ? "Coach groups" : "Your groups"}</h2><span className="text-xs text-muted-foreground">{groups.length}</span></div><label className="sr-only" htmlFor="community-search">Search groups</label><input id="community-search" className="community-search" placeholder="Find a group…" value={search} onChange={event => setSearch(event.target.value)} />
         {loading && <p className="text-sm text-muted-foreground py-8" role="status">Loading your groups…</p>}

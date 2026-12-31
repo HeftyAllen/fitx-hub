@@ -157,6 +157,7 @@ function AppRoutes() {
         <Route path="/auth" element={<AuthRedirect />} />
         <Route path="/privacy" element={<Legal page="privacy" />} />
         <Route path="/terms" element={<Legal page="terms" />} />
+        <Route path="/refunds" element={<Legal page="refunds" />} />
         <Route
           path="/onboarding"
           element={
@@ -355,7 +356,7 @@ function AppRoutes() {
               </AdminRoute>
             }
           />
-          {import.meta.env.VITE_FITX_DB_URL && !usingPostgres && <Route path="move-data" element={<AdminRoute section="settings"><AdminMoveData /></AdminRoute>} />}
+          {import.meta.env.VITE_FITX_DB_URL && <Route path="move-data" element={<AdminRoute section="settings"><AdminMoveData /></AdminRoute>} />}
           <Route path="money" element={<AdminRoute section="money"><AdminMoney /></AdminRoute>} />
           <Route path="brand" element={<AdminRoute section="brand"><BrandPage /></AdminRoute>} />
           <Route path="features" element={<AdminRoute section="features"><FeaturesPage /></AdminRoute>} />

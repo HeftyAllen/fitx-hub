@@ -202,6 +202,7 @@ export default function Landing() {
             <a href="#pricing" onClick={event => scrollToSection(event, "#pricing")} className="transition-colors hover:text-foreground">Pricing</a>
             <Link to="/privacy" className="transition-colors hover:text-foreground">Privacy</Link>
             <Link to="/terms" className="transition-colors hover:text-foreground">Terms</Link>
+            <Link to="/refunds" className="transition-colors hover:text-foreground">Refunds</Link>
             <Link to="/auth" className="transition-colors hover:text-foreground">Sign in</Link>
           </nav>
         </div>

@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { DatabaseZap } from "lucide-react";
-import type { Firestore } from "firebase/firestore";
+import { getApp } from "firebase/app";
+import { getFirestore, type Firestore } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { auth, db } from "@/lib/firebase";
+import { usingPostgres } from "@/lib/data/firestore";
 import { moveEverything, type MoveReport } from "@/lib/data/move";
 import { databaseCall } from "@/lib/data/live";
 
-/** Only exists while Kilojoy still runs on Firestore and a PostgreSQL address is configured. */
+/** Brings over what is still only in Firestore. Goes once nobody uses the old version any more. */
 export default function AdminMoveData() {
   const { user } = useAuth();
   const [status, setStatus] = useState("");
@@ -16,7 +18,7 @@ export default function AdminMoveData() {
   const [error, setError] = useState("");
   async function run() {
     setBusy(true); setReport(null); setError("");
-    try { setReport(await moveEverything(db as Firestore, databaseCall(auth), setStatus)); setStatus("Finished."); }
+    try { setReport(await moveEverything(usingPostgres ? getFirestore(getApp()) : db as Firestore, databaseCall(auth), setStatus)); setStatus("Finished."); }
     catch (failure) { setError((failure as { code?: string }).code === "permission-denied" ? "PostgreSQL doesn't recognise this account yet. Send the account ID below to Claude, then try again." : failure instanceof Error ? failure.message : "The copy stopped."); setStatus(""); }
     finally { setBusy(false); }
   }
@@ -24,7 +26,7 @@ export default function AdminMoveData() {
     <div className="mx-auto max-w-3xl space-y-5 p-5">
       <section className="workspace-card space-y-4 p-6">
         <h1 className="flex items-center gap-2 text-xl font-semibold"><DatabaseZap size={22} />Copy data to PostgreSQL</h1>
-        <p className="text-sm text-muted-foreground">Copies every record from Firebase and then compares each one. Firebase is only read, never changed, and the live app keeps using it. You can run this again at any time: anything changed in the new version is left alone.</p>
+        <p className="text-sm text-muted-foreground">Copies every record from Firebase and then compares each one. Firebase is only read, never changed. You can run this again at any time: anything changed in the new version is left alone.</p>
         <p className="text-sm">Your account ID: <code className="select-all rounded bg-secondary px-2 py-1">{user?.uid}</code></p>
         <Button onClick={run} disabled={busy}>{busy ? "Copying…" : report ? "Copy again" : "Start the copy"}</Button>
         {status && <p role="status" className="text-sm">{status}</p>}

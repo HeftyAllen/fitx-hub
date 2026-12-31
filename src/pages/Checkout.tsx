@@ -94,7 +94,7 @@ export default function Checkout() {
         {note && <p className="mt-5 rounded-xl bg-tone-amber/10 p-3.5 text-sm">{note}</p>}{pay.test && <p className="mt-3 rounded-xl bg-tone-amber/10 p-3.5 text-sm">{way === "card" || renews(way) ? "Test mode: use Paystack's test card. No real money moves." : "Test mode: no real money moves."}</p>}
         {problem && <p role="alert" className="mt-5 text-sm text-destructive">{problem}</p>}
         <button className="member-action large mt-6 min-h-14 w-full !text-lg" disabled={busy || !online} onClick={() => void payNow()}><Lock size={17} />{busy ? way === "capitec_pay" ? "Sending the request…" : way === "qr" ? "Getting your code…" : "Waiting for your payment…" : !online ? "Reconnect to pay" : `Pay ${rand(cents)}`}</button>
-        <p className="mt-3 text-center text-xs text-muted-foreground">Paystack handles the payment safely. We never see your card or bank details. <Link to="/terms" className="font-semibold underline">Terms</Link></p>
+        <p className="mt-3 text-center text-xs text-muted-foreground">Paystack handles the payment safely. We never see your card or bank details. <Link to="/terms" className="font-semibold underline">Terms</Link>, <Link to="/refunds" className="font-semibold underline">refunds and cancelling</Link></p>
       </section>}
     </div>
   </div></AppLayout>;

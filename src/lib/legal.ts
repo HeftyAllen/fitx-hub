@@ -52,6 +52,27 @@ export function privacyPolicy(name: string, app: string, contact: string): Legal
     { title: "Changes", body: "If we change this policy in a way that affects you, the app will ask you to agree again." },
   ];
 }
+export const REFUNDS_CHANGED = "2026-12-31";
+export function refundPolicy(name: string, app: string, contact: string): LegalSection[] {
+  return [
+    { title: "Try it first", body: `${app} is free to use, and new members get 14 days of every paid feature without giving us a card. You only pay when you choose a plan yourself, and you see the full price before you do.` },
+    { title: "Cancelling a plan", points: [
+      "Open Membership in the app and stop your plan. It takes a few seconds and you don't need to give a reason.",
+      "You won't be charged again. You keep the plan until the end of the month or year you already paid for, and then move to the Free plan.",
+      "A plan you paid for once ends by itself. There is nothing to cancel.",
+      "Your workouts, meals and progress stay in your account.",
+    ] },
+    { title: "When you get your money back", points: [
+      "Your first payment for a plan: ask within 7 days and we refund all of it.",
+      "A yearly plan that renewed by itself: ask within 7 days of the renewal and we refund all of it.",
+      "You were charged twice, charged by mistake, or charged after you cancelled: we refund it in full, up to a year after the payment.",
+      "The paid features didn't work and we couldn't fix it: we refund the part of the time you couldn't use.",
+    ] },
+    { title: "When we don't refund", body: "Otherwise we don't refund the part of a month or year that is left when you cancel, because you keep the plan until it ends. Nothing here takes away rights you have under South African consumer law." },
+    { title: "How to ask", body: `Write to us through Help & support in the app, or use the contact details below. Tell us the email address of your account and the day you paid. We answer within 2 working days. ${contact}` },
+    { title: "How the money comes back", body: `${name === app ? "We send" : `${name} sends`} the refund through Paystack, to the card or account you paid with. After we send it, your bank can take up to 10 working days to show it.` },
+  ];
+}
 export function termsOfUse(name: string, app: string, contact: string): LegalSection[] {
   return [
     { title: "The agreement", body: `These terms are between you and ${name === app ? `the owner of ${app}` : `${name}, who runs ${app}`}. By creating an account you agree to them.` },
@@ -59,7 +80,7 @@ export function termsOfUse(name: string, app: string, contact: string): LegalSec
     { title: "Allergies", body: "Recipe and food details come from other companies and can be wrong. Always check the ingredients yourself." },
     { title: "Your account", points: ["You must be 16 or older.", "Keep your password private, and give correct details.", "One person per account."] },
     { title: "Fair use", points: ["Don't harass others or post anything unlawful, sexual or harmful. We can hide posts that break this rule.", "Only share photos you took or may use, and ask people before you post them.", "Don't try to break into the app, copy it or overload it.", "We may suspend an account that breaks these terms. You can ask us to look at it again."] },
-    { title: "Free trial and plans", body: "New members may get a free trial of the paid features. When it ends you move to the Free plan. We never charge you without your clear agreement. The price is shown before you pay. You choose whether a plan renews by itself or you pay once. A plan that renews is charged every month or year, whichever you chose, until you stop it. You can move the day it renews, and we show what the extra days cost before you agree. You can stop it at any time on the Membership page and keep the plan until the time you paid for ends. A plan you pay for once ends by itself. If we change a price, it doesn't change what you already pay." },
+    { title: "Free trial and plans", body: "New members may get a free trial of the paid features. When it ends you move to the Free plan. We never charge you without your clear agreement. The price is shown before you pay. You choose whether a plan renews by itself or you pay once. A plan that renews is charged every month or year, whichever you chose, until you stop it. You can move the day it renews, and we show what the extra days cost before you agree. You can stop it at any time on the Membership page and keep the plan until the time you paid for ends. A plan you pay for once ends by itself. The refund policy says when you get money back. If we change a price, it doesn't change what you already pay." },
     { title: "What you add", body: "Your photos, logs and messages stay yours. You allow us to store and show them so the app can work." },
     { title: "Availability", body: "We work to keep the app running and your logs safe, but we can't promise it will never be down or lose something. Nothing in these terms takes away rights you have under South African consumer law." },
     { title: "Leaving", body: "You can delete your account at any time in Settings." },

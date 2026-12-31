@@ -88,3 +88,12 @@ it("lets anyone with a coach see and answer what that coach shares, on every pla
   await answer(); expect(await read("coachAssignments/coach_ann/responses/w1")).toMatchObject({ status: "completed" }); await add("library_workouts/p1", { title: "Library plan", status: "published" }); await expect(getDoc(doc(ann as never, "library_workouts", "p1"))).rejects.toMatchObject(no);
   await access({ library: { mode: "disabled" } }); await expect(answer()).rejects.toMatchObject(no); await access({ library: { mode: "premium", requiredPlan: "pro" } }); await ask("ann", "coach_end", { p_assignment: "coach_ann" }); await expect(answer()).rejects.toMatchObject(no); expect(await titles("ann")).toEqual([]);
 });
+it("opens a coach's groups to their own members on every plan, and to nobody else", async () => {
+  await access({ community: { mode: "premium", requiredPlan: "pro" } }); for (const uid of ["ann", "ben"]) await add(`memberAccess/${uid}`, { plan: "free", features: [], expiresAt: null, trialStartedAt: null });
+  await ask("ann", "coach_join", { p_code: await code() }); await ask("ben", "coach_join", { p_code: await code("other") });
+  await add("communityGroups/g", { name: "Strength club", coachId: "coach", status: "active" }); await add("communityGroups/g/members/ann", { uid: "ann", role: "member", status: "active", assignmentId: "coach_ann" }); await add("communityGroups/g/members/ben", { uid: "ben", role: "member", status: "active", assignmentId: "other_ben" });
+  const { doc, getDoc } = await import("@/lib/data/api"), open = async (uid: string) => getDoc(doc(await db.client(uid) as never, "communityGroups", "g"));
+  expect((await open("ann")).exists()).toBe(true); await expect(open("ben")).rejects.toMatchObject(no);
+  await access({ community: { mode: "disabled" } }); await expect(open("ann")).rejects.toMatchObject(no); await access({ community: { mode: "premium", requiredPlan: "pro" } });
+  await ask("ann", "coach_end", { p_assignment: "coach_ann" }); await expect(open("ann")).rejects.toMatchObject(no);
+});

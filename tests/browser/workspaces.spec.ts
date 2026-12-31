@@ -947,12 +947,15 @@ test("admin Community switch hides menus, blocks links and restores paid access 
     await expect(member.getByRole("dialog").getByRole("link", { name: "Community", exact: true })).toBeVisible(); await member.keyboard.press("Escape");
     await publishFeatures(page, "Community", "Premium");
     await member.goto("/community"); await expect(member.getByRole("heading", { name: "Train with company", exact: true })).toBeVisible();
-    await member.getByRole("tab", { name: "Coach groups", exact: true }).click(); await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
+    // Free with a coach, and part of a plan without one.
+    const coached = (status: string) => env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "coachAssignments", "fixture-assignment"), { status }));
+    await member.getByRole("tab", { name: "Coach groups", exact: true }).click(); await expect(member.getByLabel("Search groups", { exact: true })).toBeVisible(); await coached("archived"); await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
     await givePlan(page, "Premium");
     await expect(member.getByLabel("Search groups", { exact: true })).toBeVisible();
     await endPlan(page);
     await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible();
-  } finally { await context.close(); }
+    await coached("active"); await expect(member.getByLabel("Search groups", { exact: true })).toBeVisible();
+  } finally { await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "coachAssignments", "fixture-assignment"), { status: "active" })); await context.close(); }
 });
 
 test("phone Account settings and meal-only Calendar stay within the viewport", async ({ page }) => {
@@ -1318,7 +1321,7 @@ test("a denied profile read shows recovery instead of restarting onboarding", as
 test("policies are public, older members are asked to agree once, and the team sees what members did", async ({ page, browser }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
-  await page.getByRole("link", { name: "Read the terms of use" }).click();
+  await page.getByRole("link", { name: "Terms of use" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Terms of use" })).toBeVisible();
   await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "users", identities.member, "profile", "data"), { consent: deleteField() }, { merge: true }); });
   await login(page, "member");
@@ -1771,10 +1774,12 @@ test("a new member joins with a coach's code, leaves and comes back", async ({ p
     const row = page.getByRole("region", { name: "Member list" }).getByRole("button", { name: /Run my first 5 km/ }); await expect(row).toBeVisible(); await row.click();
     await page.getByRole("button", { name: "Change" }).click(); await page.getByLabel("Goal", { exact: true }).fill("Run 10 km"); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(page.getByText("Goal saved")).toBeVisible();
     // The trial is over and the coach library costs money, but what your own coach shares stays free.
-    await env.withSecurityRulesDisabled(async ctx => { const db = ctx.firestore(); await setDoc(doc(db, "siteSettings", "access"), { features: { library: { mode: "premium", requiredPlan: "pro" } } }); await setDoc(doc(db, "memberAccess", identities.member2), { plan: "free", features: [], expiresAt: null, trialStartedAt: Timestamp.fromMillis(Date.now() - 20 * 864e5), updatedAt: Timestamp.now(), updatedBy: identities.admin }); });
+    await env.withSecurityRulesDisabled(async ctx => { const db = ctx.firestore(); await setDoc(doc(db, "siteSettings", "access"), { features: { library: { mode: "premium", requiredPlan: "pro" }, community: { mode: "premium", requiredPlan: "pro" } } }); await setDoc(doc(db, "memberAccess", identities.member2), { plan: "free", features: [], expiresAt: null, trialStartedAt: Timestamp.fromMillis(Date.now() - 20 * 864e5), updatedAt: Timestamp.now(), updatedBy: identities.admin }); });
     await page.getByLabel("Programme title", { exact: true }).fill("Easy first week"); await page.getByLabel("Instructions & what to bring", { exact: true }).fill("Take it slowly."); await page.getByLabel("Exercise 1", { exact: true }).fill("Bodyweight squat"); await page.getByRole("button", { name: "Share programme", exact: true }).click(); await expect(page.getByRole("heading", { name: "Easy first week", exact: true })).toBeVisible();
     await member.goto("/library"); await expect(member.getByRole("link", { name: "View membership", exact: true })).toBeVisible(); await member.goto("/coaching"); const plan = member.getByRole("article").filter({ hasText: "Easy first week" }); await expect(plan).toBeVisible(); await expect(member.getByRole("link", { name: /Explore the coach library/ })).toHaveCount(0);
     await plan.locator("summary").click(); await plan.getByRole("button", { name: "Mark complete", exact: true }).click(); await expect(page.getByText("Member marked complete", { exact: true })).toBeVisible(); await expect(member.getByText("Run 10 km")).toBeVisible(); await member.screenshot({ path: "test-results/my-coach-mobile.png", fullPage: true }); await fits(member);
+    // Their own coach's groups are open too, though Community costs money on their plan.
+    await member.goto("/community?view=groups"); await expect(member.getByText("Your groups", { exact: true })).toBeVisible(); await expect(member.getByRole("link", { name: "View membership", exact: true })).toHaveCount(0); await member.goto("/coaching");
     await member.getByRole("button", { name: "Leave coach" }).click(); await member.getByRole("alertdialog").getByRole("button", { name: "Leave coach" }).click(); await expect(member.getByLabel("Coach code")).toBeVisible(); await expect(row).toHaveCount(0);
     // An old code no longer works, and typing the new one by hand does.
     await member.getByLabel("Coach code").fill(first.toLowerCase()); await member.getByRole("button", { name: "Next" }).click(); await expect(member.getByRole("heading", { name: "That code doesn't work" })).toBeVisible(); await member.screenshot({ path: "test-results/join-wrong.png" });
@@ -1833,4 +1838,9 @@ test("someone new signs up from a coach's link and ends up connected", async ({ 
     await other.close();
   }
   expect(uid).not.toBe("");
+});
+test("visitors can read how to cancel and get a refund before they pay", async ({ page }) => {
+  await page.route("**/fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" })); await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/"); await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Refunds" }).click(); await expect(page.getByRole("heading", { level: 1, name: "Refund and cancellation policy" })).toBeVisible(); await expect(page.getByText(/ask within 7 days and we refund all of it/).first()).toBeVisible();
+  await page.screenshot({ path: "test-results/refunds.png", fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await page.getByRole("link", { name: "Terms of use" }).click(); await expect(page.getByRole("heading", { level: 1, name: "Terms of use" })).toBeVisible();
 });
