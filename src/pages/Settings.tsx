@@ -1,3 +1,4 @@
+import { BuiltBy } from "@/components/BrandName";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -574,6 +575,7 @@ export default function Settings() {
                     </div>
                   </button>
                 </div>
+                <BuiltBy className="mt-6 text-center" />
               </section>
             )}
           </motion.div>

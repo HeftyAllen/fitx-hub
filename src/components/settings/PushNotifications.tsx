@@ -7,11 +7,11 @@ import { toast } from "sonner";
 
 const COPY: Record<PushStatus, string> = {
   checking: "Checking this device…",
-  ready: "Receive reminders and announcements when FitX Journey is closed.",
+  ready: "Receive reminders and announcements when Kilojoy is closed.",
   enabled: "Push notifications are active on this device.",
   denied: "Notifications are blocked. Allow them in your browser's site settings.",
   unsupported: "This browser does not support push notifications.",
-  "open-in-new-tab": "Open FitX Journey in its own tab to enable notifications.",
+  "open-in-new-tab": "Open Kilojoy in its own tab to enable notifications.",
   "not-configured": "Notifications are not set up for this app yet.",
 };
 
@@ -47,7 +47,7 @@ export default function PushNotifications({ preferences }: { preferences: PushPr
         <span className="rounded-lg bg-primary/10 p-2 text-primary"><BellRing size={16} /></span>
         <div className="min-w-0">
           <p className="text-sm font-semibold">Push notifications</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{COPY[status].split("FitX Journey").join(brand.name)}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{COPY[status].split("Kilojoy").join(brand.name)}</p>
         </div>
       </div>
       {status === "open-in-new-tab" ? (

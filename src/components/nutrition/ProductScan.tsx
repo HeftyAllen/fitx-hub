@@ -27,7 +27,7 @@ function NewProduct({ code, onSave, saving }: { code: string; onSave: (product: 
     onSave({ code, name: form.name.trim().slice(0, 120), servings, from: "mine", ...(form.brand.trim() ? { brand: form.brand.trim().slice(0, 60) } : {}), ...(form.size.trim() ? { size: form.size.trim().slice(0, 30) } : {}) });
   };
   return <form onSubmit={submit} className="space-y-4">
-    <div><h3 className="text-lg font-bold">This one is new to us</h3><p className="mt-1 text-sm text-muted-foreground">Add it once and FitX knows it the next time you scan it.</p></div>
+    <div><h3 className="text-lg font-bold">This one is new to us</h3><p className="mt-1 text-sm text-muted-foreground">Add it once and Kilojoy knows it the next time you scan it.</p></div>
     <label className="block space-y-1.5 text-sm font-medium">Product name<input className={field} value={form.name} onChange={set("name")} maxLength={120} autoFocus /></label>
     <div className="grid grid-cols-2 gap-3"><label className="space-y-1.5 text-sm font-medium">Brand<input className={field} value={form.brand} onChange={set("brand")} maxLength={60} /></label><label className="space-y-1.5 text-sm font-medium">Size<input className={field} value={form.size} onChange={set("size")} maxLength={30} placeholder="500 g" /></label></div>
     <fieldset><legend className="mb-2 text-sm font-medium">From the label, per 100 g or 100 ml <span className="font-normal text-muted-foreground">(only to log it as food)</span></legend>

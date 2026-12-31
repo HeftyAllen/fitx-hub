@@ -14,7 +14,7 @@ export function readRunFile(xml: string, filename = ""): FileRun {
   if (/<!(DOCTYPE|ENTITY)/i.test(xml.slice(0, 5000))) throw new Error("That file can't be read safely. Export it again as GPX.");
   const page = new DOMParser().parseFromString(xml, "application/xml"); if (page.getElementsByTagName("parsererror").length) throw new Error("That file is damaged. Export it again as GPX.");
   const tcx = kids(page, "Trackpoint"), gpx = kids(page, "trkpt"), rows = tcx.length ? tcx : gpx;
-  if (!rows.length) throw new Error(/\.fit$/i.test(filename) ? "FitX can't read FIT files. Export it as GPX instead." : "There is no route in that file. Export it as GPX or TCX.");
+  if (!rows.length) throw new Error(/\.fit$/i.test(filename) ? "Kilojoy can't read FIT files. Export it as GPX instead." : "There is no route in that file. Export it as GPX or TCX.");
   const points: Point[] = [], breaks: number[] = []; let start = 0, before = 0, moving = 0, block: Element | null = null;
   for (const row of rows) {
     const lat = Number(tcx.length ? textOf(row, "LatitudeDegrees") || NaN : row.getAttribute("lat") ?? NaN), lng = Number(tcx.length ? textOf(row, "LongitudeDegrees") || NaN : row.getAttribute("lon") ?? NaN), time = Date.parse(textOf(row, tcx.length ? "Time" : "time")), height = textOf(row, tcx.length ? "AltitudeMeters" : "ele");
@@ -35,7 +35,7 @@ const safe = (text: string) => text.replace(/[<>&"']/g, letter => `&#${letter.ch
 /** A file any other running app can open, so nobody's runs are stuck here. How long a pause was isn't kept, so each one is written as a minute. */
 export function toGpx(name: string, sport: Sport, at: number, points: Point[], breaks: number[]) {
   const cuts = [0, ...breaks, points.length], parts = cuts.slice(1).map((to, i) => points.slice(cuts[i], to)).filter(part => part.length);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="FitX Journey" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${safe(name)}</name><type>${sport === "ride" ? "cycling" : sport === "walk" ? "walking" : sport === "hike" ? "hiking" : "running"}</type>${parts.map((part, i) => `<trkseg>${part.map(point => `<trkpt lat="${point.lat.toFixed(6)}" lon="${point.lng.toFixed(6)}">${point.h === undefined ? "" : `<ele>${point.h}</ele>`}<time>${new Date(at + (point.t + i * 60) * 1000).toISOString()}</time></trkpt>`).join("")}</trkseg>`).join("")}</trk></gpx>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Kilojoy" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${safe(name)}</name><type>${sport === "ride" ? "cycling" : sport === "walk" ? "walking" : sport === "hike" ? "hiking" : "running"}</type>${parts.map((part, i) => `<trkseg>${part.map(point => `<trkpt lat="${point.lat.toFixed(6)}" lon="${point.lng.toFixed(6)}">${point.h === undefined ? "" : `<ele>${point.h}</ele>`}<time>${new Date(at + (point.t + i * 60) * 1000).toISOString()}</time></trkpt>`).join("")}</trkseg>`).join("")}</trk></gpx>`;
 }
 /** "5", "5,2", "5.2 km" or "3 mi", as metres. */
 export function readDistance(typed: string, units: "metric" | "imperial"): number | null {

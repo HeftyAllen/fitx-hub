@@ -24,7 +24,7 @@ export interface Cost { each: number; from: "you" | "shoppers" | "official"; not
 export function costOf(item: GroceryItem, book: Book = {}): Cost | null {
   const paid = book[priceKey(item)], mine = item.price ?? paid?.mine;
   if (mine) return { each: Number(mine), from: "you", note: paid?.store ? `Your last price, at ${paid.store}` : "Your price" };
-  if (paid?.typical) return { each: Number(paid.typical), from: "shoppers", note: `Typical price from ${paid.people} FitX shoppers` };
+  if (paid?.typical) return { each: Number(paid.typical), from: "shoppers", note: `Typical price from ${paid.people} Kilojoy shoppers` };
   const found = estimate(item.name, item.qty, item.source !== "plan" && item.source !== "recipe");
   return found ? { each: found.price, from: "official", note: `${PRICE_SOURCE} average, ${PRICE_MONTH}: ${found.about}` } : null;
 }

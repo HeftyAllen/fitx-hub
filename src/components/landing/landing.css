@@ -1,4 +1,4 @@
-/* Public landing page. Colours, radius and fonts all come from the FitX member tokens in index.css. */
+/* Public landing page. Colours, radius and fonts all come from the Kilojoy member tokens in index.css. */
 .landing-heading { font-size: clamp(2.4rem, 6.2vw, 5rem); font-weight: 850; line-height: .98; letter-spacing: -.055em !important; text-wrap: balance; }
 .landing-press { transition: transform .18s cubic-bezier(.16, 1, .3, 1), opacity .15s; }
 .landing-press:hover { transform: translateY(-3px); opacity: 1; }

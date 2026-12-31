@@ -1,5 +1,5 @@
 /**
- * Everything between FitX and Paystack. The secret key never leaves this function, prices come from our own settings,
+ * Everything between Kilojoy and Paystack. The secret key never leaves this function, prices come from our own settings,
  * and a message from Paystack is only a hint: the payment is always looked up again before anything is recorded.
  */
 export interface Env { databaseUrl: string; serviceKey: string; fetch: typeof fetch; wait?: (ms: number) => Promise<void> }
@@ -16,7 +16,7 @@ const TURNED_AWAY: Record<string, string> = { not_found: "capitec-none", charge_
 class Refused extends Error { constructor(public status: number, public code: string) { super(code); } }
 
 /**
- * FitX first shipped as Plus R79 and Pro R149. Settings that still hold exactly those were never edited, and the app shows today's names and prices for them,
+ * Kilojoy first shipped as Plus R79 and Pro R149. Settings that still hold exactly those were never edited, and the app shows today's names and prices for them,
  * so the same has to happen here. Must match currentPlans in src/lib/feature-access.ts, or people are charged something they didn't see.
  */
 export function currentPlans(saved: Json): Json {

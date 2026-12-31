@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { LEGAL_VERSION, privacyPolicy, termsOfUse } from "@/lib/legal";
-import logoMark from "@/assets/logo-mark.png";
+import logoMark from "@/assets/logo-mark.svg";
 
 export default function Legal({ page }: { page: "privacy" | "terms" }) {
   const brand = useBrand(logoMark), settings = useSiteSettings(), privacy = page === "privacy";

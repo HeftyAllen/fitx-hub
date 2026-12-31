@@ -1,12 +1,12 @@
-# FitX Journey
+# Kilojoy
 
 Fitness tracking app: workouts, nutrition, progress, rewards — plus a role-based
 admin console that controls branding, content and communications app-wide.
 
 ## Documentation
 
-- [User Guide](docs/FitX-Journey-User-Guide.md) — everything a member can do
-- [Admin Guide](docs/FitX-Journey-Admin-Guide.md) — roles and every console section
+- [User Guide](docs/Kilojoy-User-Guide.md) — everything a member can do
+- [Admin Guide](docs/Kilojoy-Admin-Guide.md) — roles and every console section
 - [Security & Deployment](SECURITY.md) — env vars, rules deployment, first admin
 
 ## Stack

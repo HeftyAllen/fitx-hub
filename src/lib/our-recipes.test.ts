@@ -9,7 +9,7 @@ const SPOT: [allergen: string, words: RegExp][] = [
   ["milk", /\b(milk|amasi|yoghurt|cream|cheese|cheddar|feta|parmesan|butter|buttermilk|whey|chocolate)\b/], ["egg", /\b(eggs?|mayonnaise)\b/], ["gluten", /\b(bread|breadcrumbs|roll|rolls|wrap|wraps|pasta|couscous|flour|oats|wheat|stock cube|soy sauce|worcestershire|boerewors)\b/],
   ["peanuts", /\bpeanuts?\b/], ["tree nuts", /\balmonds?\b/], ["soya", /\b(soya|soy|boerewors|stock cube|bread)\b/], ["sesame", /\b(sesame|tahini)\b/], ["fish", /\b(hake|salmon|snoek|pilchards|tuna|worcestershire)\b/], ["shellfish", /\bprawns?\b/], ["mustard", /\b(mustard|curry powder|garam masala|mayonnaise)\b/]];
 const NOT_IT = /coconut milk|peanut butter|butter beans?|butternut|dry mustard|cornflour|creamed/g;
-describe("FitX's own recipes", () => {
+describe("Kilojoy's own recipes", () => {
   it("has more than 110, all complete", () => {
     expect(OUR_RECIPES.length).toBeGreaterThan(110); expect(new Set(OUR_RECIPES.map(recipe => recipe.id)).size).toBe(OUR_RECIPES.length);
     for (const recipe of OUR_RECIPES) { expect(recipe.steps.length, recipe.title).toBeGreaterThan(1); expect(recipe.ingredients.length, recipe.title).toBeGreaterThan(2); const [kcal, protein, carbs, fat, fibre] = recipe.per; expect(Math.abs(protein * 4 + carbs * 4 + fat * 9 - kcal), recipe.title).toBeLessThan(25 + kcal * .13 + fibre * 2); }

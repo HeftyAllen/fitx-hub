@@ -55,7 +55,7 @@ function ItemSheet({ item, book, onClose, onSave, onRemove }: { item: GroceryIte
     onSave({ count, qty: size.trim() || undefined, category, price: value }, value, store);
   };
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}><DialogContent className="member-shell !min-h-0 max-w-md rounded-3xl">
-    <DialogHeader><DialogTitle className="pr-6 text-xl">{title(item)}</DialogTitle><DialogDescription>{cost ? cost.note : "No price yet. Add what you pay and FitX will remember it."}</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle className="pr-6 text-xl">{title(item)}</DialogTitle><DialogDescription>{cost ? cost.note : "No price yet. Add what you pay and Kilojoy will remember it."}</DialogDescription></DialogHeader>
     <form onSubmit={submit} className="space-y-5">
       <div className="flex items-center justify-between"><span className="text-sm font-medium">How many</span><div className="flex items-center rounded-xl border border-border"><button type="button" aria-label="One less" disabled={count <= 1} onClick={() => setCount(value => value - 1)} className="grid h-11 w-12 place-items-center disabled:opacity-30"><Minus size={16} /></button><span aria-live="polite" className="w-8 text-center font-bold tabular-nums">{count}</span><button type="button" aria-label="One more" disabled={count >= 99} onClick={() => setCount(value => value + 1)} className="grid h-11 w-12 place-items-center"><Plus size={16} /></button></div></div>
       <div className="grid grid-cols-2 gap-3"><label className="space-y-1.5 text-sm font-medium">Size<input className={field} value={size} maxLength={30} placeholder="2 L" onChange={event => setSize(event.target.value)} /></label><label className="space-y-1.5 text-sm font-medium">Aisle<select className={field} value={category} onChange={event => setCategory(event.target.value)}>{GROCERY_CATEGORIES.map(id => <option key={id} value={id}>{AISLES[id].label}</option>)}</select></label></div>
@@ -116,7 +116,7 @@ export default function GroceryList() {
     </button></li>; };
 
   return <AppLayout><div className="mx-auto max-w-3xl space-y-6 px-4 py-6 pb-28 md:px-6">
-    <MemberPageHeader eyebrow="Plan, shop, tick" title="Your grocery list" description="Type a few letters and pick a South African product. FitX sorts it by aisle and estimates the cost." actions={<>
+    <MemberPageHeader eyebrow="Plan, shop, tick" title="Your grocery list" description="Type a few letters and pick a South African product. Kilojoy sorts it by aisle and estimates the cost." actions={<>
       {getAccess("mealPlanner").state === "allowed" && <button onClick={addPlan} disabled={adding} className="member-action">{adding ? <Loader2 size={15} className="animate-spin" /> : <CalendarDays size={15} />}Add this week's meals</button>}
       {open.length > 0 && <button onClick={share} className="member-action secondary"><Share2 size={15} />Share</button>}</>} />
     <AddBox usual={usual} onAdd={add} onScan={() => setScan(true)} canScan={getAccess("barcode").state === "allowed"} />

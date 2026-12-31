@@ -1,4 +1,4 @@
-# FitX Journey — Admin Guide
+# Kilojoy — Admin Guide
 
 Guide for the team running the platform: roles, each console section, and how
 admin changes reach members. See [Role workspaces and offline workouts](Role-Workspaces-Offline.md) for the current deployment and offline behavior notes.

@@ -25,7 +25,7 @@ import "@/components/run/run.css";
 const SIGNAL = { off: "", searching: "Looking for you", weak: "Weak signal", good: "Good signal" };
 const goalWords = (plan: RunPlan, units: UnitSystem) => { const guide = guideOf(plan.guide), goal = plan.goal; return guide ? guide.name : plan.ghost ? `Racing ${plan.ghost.name}` : !goal ? "As far as you like" : "metres" in goal ? `${showDistance(goal.metres, units, goal.metres % unitMetres(units) ? 1 : 0)} ${unitName(units)}` : `${Math.round(goal.seconds / 60)} minutes`; };
 
-/** For the people at home. FitX itself never tells anyone that someone is out right now. */
+/** For the people at home. Kilojoy itself never tells anyone that someone is out right now. */
 async function tellSomeone(plan: RunPlan, here: { lat: number; lng: number } | null) {
   const guide = guideOf(plan.guide), goal = plan.goal, minutes = guide ? guideMinutes(guide) : goal ? "seconds" in goal ? goal.seconds / 60 : goal.metres / 1000 * (plan.sport === "ride" ? 3 : plan.sport === "run" ? 7 : 12) : null, back = minutes ? new Date(Date.now() + (minutes + 10) * 60_000).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" }) : null;
   const text = `I'm heading out for a ${SPORTS[plan.sport].noun}.${back ? ` I should be back by ${back}.` : ""}${here ? ` I'm starting here: https://www.google.com/maps?q=${here.lat.toFixed(5)},${here.lng.toFixed(5)}` : ""}`;
@@ -55,7 +55,7 @@ function Live({ uid, plan, draft, onFinish }: { uid: string; plan: RunPlan; draf
       {run.guide && <GuideStrip run={run} units={units} />}
       {stage !== "on" ? <div className="run-ready">
         <h1>{SPORTS[plan.sport].label}</h1><p>{run.guide ? `${goalWords(plan, units)}, ${guideMinutes(run.guide)} minutes` : goalWords(plan, units)}</p>
-        {run.trouble === "denied" && !indoors ? <div className="run-notice" role="alert"><MapPinOff size={20} /><div><strong>FitX can't see where you are</strong><p>Tap the icon next to the web address, allow location, and come back here. In the app: phone settings, Apps, FitX, Permissions.</p></div></div>
+        {run.trouble === "denied" && !indoors ? <div className="run-notice" role="alert"><MapPinOff size={20} /><div><strong>Kilojoy can't see where you are</strong><p>Tap the icon next to the web address, allow location, and come back here. In the app: phone settings, Apps, Kilojoy, Permissions.</p></div></div>
           : run.trouble && !indoors ? <div className="run-notice" role="alert"><MapPinOff size={20} /><div><strong>This device has no location</strong><p>You can still time it here and type the distance in afterwards.</p></div></div>
           : !indoors && run.signal !== "good" ? <p className="run-hint">{run.signal === "weak" ? "You can go. The first stretch may be a little rough." : "Step outside, away from walls. It takes a few seconds."}</p> : <p className="run-hint">{indoors ? "Starts the clock. You'll type the distance in at the end." : "Got you. Ready when you are."}</p>}
         <button type="button" className="run-go" disabled={stage === "count"} onClick={run.start}><AnimatePresence mode="popLayout" initial={false}><motion.span key={stage === "count" ? run.count : "go"} initial={motionEnabled ? { scale: 1.7, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} exit={motionEnabled ? { scale: .5, opacity: 0 } : undefined} transition={{ duration: .28 }}>{stage === "count" ? run.count : "Start"}</motion.span></AnimatePresence></button>
@@ -77,7 +77,7 @@ function Live({ uid, plan, draft, onFinish }: { uid: string; plan: RunPlan; draf
   </div>;
 }
 
-/** A treadmill knows how far it went. FitX has to ask. */
+/** A treadmill knows how far it went. Kilojoy has to ask. */
 function TypeDistance({ indoors, seconds, units, onSave, onGone }: { indoors: boolean; seconds: number; units: UnitSystem; onSave: (metres: number) => void; onGone: () => void }) {
   const [text, setText] = useState(""), metres = readDistance(text, units), wild = metres !== null && metres / seconds > 7.5;
   return <div className="member-shell run-typed"><form onSubmit={event => { event.preventDefault(); if (metres && !wild) onSave(metres); }}><h1>{indoors ? "What does it say on the treadmill?" : "How far was it?"}</h1><p>{showTime(seconds)} on the clock.</p><label><span className="sr-only">Distance in {units === "imperial" ? "miles" : "kilometres"}</span><input autoFocus inputMode="decimal" autoComplete="off" value={text} onChange={event => setText(event.target.value)} placeholder="5.0" maxLength={8} /><span>{unitName(units)}</span></label>

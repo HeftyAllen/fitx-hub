@@ -249,7 +249,7 @@ test("typing gray turns the whole app gray, for members, visitors and the team",
     for (const target of [member, page]) await expect.poll(async () => Math.max(...await hue(target))).toBeLessThanOrEqual(1);
     await member.getByRole("button", { name: /Switch to light mode/ }).click(); await expect.poll(async () => Math.max(...await hue(member))).toBeLessThanOrEqual(1);
     const guest = await browser.newContext(), visitor = await guest.newPage(); await visitor.goto("/auth"); await expect.poll(async () => Math.max(...await hue(visitor))).toBeLessThanOrEqual(1); await guest.close();
-    await page.getByRole("button", { name: "FitX green" }).click(); await page.getByRole("button", { name: "Publish brand" }).click(); await expect.poll(async () => Math.max(...await hue(member))).toBeGreaterThan(20);
+    await page.getByRole("button", { name: "Kilojoy green" }).click(); await page.getByRole("button", { name: "Publish brand" }).click(); await expect.poll(async () => Math.max(...await hue(member))).toBeGreaterThan(20);
   } finally { await other.close(); }
 });
 test("money: record a payment, open the plan, spend, cancel and change prices", async ({ page, browser }) => {
@@ -274,7 +274,7 @@ test("money: record a payment, open the plan, spend, cancel and change prices", 
     await page.getByRole("button", { name: "Publish prices" }).click(); await member.goto("/membership"); await expect(member.getByRole("region", { name: "Pro plan" })).toContainText("R120 / month"); await expect(member.getByRole("region", { name: "Pro plan" })).toContainText("R1,080 a year");
   } finally { await other.close(); }
 });
-test("members pay in FitX's own checkout, get an open plan, and can stop it", async ({ page }) => {
+test("members pay in Kilojoy's own checkout, get an open plan, and can stop it", async ({ page }) => {
   const ref = "fitx-0a1b2c3d-1111-4222-8333-444455556666", asked: Record<string, unknown>[] = []; let mine: Record<string, unknown> = { open: true, test: true, ways: ["capitec_pay", "google_pay", "apple_pay"], sub: null };
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { recipes: { mode: "premium", requiredPlan: "plus" } } }));
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "memberAccess", identities.member), { plan: "free", features: [], expiresAt: null, trialStartedAt: null, updatedAt: Timestamp.now(), updatedBy: identities.admin }));
@@ -1352,7 +1352,7 @@ async function fakeStorage(page: Page, stored = new Set<string>()) {
     if (request.method() === "DELETE") { stored.delete(name); return route.fulfill({ status: 204, headers }); }
     if (request.method() === "POST") stored.add(name);
     else if (!path) return route.fulfill({ headers, json: { prefixes: [], items: [...stored].filter(item => item.startsWith(url.searchParams.get("prefix") ?? "")).map(item => ({ name: item, bucket })) } });
-    else if (url.searchParams.get("alt") === "media") return route.fulfill({ headers, contentType: "image/png", body: await readFile("public/favicon.png").catch(() => readFile("src/assets/logo-mark.png")) });
+    else if (url.searchParams.get("alt") === "media") return route.fulfill({ headers, contentType: "image/png", body: await readFile("public/favicon.png").catch(() => readFile("public/icon-512.png")) });
     return route.fulfill({ headers, json: { name, bucket, downloadTokens: "test", contentType: "image/jpeg", size: "10" } });
   });
   return stored;
@@ -1373,7 +1373,7 @@ test("community: join, share, cheer, comment, report and hide between accounts",
     }
     const stored = await fakeStorage(page); await fakeStorage(friend, stored);
     await page.getByRole("button", { name: "Share something", exact: true }).first().click();
-    await page.getByLabel("Your post", { exact: true }).fill("Five kilometres before work"); await page.getByLabel("Choose photos").setInputFiles(["src/assets/logo-mark.png", "src/assets/logo-mark.png"]); await page.getByRole("button", { name: "Remove photo 2" }).click();
+    await page.getByLabel("Your post", { exact: true }).fill("Five kilometres before work"); await page.getByLabel("Choose photos").setInputFiles(["public/icon-512.png", "public/icon-512.png"]); await page.getByRole("button", { name: "Remove photo 2" }).click();
     await page.getByRole("button", { name: "Share", exact: true }).click();
     await expect(page.getByRole("article", { name: "Post by Alex" })).toContainText("Five kilometres before work"); await expect(page.getByRole("img", { name: "Photo 1 from Alex" })).toBeVisible(); expect(stored.size).toBe(1);
     await friend.reload(); const post = friend.getByRole("article", { name: "Post by Alex" }); await expect(post).toBeVisible();
@@ -1460,7 +1460,7 @@ test("recipes: search, filter, save for later and shop the ingredients", async (
 test("training: find an exercise on a phone, build a plan with it, and put it in the calendar", async ({ page }) => {
   const list = [{ id: "0025", name: "barbell bench press", bodyPart: "chest", target: "pectorals", equipment: "barbell", gifUrl: "https://v2.exercisedb.io/image/today", instructions: ["Lie flat on the bench."], secondaryMuscles: ["triceps"] }], asked: any[] = [];
   await page.route("**/functions/v1/catalog", route => { asked.push(route.request().postDataJSON()); return route.fulfill({ json: { data: list } }); });
-  await page.route("https://v2.exercisedb.io/**", async route => route.request().url().endsWith("today") ? route.fulfill({ contentType: "image/png", body: await readFile("src/assets/logo-mark.png") }) : route.fulfill({ status: 404 }));
+  await page.route("https://v2.exercisedb.io/**", async route => route.request().url().endsWith("today") ? route.fulfill({ contentType: "image/png", body: await readFile("public/icon-512.png") }) : route.fulfill({ status: 404 }));
   await page.setViewportSize({ width: 390, height: 844 }); await login(page, "member2"); await page.goto("/exercise-library"); await expect(page).toHaveURL(/workout-planner\?tab=exercises/);
   await page.getByRole("button", { name: "Back", exact: true }).click(); await expect.poll(() => asked.at(-1)).toMatchObject({ action: "exercises.bodyPart", value: "back" });
   await page.getByRole("button", { name: /^barbell bench press/ }).click(); await expect(page.getByRole("dialog").getByText("Lie flat on the bench.")).toBeVisible(); await page.getByRole("button", { name: "Add to plan", exact: true }).click();
@@ -1476,7 +1476,7 @@ test("training: find an exercise on a phone, build a plan with it, and put it in
 });
 test("ready-made workouts start with one tap, time their holds, and land in the history", async ({ page }) => {
   await page.route("**/functions/v1/catalog", route => route.fulfill({ json: { data: route.request().postDataJSON().value === "dead bug" ? [{ id: "1", name: "dead bug", gifUrl: "https://v2.exercisedb.io/image/bug" }] : [] } }));
-  await page.route("https://v2.exercisedb.io/**", async route => route.fulfill({ contentType: "image/png", body: await readFile("src/assets/logo-mark.png") }));
+  await page.route("https://v2.exercisedb.io/**", async route => route.fulfill({ contentType: "image/png", body: await readFile("public/icon-512.png") }));
   await login(page, "member2"); await page.goto("/workout-planner"); await page.getByRole("tab", { name: "Ready-made" }).click();
   await page.getByRole("radio", { name: "Chest" }).click(); await expect(page.getByRole("article", { name: "Bench builder" })).toContainText("5 exercises"); await page.waitForTimeout(700); await page.screenshot({ path: "test-results/ready.png" });
   await page.getByRole("button", { name: "Save Bench builder to my plans" }).click(); await expect(page.getByRole("button", { name: "Bench builder is in your plans" })).toBeDisabled();
@@ -1543,7 +1543,7 @@ test("typing finishes exercises, recipes, foods, meals and groceries by itself",
   await page.route("**/functions/v1/catalog", route => { const { action, value, query } = route.request().postDataJSON(); asked.push(`${action}:${value ?? query}`); return route.fulfill({ json: { data: action === "recipes.search" ? { totalResults: 1, results: [{ id: 7, title: "Butter chicken", servings: 2, readyInMinutes: 30, nutrition: { nutrients: [{ name: "Calories", amount: 520 }] } }] } : value === "upper legs" ? legs : value === "jump" ? [make(8, "jump squat", "glutes", "body weight")] : value === "squat" ? [legs[0], make(9, "squeeze press", "pectorals", "dumbbell", "chest"), make(8, "jump squat", "glutes", "body weight")] : [] } }); });
   await page.route("**/functions/v1/fatsecret", route => { const { action, query } = route.request().postDataJSON(); foods.push(`${action}:${query}`); return route.fulfill({ json: { ok: true, data: { foods: { food: /banana|chicken/i.test(query) ? [{ food_id: "1", food_name: /banana/i.test(query) ? "Banana" : "Chicken Curry", food_description: "Per 1 serving - Calories: 105kcal | Fat: 0.4g | Carbs: 27g | Protein: 1g" }] : [] } } } }); });
   await page.setViewportSize({ width: 390, height: 844 }); await login(page, "member2"); await page.goto("/workout-planner?tab=exercises"); const cards = page.locator(".exercise-card"), muscles = page.getByRole("group", { name: "Muscle" }), box = page.getByRole("combobox", { name: "Search exercises" });
-  // Hamstrings and thighs share one search. FitX's own exercises come first, drawn, and stretches last.
+  // Hamstrings and thighs share one search. Kilojoy's own exercises come first, drawn, and stretches last.
   await muscles.getByRole("button", { name: "Hamstrings" }).click(); await expect(cards.first()).toContainText("Nordic hamstring curl"); await expect(cards.filter({ hasText: "barbell romanian deadlift" })).toHaveCount(1); await expect(cards.filter({ hasText: "full squat" })).toHaveCount(0); await expect(cards.last()).toContainText("hamstring stretch"); await expect(cards.first().locator("svg.load-art")).toBeVisible(); await page.waitForTimeout(500); await page.screenshot({ path: "test-results/hamstrings-phone.png" });
   await muscles.getByRole("button", { name: "Thighs" }).click(); await expect(cards.filter({ hasText: "full squat" })).toHaveCount(1); await expect(cards.filter({ hasText: "lying leg curl" })).toHaveCount(0); expect(asked.filter(item => item === "exercises.bodyPart:upper legs")).toHaveLength(1);
   await muscles.getByRole("button", { name: "Plyometrics" }).click(); await expect(cards.filter({ hasText: "Box jump" })).toHaveCount(1); await expect(cards.filter({ hasText: "jump squat" })).toHaveCount(1); await cards.filter({ hasText: "Box jump" }).getByRole("button", { name: /^Box jump/ }).click(); await expect(page.getByRole("dialog").locator("svg.load-art")).toBeVisible(); await expect(page.getByRole("dialog")).toContainText("sturdy box"); await page.waitForTimeout(400); await page.screenshot({ path: "test-results/box-jump-phone.png" }); await page.keyboard.press("Escape");
@@ -1573,7 +1573,7 @@ test("a machine that helps says so, and draws the right movement", async ({ page
 });
 test("a stretch counts down the left, then the right, and the next set starts by itself", async ({ page }) => {
   await page.route("**/functions/v1/catalog", route => route.fulfill({ json: { data: [] } }));
-  // Saved before FitX could time a hold: ten "reps", and nothing about sides.
+  // Saved before Kilojoy could time a hold: ten "reps", and nothing about sides.
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "users", identities.member2, "workoutPlans", "loosen"), { name: "Loosen up", createdAt: Timestamp.now(), exercises: [{ id: "1", name: "hamstring stretch", bodyPart: "upper legs", target: "hamstrings", equipment: "body weight", sets: 2, reps: 10, restSeconds: 2 }, { id: "2", name: "barbell squat", bodyPart: "upper legs", target: "glutes", equipment: "barbell", sets: 1, reps: 5, restSeconds: 0 }] }));
   await page.setViewportSize({ width: 375, height: 667 }); await login(page, "member2"); await page.goto("/workout-planner"); await page.locator("div.glass-card").filter({ hasText: "Loosen up" }).getByRole("button", { name: /Start/ }).click(); await page.getByRole("button", { name: "Turn voice coach off" }).click();
   await expect(page.getByRole("list", { name: "Exercise sets" })).toContainText("30 sec"); for (const set of [1, 2]) { if (set === 2) await page.getByRole("button", { name: "Go to set 2" }).click(); await page.getByLabel(`Seconds for set ${set}`, { exact: true }).fill("5"); } await page.getByRole("button", { name: "Go to set 1" }).click();
@@ -1599,7 +1599,7 @@ test("a member moves their renewal day and sees the price first", async ({ page 
   await box.getByRole("button", { name: "Pay R25 and move to the 1st" }).click(); await expect(box.getByRole("alert")).toContainText("nothing changed"); expect(asked.at(-1)).toMatchObject({ action: "move", day: 1, cents: 2500 });
   answer = { json: { status: "paid", reference: "fitx-x", next: "2027-02-01T06:00:00.000Z" } }; next = "2027-02-01T06:00:00Z"; await box.getByRole("button", { name: "Pay R25 and move to the 1st" }).click(); await expect(page.getByText("Pro now renews on the 1st of every month.")).toBeVisible(); await expect(box).toHaveCount(0); await expect(card).toContainText(/1 Feb/);
 });
-test("Capitec Pay and Scan to Pay finish on FitX's own screens", async ({ page }) => {
+test("Capitec Pay and Scan to Pay finish on Kilojoy's own screens", async ({ page }) => {
   const ref = "fitx-0a1b2c3d-2222-4222-8333-444455556666", asked: Record<string, unknown>[] = []; let answer: { status?: number; json: unknown } = { status: 409, json: { error: "capitec-none" } }, status = "pending";
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "access"), { features: { recipes: { mode: "premium", requiredPlan: "plus" } } }));
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "memberAccess", identities.member), { plan: "free", features: [], expiresAt: null, trialStartedAt: null, updatedAt: Timestamp.now(), updatedBy: identities.admin }));
@@ -1708,10 +1708,10 @@ test("an emailed link signs someone in, on the same phone and on another one", a
   await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), "siteSettings", "branding"), {}));
 });
 
-test("FitX opens with a fingerprint, stays shut without one, and never locks in the middle of a workout", async ({ browser }) => {
+test("Kilojoy opens with a fingerprint, stays shut without one, and never locks in the middle of a workout", async ({ browser }) => {
   // Browsers only do this for a named site, so not for 127.0.0.1.
   test.setTimeout(120_000); const page = await (await browser.newContext({ baseURL: "http://localhost:4173" })).newPage(); await pretendPhone(page); const device = await page.context().newCDPSession(page); await device.send("WebAuthn.enable"); const { authenticatorId } = await device.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasUserVerification: true, isUserVerified: true, hasResidentKey: true, automaticPresenceSimulation: true } });
-  const hide = (hidden: boolean) => page.evaluate(hidden => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => hidden ? "hidden" : "visible" }); document.dispatchEvent(new Event("visibilitychange")); }, hidden), door = page.getByRole("main", { name: "FitX is locked" });
+  const hide = (hidden: boolean) => page.evaluate(hidden => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => hidden ? "hidden" : "visible" }); document.dispatchEvent(new Event("visibilitychange")); }, hidden), door = page.getByRole("main", { name: "Kilojoy is locked" });
   await login(page, "member"); await page.goto("/settings"); await page.getByRole("button", { name: "Account", exact: true }).click(); const row = page.getByRole("switch", { name: /^Open with/ }); await row.scrollIntoViewIfNeeded(); await expect(row).not.toBeChecked(); await row.click(); await expect(row).toBeChecked(); await page.getByLabel("Ask me").selectOption({ label: "every time" }); await page.screenshot({ path: "test-results/lock-settings.png" });
   await page.goto("/nutrition"); await expect(door).toBeVisible(); await expect(page.getByRole("navigation", { name: "Member navigation" })).toHaveCount(0); await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: "test-results/lock-phone.png" });
   // Someone else's finger.

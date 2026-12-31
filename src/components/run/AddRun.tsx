@@ -10,11 +10,11 @@ import { countOf, type UnitSystem } from "@/lib/units";
 
 const field = "h-12 w-full rounded-xl border border-border bg-secondary px-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50", localNow = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
-/** For runs FitX wasn't there for: typed in, or brought over from a watch or another app. */
+/** For runs Kilojoy wasn't there for: typed in, or brought over from a watch or another app. */
 export default function AddRun({ uid, units, kg, runs, onClose }: { uid: string; units: UnitSystem; kg: number; runs: RunSummary[]; onClose: () => void }) {
   const [way, setWay] = useState<"file" | "type">("file"), [found, setFound] = useState<FileRun[]>([]), [wrong, setWrong] = useState<string[]>([]), [busy, setBusy] = useState(false), picker = useRef<HTMLInputElement>(null);
   const [sport, setSport] = useState<Sport>("run"), [far, setFar] = useState(""), [long, setLong] = useState(""), [when, setWhen] = useState(localNow), metres = readDistance(far, units), seconds = readDuration(long), at = Date.parse(when), limit = sport === "ride" ? 28 : 7.5, wild = !!metres && !!seconds && metres / seconds > limit;
-  // The same run twice is almost always the same file picked twice, or a watch that ran alongside FitX.
+  // The same run twice is almost always the same file picked twice, or a watch that ran alongside Kilojoy.
   const known = (run: FileRun) => runs.some(item => Math.abs(item.at - run.at) < 120_000);
   const read = async (files: File[]) => {
     setBusy(true); const good: FileRun[] = [], bad: string[] = [];

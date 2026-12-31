@@ -4,7 +4,7 @@ import { auth, db, storage } from "@/lib/firebase";
 import { usingPostgres } from "@/lib/data/firestore";
 import { databaseCall } from "@/lib/data/live";
 
-/** Everything FitX keeps under a member. The profile goes last, because it is what lets them delete the rest. */
+/** Everything Kilojoy keeps under a member. The profile goes last, because it is what lets them delete the rest. */
 const COLLECTIONS = ["adminInvites", "calendarEntries", "foodLogs", "nutritionLogs", "groceryList", "joinedChallenges", "libraryOptIns", "mealPlan", "mealPlanEntries", "mealPlans", "groceryUsual", "myProducts", "savedRecipes", "runs", "runTracks", "runSettings",
   "measurements", "personalRecords", "progressPhotos", "streaks", "weightLogs", "workoutLogs", "workoutPlans", "xp", "profile"];
 

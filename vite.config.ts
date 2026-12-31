@@ -60,7 +60,7 @@ export default defineConfig(({ mode }) => {
           this.emitFile({
             type: "asset",
             fileName: "404.html",
-            source: `<!doctype html><meta charset="utf-8"><title>Opening FitX Journey</title><script>var base=${JSON.stringify(base)};var route=location.pathname.startsWith(base)?location.pathname.slice(base.length):"";location.replace(base+"#/"+route+location.search+location.hash);</script><a href="${base}">Open FitX Journey</a>`,
+            source: `<!doctype html><meta charset="utf-8"><title>Opening Kilojoy</title><script>var base=${JSON.stringify(base)};var route=location.pathname.startsWith(base)?location.pathname.slice(base.length):"";location.replace(base+"#/"+route+location.search+location.hash);</script><a href="${base}">Open Kilojoy</a>`,
           });
           this.emitFile({ type: "asset", fileName: ".nojekyll", source: "" });
         }

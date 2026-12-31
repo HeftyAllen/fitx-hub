@@ -1,6 +1,6 @@
 /**
- * Exercises the exercise service doesn't have, written and drawn by FitX: mostly for hamstrings and jumping.
- * [name, body part, target, equipment, steps, the service's name for its picture]. Null means FitX's own drawing is the picture.
+ * Exercises the exercise service doesn't have, written and drawn by Kilojoy: mostly for hamstrings and jumping.
+ * [name, body part, target, equipment, steps, the service's name for its picture]. Null means Kilojoy's own drawing is the picture.
  */
 export type Move = [name: string, part: string, target: string, gear: string, steps: string, photo?: string | null];
 export const EXTRA: Record<string, Move> = {
@@ -32,5 +32,5 @@ export const EXTRA: Record<string, Move> = {
 /** The ones that need something the equipment list can't say. */
 export const NEEDS: Record<string, string> = { boxJump: "a sturdy box", depthJump: "a low, sturdy box", nordic: "something to hold your feet", razor: "something to hold your feet" };
 const NAMES = new Set(Object.values(EXTRA).map(([name]) => name.toLowerCase()));
-/** FitX's own exercises have no photo, so the figure doing the movement is the picture, whatever is being held. */
+/** Kilojoy's own exercises have no photo, so the figure doing the movement is the picture, whatever is being held. */
 export const isDrawn = (name: string) => NAMES.has(name.trim().toLowerCase());

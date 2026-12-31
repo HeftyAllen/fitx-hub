@@ -4,7 +4,7 @@ import { Fingerprint } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBrand } from "@/contexts/SiteSettingsContext";
-import logoMark from "@/assets/logo-mark.png";
+import logoMark from "@/assets/logo-mark.svg";
 import { lockWord, openLock, readLock, seen, shouldLock } from "@/lib/app-lock";
 import { previewing } from "@/lib/preview";
 
@@ -35,7 +35,7 @@ export default function AppLock({ children }: { children: ReactNode }) {
   return <>
     {/* Once the app is running it stays underneath, so whatever was being typed is still there after unlocking. */}
     {(!covered || started) && <div style={{ display: covered ? "none" : "contents" }}>{children}</div>}
-    {covered && createPortal(<main ref={door} className="member-shell app-lock" aria-label="FitX is locked"><img src={brand.logo} alt="" /><h1>Welcome back</h1><p>{wrong ? "That didn't work. Try again, or sign out and back in." : `Use your ${lockWord()} to open ${brand.name}.`}</p>
+    {covered && createPortal(<main ref={door} className="member-shell app-lock" aria-label="Kilojoy is locked"><img src={brand.logo} alt="" /><h1>Welcome back</h1><p>{wrong ? "That didn't work. Try again, or sign out and back in." : `Use your ${lockWord()} to open ${brand.name}.`}</p>
       <button ref={button} type="button" className="member-action large" disabled={asking} onClick={() => void open()}><Fingerprint size={21} aria-hidden="true" />{asking ? "Waiting for you" : "Unlock"}</button><button type="button" className="app-lock-out" onClick={() => void logout()}>Sign out</button></main>, document.body)}
   </>;
 }

@@ -17,7 +17,8 @@ import {
   BookOpen, Footprints, ShoppingBasket, LifeBuoy, Library, Crown, LockKeyhole, Users, GraduationCap, MoreHorizontal, ChevronDown, ChevronsUpDown, type LucideIcon,
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import logoMark from "@/assets/logo-mark.png";
+import logoMark from "@/assets/logo-mark.svg";
+import { BrandName } from "@/components/BrandName";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; related?: string[] };
 /** The places people go every day. Everything else is one tap away under More, or in the account menu. */
@@ -76,7 +77,7 @@ export default function MemberNavigation() {
   const section = currentItem ? label(currentItem) : "Your journey";
   const brandLink = <Link to={isAdmin ? "/dashboard?view=member" : "/dashboard"} className="member-brand" aria-label={`${brand.name} home`} onClick={() => setMenuOpen(false)}>
     <span className="member-brand-mark"><img src={brand.logo} alt="" /></span>
-    <span><strong>{brand.name}</strong><small>{brand.tagline}</small></span>
+    <span><strong><BrandName className="h-4" /></strong><small>{brand.tagline}</small></span>
   </Link>;
   // Recipes lives under Nutrition, but in a list that shows both only the page itself lights up.
   const row = (item: NavItem, only = false) => { const active = (item: NavItem) => only ? item === currentItem : pathname === item.to || !!item.related?.includes(pathname); return <Link key={item.to} to={destination(item)} data-section={item.to.slice(1)} onClick={() => setMenuOpen(false)} aria-current={active(item) ? "page" : undefined} className={`member-nav-link ${active(item) ? "is-active" : ""}`}>

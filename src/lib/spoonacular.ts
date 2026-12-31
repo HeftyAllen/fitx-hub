@@ -1,4 +1,4 @@
-/* Recipes: search, details and weekly plans. FitX's own recipes answer first, always. The outside service is only asked
+/* Recipes: search, details and weekly plans. Kilojoy's own recipes answer first, always. The outside service is only asked
  * when a member chooses to look wider, and its recipes are not kept: its terms don't allow copies. */
 import { catalog } from "./catalog";
 import { buildWeek, toDish, type BuiltDay, type DayTargets, type Dish } from "./meal-builder";

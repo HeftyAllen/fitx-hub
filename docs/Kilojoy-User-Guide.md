@@ -1,4 +1,4 @@
-# FitX Journey — User Guide
+# Kilojoy — User Guide
 
 Plain-language guide to everything you can do as a member.
 

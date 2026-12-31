@@ -1,7 +1,7 @@
 import { DataClient, type QuerySpec, type View, type ViewDoc } from "./client";
 import { DataError, decode, encode, FieldPath, mergeFields, RemoveField, ServerNow, updateFields, type Wire, type WireMap, type Write } from "./values";
 
-/** The parts of the Firestore SDK that FitX uses, with the same names and behaviour. `db` is a DataClient. */
+/** The parts of the Firestore SDK that Kilojoy uses, with the same names and behaviour. `db` is a DataClient. */
 export class DocRef {
   readonly type = "document";
   constructor(readonly firestore: DataClient, readonly path: string) {}

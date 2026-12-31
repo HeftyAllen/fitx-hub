@@ -1,4 +1,4 @@
-/* Paying at FitX looks like signing in at the gym: a day-pass ticket for what you get, and a weight plate for the clock. */
+/* Paying at Kilojoy looks like signing in at the gym: a day-pass ticket for what you get, and a weight plate for the clock. */
 .pay-pass { border-radius: var(--radius); background: linear-gradient(150deg, hsl(var(--tone) / .3), hsl(var(--tone) / .06) 55%), hsl(var(--card)); border: 1px solid hsl(var(--tone) / .35); overflow: hidden; }
 .pay-pass[data-plan="plus"] { --tone: var(--tone-violet); }
 .pay-pass[data-plan="pro"] { --tone: var(--tone-amber); }

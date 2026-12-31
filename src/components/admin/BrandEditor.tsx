@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { AlertTriangle, Check, ImagePlus, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
-import logoMark from "@/assets/logo-mark.png";
+import logoMark from "@/assets/logo-mark.svg";
 import { storage } from "@/lib/firebase";
 import { useSettingsEditor } from "@/hooks/useSettingsEditor";
 import { DEFAULT_SETTINGS, hexToHsl, hslToHex, normalizeSiteSettings, parseColour, safeAssetUrl, safeExternalUrl, validHsl, type SiteSettings } from "@/lib/site-settings";
@@ -106,7 +106,7 @@ export default function BrandEditor() {
           {part === "versions" && <><p className="text-sm text-muted-foreground">Every time you publish, the version before it is kept here. Loading one puts it in your draft, so you can look before you publish.</p>
             <ul className="divide-y divide-border">{editor.history.map(item => <li key={item.id} className="flex items-center gap-3 py-3"><span aria-hidden="true" className="h-8 w-8 shrink-0 rounded-lg" style={{ background: `hsl(${themeTokens(item.settings, "light").primary ?? "165 76% 29%"})` }} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.settings.businessName}</span><span className="text-xs text-muted-foreground">Used until {item.date}</span></span><Button size="sm" variant="outline" disabled={readOnly} onClick={() => edit(item.settings)}>Load</Button></li>)}</ul>
             {!editor.history.length && <p className="text-sm">No earlier versions yet.</p>}
-            <Button variant="outline" disabled={readOnly} onClick={() => edit({ ...DEFAULT_SETTINGS })}><RotateCcw size={15} className="mr-2" />Start again from the original FitX look</Button></>}
+            <Button variant="outline" disabled={readOnly} onClick={() => edit({ ...DEFAULT_SETTINGS })}><RotateCcw size={15} className="mr-2" />Start again from the original Kilojoy look</Button></>}
         </div>
       </div>
       <div ref={preview} className="min-w-0 xl:sticky xl:top-[168px]"><BrandPreview draft={draft} /></div>

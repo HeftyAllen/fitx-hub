@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-export const DEFAULT_BRAND = "FitX Journey";
+export const DEFAULT_BRAND = "Kilojoy";
+/** Who makes the app. The company is shown, and linked, wherever someone might ask. */
+export const MAKER = { name: "Toran", url: "https://toran.co.za/" };
+/** What the app was called until December 2026. Settings saved back then still say so. */
+const OLD_NAMES = ["FitX Journey", "FitX"];
 export function safeAssetUrl(value: string) {
   if (!value) return true;
   if (value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")) return true;
@@ -18,7 +22,7 @@ const copy = (fallback = "", max = 500) => z.string().trim().max(max).catch(fall
 const asset = z.string().trim().refine(safeAssetUrl).catch("").default("");
 const color = z.string().trim().refine(v => !v || validHsl(v)).catch("").default("");
 export const siteSettingsSchema = z.object({
-  businessName: copy(DEFAULT_BRAND, 60), shortName: copy("", 20), tagline: copy("Make every day count.", 160),
+  businessName: copy(DEFAULT_BRAND, 60).transform(name => OLD_NAMES.includes(name) ? DEFAULT_BRAND : name), shortName: copy("", 20), tagline: copy("Make every day count.", 160),
   legalName: copy("", 120),
   supportEmail: z.union([z.literal(""), z.string().email()]).catch("").default(""),
   supportUrl: z.string().trim().refine(safeExternalUrl).catch("").default(""),

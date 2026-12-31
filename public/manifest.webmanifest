@@ -1,9 +1,9 @@
 {
-  "name": "FitX Journey",
-  "short_name": "FitX",
+  "name": "Kilojoy",
+  "short_name": "Kilojoy",
   "description": "Plan workouts, count macros and track your progress.",
-  "theme_color": "#03070A",
-  "background_color": "#03070A",
+  "theme_color": "#0A1B2A",
+  "background_color": "#0A1B2A",
   "display": "standalone",
   "start_url": ".",
   "scope": ".",

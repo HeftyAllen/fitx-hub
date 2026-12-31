@@ -52,7 +52,7 @@ export const THEME_NAMES = [...Object.keys(themeTokens({ primaryHsl: "0 0% 50%",
 
 /** Ready-made looks. Each one sets everything about colour, so trying one never leaves half of another behind. */
 export const LOOKS: { name: string; look: BrandLook }[] = ([
-  ["FitX green", "", "", "tinted", "colour"], ["Ocean", "221 83% 53%", "187 76% 38%", "tinted", "colour"], ["Graphite", "220 6% 46%", "220 8% 60%", "neutral", "brand"], ["Violet", "262 65% 58%", "316 70% 52%", "tinted", "colour"],
+  ["Kilojoy green", "", "", "tinted", "colour"], ["Ocean", "221 83% 53%", "187 76% 38%", "tinted", "colour"], ["Graphite", "220 6% 46%", "220 8% 60%", "neutral", "brand"], ["Violet", "262 65% 58%", "316 70% 52%", "tinted", "colour"],
   ["Ember", "18 90% 50%", "346 75% 50%", "tinted", "colour"], ["Crimson", "352 78% 50%", "20 85% 52%", "tinted", "colour"], ["Gold", "42 92% 48%", "28 88% 50%", "neutral", "colour"], ["Ink", "0 0% 14%", "0 0% 40%", "neutral", "brand"],
 ] as const).map(([name, primaryHsl, accentHsl, surface, tones]) => ({ name, look: { primaryHsl, accentHsl, lightBackgroundHsl: "", darkBackgroundHsl: "", surface, tones } }));
 

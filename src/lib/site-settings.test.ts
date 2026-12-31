@@ -8,7 +8,9 @@ describe("published branding", () => {
     expect(brand.radius).toBe(1.25);
     expect(brand.motion).toBe("full");
     expect(brand.signupEnabled).toBe(true);
-    expect(normalizeSiteSettings(null).businessName).toBe("FitX Journey");
+    // The live settings were saved under the old name.
+    expect(normalizeSiteSettings({ businessName: "FitX Journey" }).businessName).toBe("Kilojoy"); expect(normalizeSiteSettings({ businessName: "Pulse" }).businessName).toBe("Pulse");
+    expect(normalizeSiteSettings(null).businessName).toBe("Kilojoy");
   });
   it("allows public assets and rejects script, credentialed and protocol-relative URLs", () => {
     for (const url of ["javascript:alert(1)", "//evil.test/logo.png", "https://name:password@example.com/logo.png", "http://example.com/logo.png", "data:image/svg+xml,test"]) expect(safeAssetUrl(url)).toBe(false);

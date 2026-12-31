@@ -21,7 +21,7 @@ export function timingFor({ name = "", equipment = "" }: Named): Timing | null {
 
 type Countable = Named & { reps?: number; timed?: boolean; sides?: boolean };
 /**
- * Fills in the timing nobody has chosen yet, so plans made before FitX could time a hold work too. `timed: false` is
+ * Fills in the timing nobody has chosen yet, so plans made before Kilojoy could time a hold work too. `timed: false` is
  * a choice and is left alone. A small number was a count of reps, and a big one was already meant as seconds.
  */
 export function withTiming<T extends Countable>(exercise: T): T {

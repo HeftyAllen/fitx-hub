@@ -1,9 +1,9 @@
-# Moving FitX data from Firestore to PostgreSQL
+# Moving Kilojoy data from Firestore to PostgreSQL
 
 Firebase keeps: sign-in, photo storage, push notifications. PostgreSQL (Supabase project `fitx-journey`) holds everything else.
 
 ## How it works
-- Pages import database functions from `src/lib/data/firestore.ts`. `VITE_DATA_BACKEND=postgres` switches what is behind them; leave it out and FitX runs on Firestore as before.
+- Pages import database functions from `src/lib/data/firestore.ts`. `VITE_DATA_BACKEND=postgres` switches what is behind them; leave it out and Kilojoy runs on Firestore as before.
 - The database can only be reached through `fitx_get`, `fitx_query` and `fitx_commit`, which apply every access rule (`supabase/migrations/*_fitx_access_rules.sql`, a translation of `firestore.rules`). Change both together until Firestore is retired.
 - Roles, invitations, plans and feature settings are also copied back to Firestore after each change, because Firebase photo rules, push and food search look there.
 

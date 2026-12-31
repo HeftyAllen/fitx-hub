@@ -31,7 +31,7 @@ function welcomeSeed(): AppNotification[] {
     {
       id: `n_welcome_${Date.now()}`,
       category: "system",
-      title: "Welcome to FitX Journey 🚀",
+      title: "Welcome to Kilojoy 🚀",
       body: "Set up your goals, plan your first workout and start fuelling your progress.",
       timestamp: new Date(),
       read: false,

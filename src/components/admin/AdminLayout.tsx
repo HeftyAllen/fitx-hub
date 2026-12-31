@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { ADMIN_GROUPS, ROLE_META, SECTION_PATH, type AdminRole, type AdminSection } from "@/lib/permissions";
 import SyncStatus from "@/components/SyncStatus";
 import { memberGreetingName } from "@/lib/member-identity";
-import logoFallback from "@/assets/logo-mark.png";
+import logoFallback from "@/assets/logo-mark.svg";
 
 const SECTIONS: Record<AdminSection, [string, LucideIcon]> = {
   overview: ["Home", Home], users: ["Members & team", Users], coaching: ["Coach assignments", Dumbbell], community: ["Community", MessagesSquare], content: ["Plan studio", FileText], activity: ["Activity trail", Activity],

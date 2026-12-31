@@ -1,6 +1,6 @@
 import type { StyleSpecification } from "maplibre-gl";
 
-/** FitX's own map: quiet streets, no shops, no icons, so the run is the only thing that shines. Tiles from OpenFreeMap, data from OpenStreetMap. */
+/** Kilojoy's own map: quiet streets, no shops, no icons, so the run is the only thing that shines. Tiles from OpenFreeMap, data from OpenStreetMap. */
 export function mapStyle(dark: boolean): StyleSpecification {
   const c = dark ? { land: "#151d1a", green: "#1a2c23", water: "#122a33", build: "#1b2421", minor: "#27322e", mid: "#313f39", main: "#3d4e47", path: "#33473f", rail: "#26302c", text: "#8fa39b", halo: "#151d1a", place: "#b9c8c1" }
     : { land: "#f4f7f5", green: "#dcecdf", water: "#c5dfe8", build: "#e9eeeb", minor: "#ffffff", mid: "#ffffff", main: "#ffffff", path: "#c9d8d0", rail: "#d6deda", text: "#6d7f77", halo: "#f4f7f5", place: "#3d4d46" };

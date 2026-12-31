@@ -11,9 +11,10 @@ import LandingHero from "@/components/landing/LandingHero";
 import PricingSection from "@/components/landing/PricingSection";
 import { useLandingMotion } from "@/components/landing/useLandingMotion";
 import { allAvailableFeaturesFree, TRIAL_DAYS } from "@/lib/feature-access";
-import logoMark from "@/assets/logo-mark.png";
+import logoMark from "@/assets/logo-mark.svg";
 import trackImg from "@/assets/landing-track.jpg";
 import "@/components/landing/landing.css";
+import { BrandName, BuiltBy } from "@/components/BrandName";
 
 const NAV = [["Features", "#features"], ["How it works", "#how"], ["Pricing", "#pricing"], ["Questions", "#questions"]] as const;
 
@@ -150,7 +151,7 @@ export default function Landing() {
         <div className="mx-auto flex h-[72px] max-w-[1400px] items-center justify-between gap-4 px-5 md:px-8">
           <Link to="/" className="flex min-w-0 items-center gap-3">
             <img src={brand.logo} alt="" className="h-9 w-auto shrink-0" />
-            <span className="truncate text-[17px] font-extrabold tracking-[-.04em]">{brand.name}</span>
+            <span className="truncate text-[17px] font-extrabold tracking-[-.04em]"><BrandName className="h-[17px]" /></span>
           </Link>
           <nav aria-label="Page sections" className="hidden items-center gap-8 text-sm font-medium text-muted-foreground lg:flex">
             {NAV.map(([label, href]) => (
@@ -195,6 +196,7 @@ export default function Landing() {
       <footer className="border-t border-border py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-sm text-muted-foreground sm:flex-row md:px-8">
           <p className="flex items-center gap-3"><img src={brand.logo} alt="" className="h-6 w-auto" />© {new Date().getFullYear()} {brand.name}{settings.footerText ? `, ${settings.footerText}` : ""}</p>
+          <BuiltBy />
           <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <a href="#features" onClick={event => scrollToSection(event, "#features")} className="transition-colors hover:text-foreground">Features</a>
             <a href="#pricing" onClick={event => scrollToSection(event, "#pricing")} className="transition-colors hover:text-foreground">Pricing</a>

@@ -24,7 +24,7 @@ const LOOK: Record<Choice, { name: string; hint: string; icon: LucideIcon; tone:
   capitec_pay: { name: WAYS.capitec_pay, hint: "Approve it in your Capitec app", icon: Smartphone, tone: "blue" }, eft: { name: WAYS.eft, hint: "Pay straight from your bank account", icon: Landmark, tone: "amber" }, qr: { name: WAYS.qr, hint: "Scan a code with SnapScan or your banking app", icon: QrCode, tone: "violet" },
 };
 
-/** FitX's own checkout: what they get, how they pay and whether it renews. Paystack's secure window opens on top for card details and Instant EFT.
+/** Kilojoy's own checkout: what they get, how they pay and whether it renews. Paystack's secure window opens on top for card details and Instant EFT.
  * Capitec Pay and Scan to Pay finish on our own screen. */
 export default function Checkout() {
   const { config, member, loading } = useFeatureAccess(), online = useOnline(), go = useNavigate(), [params, setParams] = useSearchParams(), { data: pay, isLoading } = useMyPayments();
@@ -68,7 +68,7 @@ export default function Checkout() {
       <section aria-label="Your order" data-plan={plan} className="pay-pass relative lg:sticky lg:top-24 lg:order-2">
         <span className="pay-pass-shine" aria-hidden="true" key={`${plan}${months}`} />
         <div className="pay-pass-top"><PlanIcon className="pay-pass-mark" strokeWidth={1.1} aria-hidden="true" />
-          <p className="text-sm font-semibold">FitX Journey</p><p className="mt-7 text-4xl font-bold tracking-tight">{name}</p>
+          <p className="text-sm font-semibold">Kilojoy</p><p className="mt-7 text-4xl font-bold tracking-tight">{name}</p>
           <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">{([...(holder ? [["Member", holder]] : []), ["Open until", shortDay(paidUntil(member, plan, months))]] as [string, string][]).map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 max-w-[11rem] truncate font-semibold">{value}</dd></div>)}</dl></div>
         <div className="pay-pass-tear" />
         <div className="pay-pass-stub">

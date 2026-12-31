@@ -866,7 +866,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
             <h3 className="font-bold text-base flex items-center gap-2">
               <Sparkles size={16} className="text-tone-amber" /> Generate Weekly Meal Plan
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Built from FitX recipes to fit your calorie, protein and fat targets.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Built from Kilojoy recipes to fit your calorie, protein and fat targets.</p>
           </div>
           <button onClick={generate} disabled={generating}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-bg text-primary-foreground text-sm font-bold shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -921,7 +921,7 @@ function MealPlanTab({ onLog }: { onLog: (recipe: any, meal: string) => Promise<
         <div className="glass-card p-8 text-center text-muted-foreground text-sm">No meals planned for this day</div>
       ) : (
         <>
-          {dayData.meals.some((meal: any) => !meal.portions) && <p role="status" className="rounded-2xl border border-tone-amber/30 bg-tone-amber/10 p-4 text-sm">This plan was made before FitX could match your protein and fat, so it only follows your calories. Press <strong>Regenerate</strong> for one built around all your targets.</p>}
+          {dayData.meals.some((meal: any) => !meal.portions) && <p role="status" className="rounded-2xl border border-tone-amber/30 bg-tone-amber/10 p-4 text-sm">This plan was made before Kilojoy could match your protein and fat, so it only follows your calories. Press <strong>Regenerate</strong> for one built around all your targets.</p>}
           {dayData.nutrients && (
             <div className="grid grid-cols-4 gap-2">
               {[

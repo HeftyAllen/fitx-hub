@@ -1,4 +1,4 @@
-# FitX's own recipes. Written for FitX; nutrition is worked out from ingredients.txt by build-recipes.mjs.
+# Kilojoy's own recipes. Written for Kilojoy; nutrition is worked out from ingredients.txt by build-recipes.mjs.
 # "## Name | other words people search | kind of meal | style | minutes | serves | how it is served and its colour"
 # then the ingredients (key amount[, how to prepare it]) separated by ";", then the method, steps separated by " / ".
 

@@ -6,11 +6,11 @@ def keyFile = rootProject.file("keystore.properties"), key = new Properties()
 if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
 
 android {
-    namespace "com.fitxjourney.app"
+    namespace "za.co.toran.kilojoy"
     compileSdk 36
     defaultConfig {
         // This can never change once the app is on Google Play.
-        applicationId "com.fitxjourney.app"
+        applicationId "za.co.toran.kilojoy"
         minSdk 26
         targetSdk 36
         versionCode project.property("fitxVersionCode").toInteger()

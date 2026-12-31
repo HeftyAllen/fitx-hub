@@ -17,12 +17,14 @@
 .member-brand { display: flex; align-items: center; gap: 10px; }
 .member-brand strong { overflow-wrap: anywhere; font-size: 17px; font-weight: 800; letter-spacing: -.04em; display: block; }
 .member-brand small { display: block; margin-top: 3px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+.brand-name { display: inline-block; width: auto; vertical-align: -.1em; --joy-top: #0C9C93; --joy-foot: #1B66B0; }
+.dark .brand-name, .landing-dark .brand-name { --joy-top: #45E3CB; --joy-foot: #2F92D6; }
 .member-brand-mark { height: 42px; width: 42px; display: grid; place-items: center; flex-shrink: 0; }
 .member-brand-mark img { max-height: 100%; max-width: 100%; object-fit: contain; }
 .member-nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: .17em; font-weight: 600; color: hsl(var(--muted-foreground)); margin: 0 12px 10px; }
 .member-nav-link { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 10px 12px; border-radius: calc(var(--radius, 1.25rem) * 0.6); transition: background .15s, color .15s; }
 .member-nav-link:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
-/* The door, when someone opens FitX with a fingerprint or a face. */
+/* The door, when someone opens Kilojoy with a fingerprint or a face. */
 .app-lock { position: fixed; inset: 0; z-index: 9999; pointer-events: auto; min-height: 0 !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px 24px calc(32px + env(safe-area-inset-bottom)); text-align: center; background: hsl(var(--background)); }
 .app-lock img { height: 72px; max-width: 200px; object-fit: contain; margin-bottom: 10px; } .app-lock h1 { font-size: 32px; font-weight: 800; letter-spacing: -.04em; } .app-lock p { max-width: 20rem; font-size: 16px; line-height: 1.5; color: hsl(var(--muted-foreground)); } .app-lock .member-action { min-width: 210px; margin-top: 18px; } .app-lock-out { min-height: 44px; padding-inline: 16px; font-size: 15px; font-weight: 600; color: hsl(var(--muted-foreground)); }
 

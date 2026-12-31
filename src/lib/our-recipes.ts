@@ -3,7 +3,7 @@ import { findMatches, index, wordsOf } from "./match";
 import { findStaple, STAPLES } from "./sa-prices";
 
 /**
- * FitX's own recipes: no daily limit, there without a signal, and nobody else's to take away.
+ * Kilojoy's own recipes: no daily limit, there without a signal, and nobody else's to take away.
  * Written in scripts/foods/recipes.txt. Diets and allergens are worked out there from what each ingredient is.
  */
 export interface OurIngredient { k: string; t: string; n: string; a: number; u: string; c: string; g: number }

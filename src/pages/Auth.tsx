@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
-import logoMark from "@/assets/logo-mark.png";
+import logoMark from "@/assets/logo-mark.svg";
 import trackImg from "@/assets/landing-track.jpg";
 import { ArrowLeft, Check, Eye, EyeOff, Mail } from "lucide-react";
 import WayIcon from "@/components/auth/WayIcon";
@@ -11,6 +11,7 @@ import { lastWay, linkEmail, openedFromLink, WAYS, waysOn, type Way } from "@/li
 import { logActivity } from "@/lib/activity";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { safeReturnPath } from "@/lib/return-path";
+import { BrandName, BuiltBy } from "@/components/BrandName";
 
 const MIN_PASSWORD = 6; // Firebase Auth's minimum
 const FIELD = "h-12 w-full rounded-xl border border-input bg-secondary px-4 text-base text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary";
@@ -126,7 +127,7 @@ export default function Auth() {
         </Link>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <p className="flex min-w-0 items-center gap-3 self-start"><img src={brand.logo} alt="" className="h-12 w-auto max-w-[60%] object-contain" /><span className="truncate text-lg font-extrabold tracking-[-.04em]">{brand.name}</span></p>
+          <p className="flex min-w-0 items-center gap-3 self-start"><img src={brand.logo} alt="" className="h-12 w-auto max-w-[60%] object-contain" /><span className="truncate text-lg font-extrabold tracking-[-.04em]"><BrandName className="h-5" /></span></p>
           <h1 className="mt-7 text-3xl font-bold">
             {resetting ? "Reset Password" : mode === "confirm" ? "Almost in" : linking ? "Sign in by email" : isSignUp ? "Create Account" : settings.loginTitle}
           </h1>
@@ -207,6 +208,7 @@ export default function Auth() {
             </>
           )}
         </div>
+        <BuiltBy className="text-center" />
       </main>
       <div className="hidden p-4 pl-0 lg:block">
         <img src={trackImg} alt="" className="sticky top-4 h-[calc(100vh-2rem)] w-full rounded-[1.75rem] object-cover object-[55%_50%]" />

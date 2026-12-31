@@ -2,7 +2,7 @@
 
 The app must be compiled with Vite before publishing. Publishing the source branch directly serves an HTML file that points at `src/main.tsx`, which browsers cannot run.
 
-In **Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**. The `Build and deploy FitX Pages` workflow builds and publishes `dist` when `codex/branding-feature-access-upgrade` changes. It checks TypeScript and unit tests before deploying.
+In **Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**. The `Build and deploy Kilojoy Pages` workflow builds and publishes `dist` when `codex/branding-feature-access-upgrade` changes. It checks TypeScript and unit tests before deploying.
 
 The published URL is `https://heftyallen.github.io/fitx-hub/`. The Pages build uses `/fitx-hub/` for its assets, worker scope, manifest and email return links. Member and admin navigation uses hash URLs such as `/fitx-hub/#/nutrition`, so refreshing a page works on static hosting. Old direct paths redirect through `404.html`.
 

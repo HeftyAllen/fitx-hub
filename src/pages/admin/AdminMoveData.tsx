@@ -7,7 +7,7 @@ import { auth, db } from "@/lib/firebase";
 import { moveEverything, type MoveReport } from "@/lib/data/move";
 import { databaseCall } from "@/lib/data/live";
 
-/** Only exists while FitX still runs on Firestore and a PostgreSQL address is configured. */
+/** Only exists while Kilojoy still runs on Firestore and a PostgreSQL address is configured. */
 export default function AdminMoveData() {
   const { user } = useAuth();
   const [status, setStatus] = useState("");

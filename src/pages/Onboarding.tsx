@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useBrand } from "@/contexts/SiteSettingsContext";
-import logo from "@/assets/logo-mark.png";
+import logo from "@/assets/logo-mark.svg";
 import { ChevronRight, ChevronLeft, Check, Flame, Beef, Wheat, Droplets } from "lucide-react";
 import { computeTargets, PACE_OPTIONS } from "@/lib/nutrition";
 import { basicProfileErrors, firstIncompleteStep, onboardingDraftKey, onboardingSaveError, parseMeasurement, readOnboardingDraft, type OnboardingProfile } from "@/lib/onboarding";
@@ -11,6 +11,7 @@ import { saveOnboardingProfile } from "@/lib/onboarding-save";
 import { FITNESS_GOALS, goalLabel } from "@/lib/goals";
 import { logActivity } from "@/lib/activity";
 import { LEGAL_VERSION } from "@/lib/legal";
+import { Mascot } from "@/components/BrandName";
 
 const NUTRITION_PREFS: { id: OnboardingProfile["nutritionPreference"]; label: string; sub: string }[] = [
   { id: "balanced",     label: "Balanced",      sub: "30P / 40C / 30F" },
@@ -147,7 +148,7 @@ export default function Onboarding() {
             <motion.div key={step} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.25 }}>
               {step === 0 && (
                 <div className="flex flex-col items-center gap-6 text-center py-8">
-                  <motion.img src={brand.logo} alt={brand.name} className="h-24 w-auto" animate={{ scale: [0.9, 1.05, 1] }} transition={{ duration: 0.8 }} />
+                  <motion.div animate={{ scale: [0.9, 1.05, 1] }} transition={{ duration: 0.8 }}><Mascot className="h-44 w-auto" /></motion.div>
                   <h1 className="text-3xl font-heading font-bold gradient-text">Your transformation starts here</h1>
                   <p className="text-muted-foreground">Let's set up your profile to personalise your experience</p>
                   <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-secondary/40 p-4 text-left text-sm leading-relaxed">

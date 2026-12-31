@@ -19,7 +19,7 @@ describe("the small figure", () => {
     const still = every.filter(item => /upper legs|lower legs/.test(item.bodyPart) && /body weight|leverage|sled/.test(item.equipment) && !/push-up/.test(item.name) && ["crunch", "pushup", "pull", "row", "curl", "mpress"].includes(poseFor(item)));
     expect(still.map(item => `${item.name}: ${poseFor(item)}`)).toEqual([]);
   });
-  it("has a movement for every exercise FitX adds, and every drawing is one it can do", () => {
+  it("has a movement for every exercise Kilojoy adds, and every drawing is one it can do", () => {
     for (const item of [...every, ...OURS]) expect(MOVES_USED).toContain(poseFor(item));
   });
 });

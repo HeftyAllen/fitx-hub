@@ -50,5 +50,5 @@ describe("reports", () => {
 });
 it("asks again when the policy changes, and names who runs the app", () => {
   expect([hasConsented(null), hasConsented({}), hasConsented({ consent: { version: "2020-01-01" } }), hasConsented({ consent: { version: LEGAL_VERSION } })]).toEqual([false, false, false, true]);
-  for (const make of [privacyPolicy, termsOfUse]) { const text = JSON.stringify(make("Example Pty Ltd", "FitX", "You can reach us at a@b.test.")); expect(text).toContain("Example Pty Ltd"); expect(text).toContain("a@b.test"); }
+  for (const make of [privacyPolicy, termsOfUse]) { const text = JSON.stringify(make("Example Pty Ltd", "Kilojoy", "You can reach us at a@b.test.")); expect(text).toContain("Example Pty Ltd"); expect(text).toContain("a@b.test"); }
 });

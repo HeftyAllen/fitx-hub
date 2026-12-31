@@ -1,5 +1,5 @@
 /**
- * Opening FitX with a fingerprint, a face or the device's own PIN.
+ * Opening Kilojoy with a fingerprint, a face or the device's own PIN.
  *
  * The person stays signed in and the device checks who is holding it, the way banking apps do. The check happens on the
  * device and nothing about it is sent anywhere, so it keeps out someone who picks up an unlocked phone. It isn't a second
@@ -26,7 +26,7 @@ const random = () => crypto.getRandomValues(new Uint8Array(32));
 /** The device says in its answer whether it really checked the person, not only that a button was pressed. */
 const VERIFIED = 0x04;
 export async function makeLock(uid: string, name: string, after = 60_000) {
-  const made = await navigator.credentials.create({ publicKey: { challenge: random(), rp: { name: "FitX app lock" }, user: { id: random(), name, displayName: name }, pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" }, attestation: "none", timeout: 60_000 } }) as PublicKeyCredential | null;
+  const made = await navigator.credentials.create({ publicKey: { challenge: random(), rp: { name: "Kilojoy app lock" }, user: { id: random(), name, displayName: name }, pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" }, attestation: "none", timeout: 60_000 } }) as PublicKeyCredential | null;
   if (!made) throw new Error("not made");
   localStorage.setItem(key(uid), JSON.stringify({ id: toText(made.rawId), after } satisfies AppLock)); seen(uid);
 }
