@@ -42,7 +42,9 @@ jobs:
           # Skips Chrome's own welcome screens, which a real phone was through long ago.
           adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
           adb logcat -c; adb shell monkey -p za.co.toran.kilojoy -c android.intent.category.LAUNCHER 1
-          for n in 1 2 3 4; do sleep 15; adb exec-out screencap -p > shots/$n.png; done
+          sleep 25
+          # One picture of each screen in the introduction, swiping from one to the next.
+          for n in 1 2 3 4; do sleep 6; adb exec-out screencap -p > shots/$n.png; adb shell input swipe 900 1100 150 1100 250; done
           adb logcat -d -b crash | tee shots/crash.txt; adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" | tee shots/top.txt
           ! grep -q kilojoy shots/crash.txt && ! grep -q launcher shots/top.txt
       - uses: actions/upload-artifact@v4
