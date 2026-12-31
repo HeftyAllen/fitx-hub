@@ -69,7 +69,7 @@ export function refundPolicy(name: string, app: string, contact: string): LegalS
       "The paid features didn't work and we couldn't fix it: we refund the part of the time you couldn't use.",
     ] },
     { title: "When we don't refund", body: "Otherwise we don't refund the part of a month or year that is left when you cancel, because you keep the plan until it ends. Nothing here takes away rights you have under South African consumer law." },
-    { title: "How to ask", body: `Write to us through Help & support in the app, or use the contact details below. Tell us the email address of your account and the day you paid. We answer within 2 working days. ${contact}` },
+    { title: "How to ask", body: `Write to us through Help & support in the app, or use the contact details below. Tell us the email address of your account and the day you paid. We answer, and send any refund we owe you, within 30 days of your message. ${contact}` },
     { title: "How the money comes back", body: `${name === app ? "We send" : `${name} sends`} the refund through Paystack, to the card or account you paid with. After we send it, your bank can take up to 10 working days to show it.` },
   ];
 }
