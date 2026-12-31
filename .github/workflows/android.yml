@@ -1,0 +1,49 @@
+# Builds a test APK whenever something in the Android app changes, and opens it on a virtual phone.
+# It is signed with a throwaway key, so it can be installed by hand but never uploaded to Google Play. See docs/ANDROID-APP.md.
+name: Android test app
+on:
+  workflow_dispatch:
+  push:
+    branches: [postgres-migration]
+    paths: ["android/**", ".github/workflows/android.yml"]
+permissions: { contents: read }
+concurrency: { group: android, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace && cp app/build/outputs/apk/debug/app-debug.apk ../Kilojoy-test.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Kilojoy-test, path: Kilojoy-test.apk, if-no-files-found: error, retention-days: 14 }
+  open:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Kilojoy-test }
+      - name: Open it on a virtual phone
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          IMAGE="system-images;android-34;google_apis;x86_64"
+          yes | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_6 --force
+          emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb install Kilojoy-test.apk
+          adb shell pm list packages | grep -E "kilojoy|chrome"
+          # Skips Chrome's own welcome screens, which a real phone was through long ago.
+          adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
+          adb logcat -c; adb shell monkey -p za.co.toran.kilojoy -c android.intent.category.LAUNCHER 1
+          mkdir shots; for n in 1 2 3 4; do sleep 12; adb exec-out screencap -p > shots/$n.png; done
+          adb logcat -d -b crash | tee shots/crash.txt; adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" | tee shots/top.txt
+          ! grep -q kilojoy shots/crash.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots, retention-days: 3 }
