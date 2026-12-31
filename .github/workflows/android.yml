@@ -44,7 +44,7 @@ jobs:
           adb logcat -c; adb shell monkey -p za.co.toran.kilojoy -c android.intent.category.LAUNCHER 1
           for n in 1 2 3 4; do sleep 15; adb exec-out screencap -p > shots/$n.png; done
           adb logcat -d -b crash | tee shots/crash.txt; adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" | tee shots/top.txt
-          ! grep -q kilojoy shots/crash.txt
+          ! grep -q kilojoy shots/crash.txt && ! grep -q launcher shots/top.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: shots, retention-days: 3 }
