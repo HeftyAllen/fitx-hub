@@ -21,10 +21,12 @@ import PushListener from "@/components/PushListener";
 import AdminInviteBanner from "@/components/AdminInviteBanner";
 import AdminRoute from "@/components/admin/AdminRoute";
 import { usingPostgres } from "@/lib/data/firestore";
+import { inApp } from "@/lib/in-app";
 import { previewing } from "@/lib/preview";
 import { useAdmin, AdminProvider } from "@/hooks/useAdmin";
 import AdminLayout from "@/components/admin/AdminLayout";
 const Landing = lazy(() => import("./pages/Landing"));
+const AppIntro = lazy(() => import("./pages/AppIntro"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -119,8 +121,8 @@ function DashboardGate() {
 function RootRedirect() {
   const { user, loading, needsOnboarding, profileError } = useAuth();
   if (loading) return <Spinner />;
-  // Opened from a phone's home screen it behaves like an app, so nobody lands on the marketing page.
-  if (!user && !previewing && window.matchMedia("(display-mode: standalone)").matches) return <Navigate to="/auth" replace />;
+  // Opened as an app it gets its own short introduction instead of the website's front page.
+  if (!user && !previewing && inApp()) return <AppIntro />;
   if (!user || previewing) return <Landing />;
   if (profileError) return <ProfileRecovery />;
   if (needsOnboarding) return <Navigate to="/onboarding" replace />;

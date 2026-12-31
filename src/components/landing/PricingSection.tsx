@@ -1,19 +1,14 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Check, Crown, Minus } from "lucide-react";
+import { Check, Crown } from "lucide-react";
 import { offerWords, WasPrice } from "@/components/member/YearPrice";
 import { advertisedAccess, allAvailableFeaturesFree, paidPlans, trialName, TRIAL_DAYS, type AccessConfig, type PlanId } from "@/lib/feature-access";
-import { compareFeatures, formatPrice, freeParts, offerPercent, parseMonthlyPrice, roadmapLines, yearlyMonths, yearlyPrice, yearOffer } from "@/lib/plan-pricing";
+import { compareFeatures, formatPrice, freeParts, offerPercent, parseMonthlyPrice, yearlyMonths, yearlyPrice, yearOffer } from "@/lib/plan-pricing";
+import PlanTable from "./PlanTable";
 import { useLandingMotion } from "./useLandingMotion";
 
 type Billing = "month" | "year";
-
-function Cell({ on, plan, part }: { on: boolean; plan: string; part?: string }) {
-  return <td className="landing-compare-cell">{part && !on ? <span className="text-sm font-semibold">{part}<span className="sr-only"> on {plan}</span></span> : on
-    ? <><Check size={19} strokeWidth={3} className="mx-auto text-primary" aria-hidden="true" /><span className="sr-only">Included in {plan}</span></>
-    : <><Minus size={17} className="mx-auto text-muted-foreground/50" aria-hidden="true" /><span className="sr-only">Not in {plan}</span></>}</td>;
-}
 
 export default function PricingSection({ config, startTo, startLabel }: { config: AccessConfig; startTo: string; startLabel: string }) {
   const moving = useLandingMotion();
@@ -26,7 +21,6 @@ export default function PricingSection({ config, startTo, startLabel }: { config
   const onSale = paidPlans(config), both = onSale.includes("pro"), topName = trialName(config);
   const canBillYearly = paidVisible && !!plusPrice && (!both || !!proPrice);
   const shownAccess = advertisedAccess(config), rows = compareFeatures(shownAccess);
-  const plusExtras = roadmapLines(membership.plusRoadmap), proExtras = both ? roadmapLines(membership.proRoadmap) : [];
   const signup = `${startTo}${startTo.includes("?") ? "&" : "?"}next=${encodeURIComponent("/membership")}`;
 
   const lockedTo = (plan: "plus" | "pro") => rows.filter(row => row[plan] && !(plan === "plus" ? row.free : row.plus)).map(row => row.summary);
@@ -92,23 +86,7 @@ export default function PricingSection({ config, startTo, startLabel }: { config
           <div className="mt-16 md:mt-24">
             <h3 className="text-2xl font-bold md:text-4xl">What you get on each plan</h3>
             {upcoming && <p className="mt-3 max-w-2xl text-muted-foreground">{both ? `${membership.plusName} and ${membership.proName} haven't opened yet, so nothing is locked until they do.` : `${membership.plusName} hasn't opened yet, so nothing is locked until it does.`}</p>}
-            <table className={`landing-compare ${both ? "" : "is-two"}`}>
-              <caption className="sr-only">Features included in {plans.map(plan => plan.name).join(", ")}</caption>
-              <thead><tr><th scope="col"><span className="sr-only">Feature</span></th>{plans.map(plan => <th key={plan.id} scope="col">{plan.name}<small>{plan.id === "free" ? "R0" : plan.monthly ? `${formatPrice(plan.monthly)}/mo` : ""}</small></th>)}</tr></thead>
-              <tbody>
-                <tr className="landing-compare-trial"><th scope="row">Your first {TRIAL_DAYS} days<span>For every new account</span></th><td colSpan={plans.length}>Everything in {topName}, unlocked</td></tr>
-                {rows.map(({ label, detail, part, free, plus, pro }) => (
-                  <tr key={label}><th scope="row">{label}{detail && <span>{detail}</span>}</th><Cell on={free} part={part} plan="Free" /><Cell on={plus} plan={membership.plusName} />{both && <Cell on={pro} plan={membership.proName} />}</tr>
-                ))}
-                {plusExtras.length + proExtras.length > 0 && (
-                  <Fragment>
-                    <tr className="landing-compare-group"><th scope="rowgroup" colSpan={plans.length + 1}>Still being built for the paid plans</th></tr>
-                    {plusExtras.map(item => <tr key={item}><th scope="row">{item}</th><Cell on={false} plan="Free" /><Cell on plan={membership.plusName} />{both && <Cell on plan={membership.proName} />}</tr>)}
-                    {proExtras.map(item => <tr key={item}><th scope="row">{item}</th><Cell on={false} plan="Free" /><Cell on={false} plan={membership.plusName} /><Cell on plan={membership.proName} /></tr>)}
-                  </Fragment>
-                )}
-              </tbody>
-            </table>
+            <PlanTable config={config} />
           </div>
         )}
       </div>

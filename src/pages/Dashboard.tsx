@@ -7,6 +7,7 @@ import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { type FeatureId } from "@/lib/feature-access";
 import FeatureSummary from "@/components/member/FeatureSummary";
 import AppLayout from "@/components/layout/AppLayout";
+import TrialWelcome from "@/components/member/TrialWelcome";
 import TrialNotice from "@/components/member/TrialNotice";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOffline } from "@/contexts/OfflineContext";
@@ -143,7 +144,7 @@ export default function Dashboard() {
       </div>
       {(errors.length > 0 || !online) && <div className="member-card p-4 text-xs flex items-start gap-3" role="status"><WifiOff size={16} className="shrink-0 text-primary" /><span>{errors.length ? `Some data could not load: ${errors.join(", ")}. Reconnect to refresh your account.` : "You're offline. Previously loaded data is available, and completed workouts stay saved on this device until you reconnect."}</span></div>}
       {runDraft && <Link to="/run" className="member-card flex items-center gap-3 p-4 text-sm font-semibold"><Footprints size={18} className="shrink-0 text-primary" /><span className="flex-1">You have an unfinished {runDraft.plan.sport === "ride" ? "ride" : "run"}. It's paused and safe.</span><ChevronRight size={16} /></Link>}
-      <TrialNotice />
+      <TrialNotice /><TrialWelcome />
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5">
         <section className="member-today-hero flex flex-col justify-between min-h-[245px]">
           <div className="member-hero-art hidden sm:block" aria-hidden="true"><div className="member-hero-ring"><Dumbbell size={39} strokeWidth={1.6} /></div><span className="member-hero-spark"><Sparkles size={19} /></span><span className="member-hero-dot" /></div>

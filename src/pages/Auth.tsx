@@ -9,6 +9,9 @@ import WayIcon from "@/components/auth/WayIcon";
 import { auth } from "@/lib/firebase";
 import { lastWay, linkEmail, openedFromLink, WAYS, waysOn, type Way } from "@/lib/sign-in";
 import { logActivity } from "@/lib/activity";
+import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
+import { allAvailableFeaturesFree, trialName, TRIAL_DAYS } from "@/lib/feature-access";
+import { inApp } from "@/lib/in-app";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { safeReturnPath } from "@/lib/return-path";
 import { waitingInvitation } from "@/lib/coach-codes";
@@ -19,7 +22,7 @@ const FIELD = "h-12 w-full rounded-xl border border-input bg-secondary px-4 text
 
 export default function Auth() {
   const brand = useBrand(logoMark);
-  const settings = useSiteSettings();
+  const settings = useSiteSettings(), { config } = useFeatureAccess();
   const [searchParams] = useSearchParams();
   const [isSignUp, setIsSignUp] = useState(searchParams.get("signup") === "true");
   const [email, setEmail] = useState("");
@@ -124,7 +127,7 @@ export default function Auth() {
     <div className="member-shell grid grid-cols-1 min-h-screen lg:grid-cols-[1fr_minmax(0,46%)]">
       <main className="flex flex-col px-5 py-6 sm:px-10">
         <Link to="/" className="inline-flex items-center gap-2 self-start py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowLeft size={16} /> Back to Home
+          <ArrowLeft size={16} /> {inApp() ? "Back" : "Back to Home"}
         </Link>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
@@ -139,7 +142,7 @@ export default function Auth() {
               : linking ? "We'll email you a link that signs you in. No password needed."
               : (returning ?? waitingInvitation())?.startsWith("/join/") ? `${isSignUp ? "Create your account" : "Sign in"} and we'll take you straight back to your coach's invitation.`
               : returning ? "Sign in to continue. We'll take you straight to the page you opened."
-              : isSignUp ? brand.tagline : settings.loginDescription}
+              : isSignUp ? allAvailableFeaturesFree(config) ? brand.tagline : `Your first ${TRIAL_DAYS} days have everything in ${trialName(config)}, free. No card needed.` : settings.loginDescription}
           </p>
 
           <form onSubmit={resetting ? handleReset : linking ? handleLink : handleSubmit} className="mt-8 space-y-5">
