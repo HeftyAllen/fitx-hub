@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
           `${base}placeholder.svg`,
           `${base}icon-192.png`,
           `${base}icon-512.png`,
-          ...["bell", "mouth", "wind", "leaves", "drops"].map(part => `${base}live/${part}.webp`),
+          ...["bell", "wind", "leaves", "drops"].map(part => `${base}live/${part}.webp`),
           ...Object.keys(bundle)
             // The map library is large and useless without a connection, so it is only fetched when a map is opened.
             .filter((name) => name.startsWith("assets/") && !/maplibre/i.test(name))

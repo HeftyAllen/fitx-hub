@@ -31,7 +31,7 @@ export default function AppLock({ children }: { children: ReactNode }) {
     return () => { window.clearInterval(beat); document.removeEventListener("visibilitychange", look); };
   }, [uid, locked]);
 
-  const open = useCallback(async () => { if (!uid) return; setAsking(true); setWrong(false); try { await openLock(uid); curtain()?.show("unlock", bell.current?.rect()); setLocked(false); setStarted(true); } catch { setWrong(true); bell.current?.play("no"); } finally { setAsking(false); } }, [uid]);
+  const open = useCallback(async () => { if (!uid) return; setAsking(true); setWrong(false); try { await openLock(uid); curtain()?.show("unlock", bell.current?.rect()); setLocked(false); setStarted(true); } catch { setWrong(true); bell.current?.no(); } finally { setAsking(false); } }, [uid]);
   // An open window closes itself when something outside it is touched. The lock isn't part of the page, so it keeps those touches to itself.
   useEffect(() => { const box = door.current; if (!locked || !box) return; const mine = (event: Event) => event.stopPropagation(), kinds = ["pointerdown", "mousedown", "touchstart", "focusin", "focusout"]; for (const kind of kinds) box.addEventListener(kind, mine); button.current?.focus(); return () => { for (const kind of kinds) box.removeEventListener(kind, mine); }; }, [locked]);
 
@@ -39,7 +39,7 @@ export default function AppLock({ children }: { children: ReactNode }) {
   return <>
     {/* Once the app is running it stays underneath, so whatever was being typed is still there after unlocking. */}
     {(!covered || started) && <div style={{ display: covered ? "none" : "contents" }}>{children}</div>}
-    {covered && createPortal(<main ref={door} className={`member-shell app-lock ${asking ? "is-asking" : wrong ? "is-wrong" : ""}`} aria-label="Kilojoy is locked"><LiveBell ref={bell} /><h1>Welcome back</h1><p>{wrong ? "That didn't work. Try again, or sign out and back in." : `Use your ${lockWord()} to open ${brand.name}.`}</p>
+    {covered && createPortal(<main ref={door} className={`member-shell app-lock ${asking ? "is-asking" : wrong ? "is-wrong" : ""}`} aria-label="Kilojoy is locked"><LiveBell ref={bell} draw={false} /><h1>Welcome back</h1><p>{wrong ? "That didn't work. Try again, or sign out and back in." : `Use your ${lockWord()} to open ${brand.name}.`}</p>
       <button ref={button} type="button" className="lock-touch" disabled={asking} onClick={() => void open()}><span className="lock-pad"><FingerLines /></span>{asking ? "Waiting for you" : "Unlock"}</button><button type="button" className="app-lock-out" onClick={() => void logout()}>Sign out</button></main>, document.body)}
   </>;
 }

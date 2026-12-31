@@ -4,12 +4,12 @@ import { bellHtml, nameHtml, PARTS } from "./bell";
  *
  * vite.config.ts builds this into index.html, because it has to be on screen before the app's own code has arrived. The app talks
  * to it through window.kilojoyCurtain (src/lib/curtain.ts). It only moves with transforms and opacity, which phones keep smooth
- * while they are busy loading the rest, apart from the last half second when it opens up through the handle.
+ * while they are busy loading the rest.
  */
 type Kind = "open" | "in" | "new" | "unlock";
 const NAVY = "#0A1B2A", root = document.documentElement, base = document.currentScript?.getAttribute("data-base") ?? "/";
 /** How long each one plays at least, in milliseconds, and how long it may ever keep someone waiting. */
-const LEAST: Record<Kind, number> = { open: 1850, in: 1500, new: 1700, unlock: 640 }, MOST = 9000;
+const LEAST: Record<Kind, number> = { open: 1550, in: 1150, new: 1500, unlock: 120 }, MOST = 9000;
 let box: HTMLElement | null = null, kind: Kind = "open", began = 0, started = false, holds = 0, ready = false, quiet = 0, leaving = false, timer = 0;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const renamed = () => { try { return localStorage.getItem("fitx-own-brand") === "1"; } catch { return false; } };
@@ -18,12 +18,13 @@ function show(which: Kind, from?: DOMRect | null) {
   if (box) { box.remove(); clearInterval(timer); }
   kind = which; leaving = false; quiet = 0; started = false; began = performance.now();
   box = document.createElement("div"); box.className = `kj-curtain is-${which}`; box.setAttribute("aria-hidden", "true");
-  box.innerHTML = `<div class="kj-dive"><div class="kj-stage"><i class="kj-shock"></i><div class="kj-box">${bellHtml(base)}</div>${which === "unlock" ? "" : which === "open" ? `<div class="kj-name">${nameHtml()}</div>` : `<p class="kj-words"><b>${which === "new" ? "Welcome to Kilojoy." : "You're in."}</b><span>${which === "new" ? "Let's get you set up." : "Let's go."}</span></p>`}</div></div>`;
+  const under = { open: nameHtml(), in: "<p>Welcome back</p>", new: "<p>Welcome to Kilojoy</p>", unlock: "" }[which];
+  box.innerHTML = `<div class="kj-stage"><div class="kj-box ${which === "open" ? "kj-draw" : ""}">${bellHtml(base)}</div></div>${under && `<div class="kj-under">${under}</div>`}`;
   if (still()) box.classList.add("is-still");
   document.body.appendChild(box);
   if (from?.width) { const bell = box.querySelector(".kj-box")!.getBoundingClientRect(), set = (name: string, value: string) => box!.style.setProperty(name, value);
     set("--fx", `${from.left + from.width / 2 - (bell.left + bell.width / 2)}px`); set("--fy", `${from.top + from.height / 2 - (bell.top + bell.height / 2)}px`); set("--fs", `${from.width / bell.width}`);
-    set("--cr", `${from.width * .56}px`); set("--cx", `${from.left + from.width / 2}px`); set("--cy", `${from.top + from.height / 2}px`); box.classList.add("is-from"); }
+    box.classList.add("is-from"); }
   // It starts moving once the logo is really there. On a first visit with a slow connection the name comes without waiting for it.
   const go = () => { if (started || !box) return; started = true; began = performance.now(); box.classList.add("is-going"); }, images = [...box.querySelectorAll("img")];
   void Promise.all(images.map(image => image.decode().catch(() => undefined))).then(() => requestAnimationFrame(go)); setTimeout(go, which === "open" ? 1600 : 250);
@@ -32,15 +33,12 @@ function show(which: Kind, from?: DOMRect | null) {
 }
 function look() {
   if (!box || leaving) return; const gone = performance.now() - began; quiet = quiet >= 99 ? 99 : ready && !holds ? quiet + 1 : 0;
-  if (started && gone > LEAST[kind]) box.classList.add("is-waiting");
   if ((started && quiet >= 3 && (quiet >= 99 ? ready && !holds : gone > (still() ? 500 : LEAST[kind]))) || gone > MOST) leave();
+  else if (started && gone > LEAST[kind] + 250) box.querySelector(".kj-box")!.className = "kj-box kj-busy";
 }
-/** Everything flies towards the person and the page appears through the bell's handle. */
+/** The page comes through as the logo fades. */
 function leave() {
-  if (!box) return; leaving = true; clearInterval(timer); const old = box, bell = old.querySelector(".kj-hop")!.getBoundingClientRect(), wide = Math.min(bell.width, innerWidth), x = bell.left + bell.width * .496, y = bell.top + bell.height * .275;
-  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)), hole = Math.max(wide * .066, 6);
-  old.style.setProperty("--hx", `${x}px`); old.style.setProperty("--hy", `${y}px`); old.style.setProperty("--hole", `${hole}px`); old.style.setProperty("--grow", String(Math.ceil(far / hole * 1.35)));
-  root.style.background = ""; old.classList.add("is-leaving"); setTimeout(() => { old.remove(); if (box === old) box = null; }, old.classList.contains("is-still") ? 260 : 660);
+  if (!box) return; leaving = true; clearInterval(timer); const old = box; root.style.background = ""; old.classList.add("is-leaving"); setTimeout(() => { old.remove(); if (box === old) box = null; }, 520);
 }
 window.kilojoyCurtain = {
   show: (which, from) => { if (!still() && !renamed()) show(which, from); },

@@ -34,14 +34,10 @@ export default function Auth() {
   const [showPassword, setShowPassword] = useState(false);
   // "link" asks where to send a sign-in link, and "confirm" asks who opened one on a different device.
   const [mode, setMode] = useState<"credentials" | "reset" | "link" | "confirm">(() => openedFromLink(auth) && !linkEmail() ? "confirm" : "credentials"), [last] = useState(lastWay), arrived = useRef(false);
-  const bell = useRef<BellHandle>(null), [typing, setTyping] = useState(false);
-  useEffect(() => bell.current?.play("land"), []);
-  useEffect(() => { if (error) bell.current?.play("no"); }, [error]);
-  // The bell does a rep each time a field is filled in well enough.
-  const reps = Number(/^\S+@\S+\.\S\S/.test(email.trim())) + Number(password.length >= MIN_PASSWORD), done = useRef(reps);
-  useEffect(() => { if (reps > done.current) bell.current?.play("hop"); done.current = reps; }, [reps]);
+  const bell = useRef<BellHandle>(null);
+  useEffect(() => { if (error) bell.current?.no(); }, [error]);
   const spot = useRef<DOMRect | null>(null); if (loading) spot.current = bell.current?.rect() ?? spot.current;
-  /** They're in: the bell leaves the page and brings them to the app. Signing in usually takes this page away before we hear it worked, so then the bell leaves with it. */
+  /** They're in: the logo goes from this page to the middle of the screen while the app opens. Signing in usually takes this page away before we hear it worked, so then the logo leaves with it. */
   const going = useRef<"in" | "new" | null>(null), enter = () => { if (going.current) curtain()?.show(going.current, bell.current?.rect() ?? spot.current); going.current = null; };
   useLayoutEffect(() => () => { if (going.current) curtain()?.show(going.current, spot.current); going.current = null; }, []);
   const returning = safeReturnPath(searchParams.get("next"));
@@ -138,11 +134,11 @@ export default function Auth() {
     <div className="member-shell auth-page">
       <div className="auth-stage landing-dark">
         <Link to="/" className="auth-back"><ArrowLeft size={18} aria-hidden="true" /> {inApp() ? "Back" : "Back to Home"}</Link>
-        <LiveBell ref={bell} mood={loading ? "busy" : typing ? "lean" : "idle"} />
+        <LiveBell ref={bell} busy={loading} />
         <p className="auth-name"><BrandName /></p>
       </div>
       <main className="flex flex-col px-5 pb-6 sm:px-10">
-        <div className="auth-form mx-auto flex w-full max-w-sm flex-1 flex-col justify-center pb-8 pt-6 lg:py-10" onFocus={event => setTyping(event.target instanceof HTMLInputElement)} onBlur={() => setTyping(false)}>
+        <div className="auth-form mx-auto flex w-full max-w-sm flex-1 flex-col justify-center pb-8 pt-6 lg:py-10">
           <div key={`${mode}-${isSignUp}`} className="auth-swap"><h1 className="text-3xl font-bold">
             {resetting ? "Reset Password" : mode === "confirm" ? "Almost in" : linking ? "Sign in by email" : isSignUp ? "Create Account" : settings.loginTitle}
           </h1>
@@ -217,7 +213,7 @@ export default function Auth() {
               {!isSignUp && <p className="mt-3 text-sm text-muted-foreground">{last ? <>Last time on this device you used <strong className="font-semibold text-foreground">{last === "password" ? "your password" : last === "link" ? "an emailed link" : WAYS[last].label}</strong>.</> : "Use the same sign-in method you used to create your account."}</p>}
               <p className="mt-5 text-sm text-muted-foreground">
                 {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-                <button type="button" disabled={!isSignUp && !settings.signupEnabled} onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); bell.current?.play("flip"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="min-h-10 px-1 font-semibold text-primary hover:underline">
+                <button type="button" disabled={!isSignUp && !settings.signupEnabled} onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); bell.current?.draw(); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="min-h-10 px-1 font-semibold text-primary hover:underline">
                   {isSignUp ? "Sign In" : "Sign Up"}
                 </button>
               </p>
