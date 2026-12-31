@@ -8,6 +8,7 @@ import { useAdmin } from "@/hooks/useAdmin";
 import { memberGreetingName } from "@/lib/member-identity";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useNotifications, type NotifCategory } from "@/hooks/useNotifications";
+import QuickLog from "./QuickLog";
 import NotificationCenter from "@/components/notifications/NotificationCenter";
 import { usingPostgres } from "@/lib/data/firestore";
 import SyncStatus from "@/components/SyncStatus";
@@ -74,7 +75,6 @@ export default function MemberNavigation() {
   const [moreOpen, setMoreOpen] = useState(false);
   const showMore = moreOpen || more.some(active);
   const everyItem = [...main, ...more, ...tools, ...accountLinks], currentItem = everyItem.find(item => item.to === pathname) ?? everyItem.find(active);
-  const section = currentItem ? label(currentItem) : "Your journey";
   const brandLink = <Link to={isAdmin ? "/dashboard?view=member" : "/dashboard"} className="member-brand" aria-label={`${brand.name} home`} onClick={() => setMenuOpen(false)}>
     <span className="member-brand-mark"><img src={brand.logo} alt="" /></span>
     <span><strong><BrandName className="h-4" /></strong><small>{brand.tagline}</small></span>
@@ -112,9 +112,7 @@ export default function MemberNavigation() {
       </DropdownMenu>
     </aside>
     <header className="member-topbar">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="min-w-0"><p className="truncate text-base font-bold">{section}</p></div>
-      </div>
+      <QuickLog />
       <div className="flex items-center gap-1 sm:gap-3">
         <div className="hidden md:block"><SyncStatus compact /></div>
         <button onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="member-icon-button">{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>

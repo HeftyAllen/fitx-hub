@@ -446,6 +446,12 @@ function DiaryTab() {
 
   const [dayLog, setDayLog] = useState<DayLog>({ date: dateStr, foods: [], water: 0 });
   const [activeFoodSearch, setActiveFoodSearch] = useState<string | null>(null);
+  // The Log button asks for the food search straight away, on the meal that fits the time of day.
+  const [params, setParams] = useSearchParams(), adding = params.has("add");
+  useEffect(() => {
+    if (!adding) return; const hour = new Date().getHours();
+    setDate(new Date()); setActiveFoodSearch(hour < 11 ? "breakfast" : hour < 15 ? "lunch" : hour < 18 ? "snacks" : "dinner"); setParams({}, { replace: true });
+  }, [adding, setParams]);
   const [loading, setLoading] = useState(true);
   const [pendingSaves, setPendingSaves] = useState(0);
   const [diarySaved, setDiarySaved] = useState(false);

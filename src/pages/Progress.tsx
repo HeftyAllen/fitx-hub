@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ShareDialog from "@/components/community/ShareDialog";
+import { useSearchParams } from "react-router-dom";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import ProPrompt from "@/components/member/ProPrompt";
 import { useLocked } from "@/hooks/useLocked";
@@ -242,6 +243,12 @@ export default function Progress() {
   }
 
   /* ──────────────── WEIGHT ──────────────── */
+  const [params, setParams] = useSearchParams(), wanted = params.get("log") === "weight" && !loadingAll;
+  useEffect(() => {
+    if (!wanted) return; setShowWeightForm(true); setParams({}, { replace: true });
+    // The form slides open first, and the page is only as long as it will be after that.
+    setTimeout(() => { const box = document.getElementById("weight-history"); box?.scrollIntoView({ block: "start" }); box?.querySelector("input")?.focus({ preventScroll: true }); }, 350);
+  }, [wanted, setParams]);
   async function logWeight() {
     if (!newWeight || !user) return;
     const entered = readBodyWeight(newWeight, userProfile?.units);
