@@ -6,7 +6,7 @@ on:
   push:
     branches: [postgres-migration]
     paths: ["android/**", ".github/workflows/android.yml"]
-permissions: { contents: read }
+permissions: { contents: write }
 concurrency: { group: android, cancel-in-progress: true }
 jobs:
   build:
@@ -29,21 +29,35 @@ jobs:
         with: { name: Kilojoy-test }
       - name: Open it on a virtual phone
         run: |
-          sudo chmod 666 /dev/kvm
+          sudo chmod 666 /dev/kvm; ls -l /dev/kvm; mkdir -p shots
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           IMAGE="system-images;android-34;google_apis;x86_64"
-          yes | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          (yes || true) | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null || true
           echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_6 --force
-          emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > shots/emulator.log 2>&1 &
+          timeout 500 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat shots/emulator.log; exit 1; }
           adb install Kilojoy-test.apk
           adb shell pm list packages | grep -E "kilojoy|chrome"
           # Skips Chrome's own welcome screens, which a real phone was through long ago.
           adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
           adb logcat -c; adb shell monkey -p za.co.toran.kilojoy -c android.intent.category.LAUNCHER 1
-          mkdir shots; for n in 1 2 3 4; do sleep 12; adb exec-out screencap -p > shots/$n.png; done
+          for n in 1 2 3 4; do sleep 15; adb exec-out screencap -p > shots/$n.png; done
           adb logcat -d -b crash | tee shots/crash.txt; adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" | tee shots/top.txt
           ! grep -q kilojoy shots/crash.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: shots, retention-days: 3 }
+  # A branch of its own that only ever holds the latest test app, so it can be fetched like any other file in the repository.
+  share:
+    needs: [build, open]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - run: |
+          cd out && git init -q -b android-test && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@github.com commit -qm "Test app from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-test
