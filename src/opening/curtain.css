@@ -13,7 +13,7 @@
 .kj-dive { position: absolute; inset: 0; display: grid; place-items: center; }
 .kj-curtain { position: fixed; inset: 0; z-index: 10000; overflow: hidden; background: #0A1B2A; color: #fff; touch-action: manipulation; }
 .kj-stage { position: relative; display: grid; justify-items: center; } .kj-stage > :is(.kj-name, .kj-words) { position: absolute; top: calc(100% + 30px); }
-.kj-name { font-size: 43px; width: 5.95em; height: 1em; } .kj-name svg[viewBox] { position: absolute; top: 0; height: 1em; overflow: visible; opacity: 0; }
+.kj-name { font-size: 43px; width: 5.95em; height: 1em; } .kj-name .kj-letter { position: absolute; top: 0; height: 1em; overflow: visible; opacity: 0; }
 .kj-words { width: max-content; max-width: 88vw; margin: 0; text-align: center; font: 600 19px/1.35 Inter, system-ui, sans-serif; color: rgb(255 255 255 / .74); opacity: 0; } .kj-words b { display: block; margin-bottom: 5px; font-size: 34px; font-weight: 800; line-height: 1.05; letter-spacing: -.045em; color: #fff; }
 .kj-shock { position: absolute; left: 50%; bottom: -4%; width: 220px; height: 44px; margin-left: -110px; border: 3px solid #45E3CB; border-radius: 50%; opacity: 0; }
 .kj-curtain :is(.kj-wind, .kj-leaves, .kj-drops) { opacity: 0; } .kj-curtain :is(.kj-hop, .kj-spin, .kj-wind, .kj-stage) { will-change: transform; }
@@ -23,7 +23,7 @@
 .is-going .kj-shock { animation: kj-shock .62s .64s cubic-bezier(.1, .7, .3, 1) forwards; } .is-going .kj-wind { animation: kj-whip .62s .62s cubic-bezier(.2, 1.15, .35, 1) both; }
 .is-going .kj-drops { animation: kj-burst .5s .66s cubic-bezier(.2, 1.5, .4, 1) both; } .is-going .kj-leaves { animation: kj-sprout .55s .82s cubic-bezier(.2, 1.6, .4, 1) both; }
 .is-going .kj-orbit { animation: kj-once .8s .1s both; } .is-going .kj-orbit > i { animation: kj-round .8s .1s cubic-bezier(.3, 0, .5, 1) both; }
-.is-going .kj-name svg[viewBox] { animation: kj-stamp .38s calc(.8s + var(--i) * .055s) cubic-bezier(.2, 1.3, .4, 1) both; } .is-going .kj-words { animation: kj-stamp .42s .78s cubic-bezier(.2, 1.2, .4, 1) both; }
+.is-going .kj-name .kj-letter { animation: kj-stamp .38s calc(.8s + var(--i) * .055s) cubic-bezier(.2, 1.3, .4, 1) both; } .is-going .kj-words { animation: kj-stamp .42s .78s cubic-bezier(.2, 1.2, .4, 1) both; }
 .is-going .kj-mouth { animation: kj-laugh .2s 1.12s 4 alternate ease-in-out both; } .is-going .kj-body { animation: kj-giggle .16s 1.12s 5 alternate ease-in-out; }
 @keyframes kj-leap { 0% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 17% { transform: scale(1.13, .8); animation-timing-function: cubic-bezier(.1, .7, .4, 1); } 44% { transform: translateY(-62%) scale(.95, 1.05); animation-timing-function: cubic-bezier(.6, 0, .9, .4); } 66% { transform: scale(.96, 1.04); animation-timing-function: ease-out; } 72% { transform: scale(1.18, .77); } 84% { transform: scale(.95, 1.06); } 93% { transform: scale(1.02, .985); } 100% { transform: none; } }
 @keyframes kj-flip { 0%, 17% { transform: rotate(0); animation-timing-function: cubic-bezier(.3, .3, .5, .85); } 64%, 100% { transform: rotate(360deg); } }
@@ -57,7 +57,7 @@
 @keyframes kj-open { 0% { --kj-hole: 0px; } 26% { --kj-hole: var(--hole); animation-timing-function: cubic-bezier(.75, 0, .95, .5); } 100% { --kj-hole: calc(var(--hole) * var(--grow)); } }
 
 /* For people who asked their phone for less movement: the logo and the name, then the page. */
-.is-still :is(.kj-wind, .kj-leaves, .kj-drops, .kj-name svg[viewBox], .kj-words) { opacity: 1; } .kj-curtain.is-still, .kj-curtain.is-still * { animation: none !important; } .kj-curtain.is-still.is-leaving { opacity: 0; transition: opacity .22s; -webkit-mask: none; mask: none; }
+.is-still :is(.kj-wind, .kj-leaves, .kj-drops, .kj-name .kj-letter, .kj-words) { opacity: 1; } .kj-curtain.is-still, .kj-curtain.is-still * { animation: none !important; } .kj-curtain.is-still.is-leaving { opacity: 0; transition: opacity .22s; -webkit-mask: none; mask: none; }
 
 /* The logo as part of a page: sign-in, the lock and while a page loads. */
 .kj-live .kj-hop { animation: kj-breathe 3.4s ease-in-out infinite alternate; } .kj-live .kj-wind { animation: kj-sway 4.6s ease-in-out infinite alternate; } .kj-live .kj-leaves { animation: kj-rustle 2.9s ease-in-out infinite alternate; } .kj-live .kj-drops { animation: kj-drip 3.8s ease-in-out infinite alternate; } .kj-live .kj-mouth { animation: kj-chuckle 5.2s ease-in-out infinite; }
