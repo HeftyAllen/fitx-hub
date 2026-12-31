@@ -1,5 +1,5 @@
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
-import { lazy, Suspense, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, HashRouter, Route, Routes, Navigate } from "react-router-dom";
 import { HASH_ROUTES } from "@/lib/app-paths";
@@ -7,7 +7,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { SiteSettingsProvider } from "@/contexts/SiteSettingsContext";
+import { SiteSettingsProvider, useSiteSettings } from "@/contexts/SiteSettingsContext";
+import { DEFAULT_BRAND } from "@/lib/site-settings";
 import { FeatureAccessProvider } from "@/contexts/FeatureAccessContext";
 import FeatureGate from "@/components/member/FeatureGate";
 import { featureForPath } from "@/lib/feature-access";
@@ -72,17 +73,14 @@ const RunActivity = lazy(() => import("./pages/RunActivity"));
 const Community = lazy(() => import("./pages/Community"));
 import { OfflineProvider } from "@/contexts/OfflineContext";
 import AppLock from "@/components/AppLock";
+import Spinner from "@/components/PageLoading";
+import { curtain } from "@/lib/curtain";
 import { auth } from "@/lib/firebase";
 import { openedFromLink } from "@/lib/sign-in";
 import ProfileRecovery from "@/components/auth/ProfileRecovery";
 
 const queryClient = new QueryClient();
 
-const Spinner = () => (
-  <div className="min-h-screen bg-background flex items-center justify-center">
-    <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-  </div>
-);
 
 function ProtectedRoute({
   children,
@@ -149,6 +147,14 @@ function LinkLanding() {
 function OnboardingSession() {
   const { user } = useAuth();
   return <Onboarding key={user?.uid} />;
+}
+
+/** Lets the opening end once a real page is there, and remembers when the app carries another brand, so that never opens as Kilojoy. */
+function OpeningReady() {
+  const { businessName, logoUrl, darkLogoUrl } = useSiteSettings(), own = businessName !== DEFAULT_BRAND || !!logoUrl || !!darkLogoUrl;
+  useEffect(() => { try { if (own) localStorage.setItem("fitx-own-brand", "1"); else localStorage.removeItem("fitx-own-brand"); } catch { /* it opens as Kilojoy */ } }, [own]);
+  useEffect(() => curtain()?.ready(), []);
+  return null;
 }
 
 function AppRoutes() {
@@ -402,6 +408,7 @@ const App = () => (
                 <PushListener />
                 <FeatureAccessProvider>
                 <LinkLanding />
+                <OpeningReady />
                 <AppLock>
                 <OfflineBanner />
                 <AdminInviteBanner />

@@ -1,15 +1,15 @@
+import { useSmallBrand } from "@/components/BrandName";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
+import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { LEGAL_VERSION, privacyPolicy, REFUNDS_CHANGED, refundPolicy, termsOfUse } from "@/lib/legal";
-import logoMark from "@/assets/logo-mark.svg";
 
 const PAGES = {
   privacy: { title: "Privacy policy", text: privacyPolicy, changed: LEGAL_VERSION }, terms: { title: "Terms of use", text: termsOfUse, changed: LEGAL_VERSION }, refunds: { title: "Refund and cancellation policy", text: refundPolicy, changed: REFUNDS_CHANGED },
 } as const;
 
 export default function Legal({ page }: { page: keyof typeof PAGES }) {
-  const brand = useBrand(logoMark), settings = useSiteSettings(), current = PAGES[page];
+  const brand = useSmallBrand(), settings = useSiteSettings(), current = PAGES[page];
   const contact = settings.supportEmail ? `You can reach us at ${settings.supportEmail}.` : "You can reach us through Help & support in the app.";
   const sections = current.text(settings.legalName || brand.name, brand.name, contact);
   return <div className="member-shell min-h-screen px-5 py-6 sm:px-10">

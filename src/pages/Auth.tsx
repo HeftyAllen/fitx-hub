@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
-import logoMark from "@/assets/logo-mark.svg";
-import trackImg from "@/assets/landing-track.jpg";
 import { ArrowLeft, Check, Eye, EyeOff, Mail } from "lucide-react";
 import WayIcon from "@/components/auth/WayIcon";
 import { auth } from "@/lib/firebase";
@@ -16,12 +14,15 @@ import { authErrorMessage } from "@/lib/auth-errors";
 import { safeReturnPath } from "@/lib/return-path";
 import { waitingInvitation } from "@/lib/coach-codes";
 import { BrandName, BuiltBy } from "@/components/BrandName";
+import LiveBell, { type BellHandle } from "@/components/LiveBell";
+import { curtain } from "@/lib/curtain";
+import "./auth.css";
 
 const MIN_PASSWORD = 6; // Firebase Auth's minimum
 const FIELD = "h-12 w-full rounded-xl border border-input bg-secondary px-4 text-base text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary";
 
 export default function Auth() {
-  const brand = useBrand(logoMark);
+  const brand = useBrand();
   const settings = useSiteSettings(), { config } = useFeatureAccess();
   const [searchParams] = useSearchParams();
   const [isSignUp, setIsSignUp] = useState(searchParams.get("signup") === "true");
@@ -33,6 +34,16 @@ export default function Auth() {
   const [showPassword, setShowPassword] = useState(false);
   // "link" asks where to send a sign-in link, and "confirm" asks who opened one on a different device.
   const [mode, setMode] = useState<"credentials" | "reset" | "link" | "confirm">(() => openedFromLink(auth) && !linkEmail() ? "confirm" : "credentials"), [last] = useState(lastWay), arrived = useRef(false);
+  const bell = useRef<BellHandle>(null), [typing, setTyping] = useState(false);
+  useEffect(() => bell.current?.play("land"), []);
+  useEffect(() => { if (error) bell.current?.play("no"); }, [error]);
+  // The bell does a rep each time a field is filled in well enough.
+  const reps = Number(/^\S+@\S+\.\S\S/.test(email.trim())) + Number(password.length >= MIN_PASSWORD), done = useRef(reps);
+  useEffect(() => { if (reps > done.current) bell.current?.play("hop"); done.current = reps; }, [reps]);
+  const spot = useRef<DOMRect | null>(null); if (loading) spot.current = bell.current?.rect() ?? spot.current;
+  /** They're in: the bell leaves the page and brings them to the app. Signing in usually takes this page away before we hear it worked, so then the bell leaves with it. */
+  const going = useRef<"in" | "new" | null>(null), enter = () => { if (going.current) curtain()?.show(going.current, bell.current?.rect() ?? spot.current); going.current = null; };
+  useLayoutEffect(() => () => { if (going.current) curtain()?.show(going.current, spot.current); going.current = null; }, []);
   const returning = safeReturnPath(searchParams.get("next"));
   const { signIn, signUp, signInWith, sendLink, finishLink, sendReset } = useAuth(), ways = waysOn(settings);
   // AuthRedirect and DashboardGate route once the profile and role are ready.
@@ -45,16 +56,16 @@ export default function Auth() {
     try {
       if (isSignUp) {
         if (!settings.signupEnabled) throw new Error("Registration is currently paused. Existing members can sign in.");
-        await signUp(email.trim(), password);
+        going.current = "new"; await signUp(email.trim(), password); enter();
         logActivity("auth.signup", { email });
       } else {
-        await signIn(email.trim(), password);
+        going.current = "in"; await signIn(email.trim(), password); enter();
         logActivity("auth.login", { email });
       }
     } catch (err: any) {
       setError(authErrorMessage(err));
     } finally {
-      setLoading(false);
+      going.current = null; setLoading(false);
     }
   };
 
@@ -89,7 +100,7 @@ export default function Auth() {
     setError(""); setNotice("");
     setLoading(true);
     try {
-      if (await signInWith(way)) logActivity("auth.login", { method: way });
+      going.current = "in"; if (await signInWith(way)) { enter(); logActivity("auth.login", { method: way }); }
     } catch (err: any) {
       const code = err?.code || "";
       console.warn(`[auth] ${way} sign-in failed`, code);
@@ -97,17 +108,17 @@ export default function Auth() {
         : code === "auth/account-exists-with-different-credential" ? "You already have an account with that email. Sign in the way you did before, then add this one in Settings."
         : authErrorMessage(err, `We couldn't complete ${WAYS[way].label} sign-in. Please try again.`));
     } finally {
-      setLoading(false);
+      going.current = null; setLoading(false);
     }
   };
 
   const finish = async (address: string) => {
     setError(""); setLoading(true);
-    try { await finishLink(address); logActivity("auth.login", { method: "link" }); }
+    try { going.current = "in"; await finishLink(address); enter(); logActivity("auth.login", { method: "link" }); }
     catch (err: any) {
       const code = err?.code || "", spent = code === "auth/invalid-action-code" || code === "auth/expired-action-code";
       setMode(spent ? "link" : "confirm"); setError(spent ? "That link was already used or is too old. Send yourself a new one." : code === "auth/invalid-email" ? "That isn't the email the link was sent to." : authErrorMessage(err, "The link didn't work. Check your connection and try again."));
-    } finally { setLoading(false); }
+    } finally { going.current = null; setLoading(false); }
   };
   // On the device that asked for the link there is nothing left to do.
   useEffect(() => { if (arrived.current || !openedFromLink(auth)) return; arrived.current = true; const address = linkEmail(); if (address) void finish(address); });
@@ -124,15 +135,15 @@ export default function Auth() {
   const longEnough = password.length >= MIN_PASSWORD;
 
   return (
-    <div className="member-shell grid grid-cols-1 min-h-screen lg:grid-cols-[1fr_minmax(0,46%)]">
-      <main className="flex flex-col px-5 py-6 sm:px-10">
-        <Link to="/" className="inline-flex items-center gap-2 self-start py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowLeft size={16} /> {inApp() ? "Back" : "Back to Home"}
-        </Link>
-
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <p className="flex min-w-0 items-center gap-3 self-start"><img src={brand.logo} alt="" className="h-12 w-auto max-w-[60%] object-contain" /><span className="truncate text-lg font-extrabold tracking-[-.04em]"><BrandName className="h-5" /></span></p>
-          <h1 className="mt-7 text-3xl font-bold">
+    <div className="member-shell auth-page">
+      <div className="auth-stage landing-dark">
+        <Link to="/" className="auth-back"><ArrowLeft size={18} aria-hidden="true" /> {inApp() ? "Back" : "Back to Home"}</Link>
+        <LiveBell ref={bell} mood={loading ? "busy" : typing ? "lean" : "idle"} />
+        <p className="auth-name"><BrandName /></p>
+      </div>
+      <main className="flex flex-col px-5 pb-6 sm:px-10">
+        <div className="auth-form mx-auto flex w-full max-w-sm flex-1 flex-col justify-center pb-8 pt-6 lg:py-10" onFocus={event => setTyping(event.target instanceof HTMLInputElement)} onBlur={() => setTyping(false)}>
+          <div key={`${mode}-${isSignUp}`} className="auth-swap"><h1 className="text-3xl font-bold">
             {resetting ? "Reset Password" : mode === "confirm" ? "Almost in" : linking ? "Sign in by email" : isSignUp ? "Create Account" : settings.loginTitle}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -143,9 +154,9 @@ export default function Auth() {
               : (returning ?? waitingInvitation())?.startsWith("/join/") ? `${isSignUp ? "Create your account" : "Sign in"} and we'll take you straight back to your coach's invitation.`
               : returning ? "Sign in to continue. We'll take you straight to the page you opened."
               : isSignUp ? allAvailableFeaturesFree(config) ? brand.tagline : `Your first ${TRIAL_DAYS} days have everything in ${trialName(config)}, free. No card needed.` : settings.loginDescription}
-          </p>
+          </p></div>
 
-          <form onSubmit={resetting ? handleReset : linking ? handleLink : handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={resetting ? handleReset : linking ? handleLink : handleSubmit} className="mt-6 space-y-4">
             <div>
               <label htmlFor="auth-email" className="mb-2 block text-sm font-medium">Email</label>
               <input id="auth-email" type="email" autoComplete="email" placeholder="you@example.com" value={email}
@@ -204,9 +215,9 @@ export default function Auth() {
                 {settings.signInLink && <button type="button" onClick={() => { setMode("link"); setError(""); setNotice(""); }} disabled={loading || signupPaused} className="member-action secondary large col-span-full w-full disabled:opacity-50"><Mail size={18} aria-hidden="true" />Email me a sign-in link</button>}
               </div>
               {!isSignUp && <p className="mt-3 text-sm text-muted-foreground">{last ? <>Last time on this device you used <strong className="font-semibold text-foreground">{last === "password" ? "your password" : last === "link" ? "an emailed link" : WAYS[last].label}</strong>.</> : "Use the same sign-in method you used to create your account."}</p>}
-              <p className="mt-7 text-sm text-muted-foreground">
+              <p className="mt-5 text-sm text-muted-foreground">
                 {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-                <button type="button" disabled={!isSignUp && !settings.signupEnabled} onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); }} className="min-h-10 px-1 font-semibold text-primary hover:underline">
+                <button type="button" disabled={!isSignUp && !settings.signupEnabled} onClick={() => { setIsSignUp(!isSignUp); setError(""); setNotice(""); bell.current?.play("flip"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="min-h-10 px-1 font-semibold text-primary hover:underline">
                   {isSignUp ? "Sign In" : "Sign Up"}
                 </button>
               </p>
@@ -215,9 +226,6 @@ export default function Auth() {
         </div>
         <BuiltBy className="text-center" />
       </main>
-      <div className="hidden p-4 pl-0 lg:block">
-        <img src={trackImg} alt="" className="sticky top-4 h-[calc(100vh-2rem)] w-full rounded-[1.75rem] object-cover object-[55%_50%]" />
-      </div>
     </div>
   );
 }

@@ -19,7 +19,8 @@ createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "text/event-stream" }); res.write(":ok\n\n"); ears.add(res); req.on("close", () => ears.delete(res)); return;
   }
   const name = url.pathname.split("/").pop(); if (!/^fitx_[a-z_]+$/.test(name)) { res.writeHead(404); return res.end("{}"); }
-  let body = ""; for await (const chunk of req) body += chunk;
+  // A page that closes halfway through sending leaves half a request behind.
+  let body = ""; try { for await (const chunk of req) body += chunk; JSON.parse(body); } catch { res.writeHead(400); return res.end("{}"); }
   // The Auth emulator does not sign its tokens; on the real service Supabase checks the signature first.
   const token = req.headers.authorization?.slice(7), claims = token ? Buffer.from(token.split(".")[1], "base64url").toString() : '{"role":"anon"}';
   const args = JSON.parse(body), keys = Object.keys(args), db = await pool.connect(); res.setHeader("Content-Type", "application/json");

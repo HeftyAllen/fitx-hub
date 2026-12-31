@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { AlertTriangle, Check, ImagePlus, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
-import logoMark from "@/assets/logo-mark.svg";
+import logoMark from "@/assets/mascot-small.webp";
 import { storage } from "@/lib/firebase";
 import { useSettingsEditor } from "@/hooks/useSettingsEditor";
 import { DEFAULT_SETTINGS, hexToHsl, hslToHex, normalizeSiteSettings, parseColour, safeAssetUrl, safeExternalUrl, validHsl, type SiteSettings } from "@/lib/site-settings";

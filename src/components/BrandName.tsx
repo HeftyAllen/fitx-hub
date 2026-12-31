@@ -4,6 +4,8 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { DEFAULT_BRAND, MAKER } from "@/lib/site-settings";
 import mascot from "@/assets/mascot.webp";
 import mascotLight from "@/assets/mascot-light.webp";
+import small from "@/assets/mascot-small.webp";
+import smallLight from "@/assets/mascot-small-light.webp";
 
 /** The app's name in its own lettering. An app given another name in the brand studio gets that name in plain type. */
 export function BrandName({ className = "" }: { className?: string }) {
@@ -15,6 +17,9 @@ export function BrandName({ className = "" }: { className?: string }) {
     <path fill={`url(#${shade})`} fillRule="evenodd" d="M360 0H387V82L369 100H331L313 82V58H340V70L346 76H354L360 70ZM415 0H471L489 18V82L471 100H415L397 82V18ZM430 24L424 30V70L430 76H456L462 70V30L456 24ZM499 0H530L547 34L564 0H595L560.5 62V100H533.5V62Z" />
   </svg></>;
 }
+
+/** The brand with its logo at the size of a button: in menus, headers and next to the name. `dark` is for places that are dark in either theme. */
+export function useSmallBrand(dark = false) { const { theme } = useTheme(), brand = useBrand(dark || theme === "dark" ? small : smallLight); return { ...brand, logo: brand.logo! }; }
 
 /** The laughing kettlebell in full, where there is room for it. An uploaded logo takes its place. */
 export function Mascot({ className = "" }: { className?: string }) {

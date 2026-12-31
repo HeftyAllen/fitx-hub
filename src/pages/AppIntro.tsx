@@ -6,7 +6,7 @@ import { useLandingMotion } from "@/components/landing/useLandingMotion";
 import LoadArt from "@/components/training/LoadArt";
 import PlanPrices from "@/components/member/PlanPrices";
 import RouteArt from "@/components/run/RouteArt";
-import { BrandName } from "@/components/BrandName";
+import { BrandName, useSmallBrand } from "@/components/BrandName";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { useSiteSettings } from "@/contexts/SiteSettingsContext";
@@ -28,7 +28,7 @@ const LOOP = Array.from({ length: 120 }, (_, i) => { const a = i / 119 * Math.PI
  * Kilojoy does and what it costs, with signing up and signing in always one tap away.
  */
 export default function AppIntro() {
-  const settings = useSiteSettings(), { config } = useFeatureAccess(), moving = useLandingMotion(), pager = useRef<HTMLDivElement>(null), [at, setAt] = useState(0), [comparing, setComparing] = useState(false);
+  const settings = useSiteSettings(), brand = useSmallBrand(true), { config } = useFeatureAccess(), moving = useLandingMotion(), pager = useRef<HTMLDivElement>(null), [at, setAt] = useState(0), [comparing, setComparing] = useState(false);
   const show = (id: keyof typeof config.features) => config.features[id].mode !== "disabled", free = allAvailableFeaturesFree(config), priced = !free;
   const open = new Set(compareFeatures(advertisedAccess(config)).filter(row => row.free).map(row => row.id)), basics = BASICS.filter(([id]) => open.has(id)).map(([, words]) => words), has = [...basics, open.has("plans") ? "unlimited workout plans" : `${FREE_PLANS} workout plans`];
   const slides = [
@@ -50,7 +50,7 @@ export default function AppIntro() {
         <button type="button" className="intro-compare" onClick={() => setComparing(true)}>Compare everything</button></motion.div>}</>;
   };
   return <main className="member-shell app-intro landing-dark">
-    <header><span aria-label="Kilojoy"><BrandName className="h-5" /></span>{at < last && <button type="button" onClick={() => go(last)}>{priced ? "See prices" : "Skip"}</button>}</header>
+    <header><span aria-label="Kilojoy" className="intro-brand"><img src={brand.logo} alt="" /><BrandName className="h-5" /></span>{at < last && <button type="button" onClick={() => go(last)}>{priced ? "See prices" : "Skip"}</button>}</header>
     <div ref={pager} className="intro-pager" role="group" aria-roledescription="carousel" aria-label="What Kilojoy does" onScroll={event => { const box = event.currentTarget; setAt(Math.round(box.scrollLeft / Math.max(1, box.clientWidth))); }}>
       {slides.map((slide, index) => <section key={slide.id} aria-roledescription="slide" aria-label={slide.label} data-slide={slide.id} className="intro-slide">{body(slide.id, index)}</section>)}</div>
     <footer><div className="intro-dots">{slides.map((slide, index) => <button key={slide.id} type="button" aria-label={slide.label} aria-current={at === index ? "step" : undefined} onClick={() => go(index)}><i /></button>)}</div>

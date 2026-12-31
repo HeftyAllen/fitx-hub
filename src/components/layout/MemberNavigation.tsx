@@ -3,7 +3,6 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { featureForPath } from "@/lib/feature-access";
-import { useBrand } from "@/contexts/SiteSettingsContext";
 import { useAdmin } from "@/hooks/useAdmin";
 import { memberGreetingName } from "@/lib/member-identity";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -18,8 +17,7 @@ import {
   BookOpen, Footprints, ShoppingBasket, LifeBuoy, Library, Crown, LockKeyhole, Users, GraduationCap, MoreHorizontal, ChevronDown, ChevronsUpDown, type LucideIcon,
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import logoMark from "@/assets/logo-mark.svg";
-import { BrandName } from "@/components/BrandName";
+import { BrandName, useSmallBrand } from "@/components/BrandName";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; related?: string[] };
 /** The places people go every day. Everything else is one tap away under More, or in the account menu. */
@@ -56,7 +54,7 @@ export default function MemberNavigation() {
   const { pathname } = useLocation();
   const { user, userProfile, logout } = useAuth();
   const { isAdmin } = useAdmin();
-  const brand = useBrand(logoMark);
+  const brand = useSmallBrand();
   const { getAccess, config } = useFeatureAccess();
   const visible = (item: NavItem) => { const id = featureForPath(item.to); return !id || getAccess(id).state !== "disabled"; };
   // The community feed is open to everyone; only its coach groups follow a plan.

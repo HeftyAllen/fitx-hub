@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { createHash } from "node:crypto";
+import { build as bundle } from "esbuild";
 
 export default defineConfig(({ mode }) => {
   const base = mode === "pages" ? "/fitx-hub/" : "/";
@@ -17,6 +18,15 @@ export default defineConfig(({ mode }) => {
   },
   plugins: [
     react(),
+    {
+      // The opening is part of the page itself, so it is on screen before any of the app's own files are.
+      name: "kilojoy-opening",
+      transformIndexHtml: { order: "pre", async handler(html: string) {
+        const { outputFiles } = await bundle({ entryPoints: ["src/opening/curtain.ts", "src/opening/curtain.css"], bundle: true, minify: true, write: false, outdir: "x", format: "iife", target: "es2020" });
+        const of = (end: string) => outputFiles.find(file => file.path.endsWith(end))!.text.trim();
+        return html.replace("<!--opening-->", () => `<style>${of(".css")}</style>\n    <script data-base="${base}">${of(".js")}</script>`);
+      } },
+    },
     {
       // The real list is written during a build. Without this the background script crashes on localhost,
       // and push notifications cannot be tested there.
@@ -42,6 +52,7 @@ export default defineConfig(({ mode }) => {
           `${base}placeholder.svg`,
           `${base}icon-192.png`,
           `${base}icon-512.png`,
+          ...["bell", "mouth", "wind", "leaves", "drops"].map(part => `${base}live/${part}.webp`),
           ...Object.keys(bundle)
             // The map library is large and useless without a connection, so it is only fetched when a map is opened.
             .filter((name) => name.startsWith("assets/") && !/maplibre/i.test(name))

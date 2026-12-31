@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { Menu, Moon, Plus, Sun, X } from "lucide-react";
-import { useBrand, useSiteSettings } from "@/contexts/SiteSettingsContext";
+import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import Barbell, { type Plate } from "@/components/landing/Barbell";
@@ -11,10 +11,9 @@ import LandingHero from "@/components/landing/LandingHero";
 import PricingSection from "@/components/landing/PricingSection";
 import { useLandingMotion } from "@/components/landing/useLandingMotion";
 import { allAvailableFeaturesFree, trialName, TRIAL_DAYS } from "@/lib/feature-access";
-import logoMark from "@/assets/logo-mark.svg";
 import trackImg from "@/assets/landing-track.jpg";
 import "@/components/landing/landing.css";
-import { BrandName, BuiltBy } from "@/components/BrandName";
+import { BrandName, BuiltBy, useSmallBrand } from "@/components/BrandName";
 
 const NAV = [["Features", "#features"], ["How it works", "#how"], ["Pricing", "#pricing"], ["Questions", "#questions"]] as const;
 
@@ -108,7 +107,7 @@ function Finale({ startTo, startLabel, plates, trialPlan }: { startTo: string; s
 }
 
 export default function Landing() {
-  const brand = useBrand(logoMark);
+  const brand = useSmallBrand(true);
   const settings = useSiteSettings();
   const { config } = useFeatureAccess();
   const { theme } = useTheme();

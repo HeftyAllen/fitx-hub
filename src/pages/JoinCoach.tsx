@@ -1,3 +1,4 @@
+import { useSmallBrand } from "@/components/BrandName";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -5,12 +6,10 @@ import { Check, Loader2, X } from "lucide-react";
 import CodeBox from "@/components/coach/CodeBox";
 import LeaveCoach from "@/components/coach/LeaveCoach";
 import { useAuth } from "@/contexts/AuthContext";
-import { useBrand } from "@/contexts/SiteSettingsContext";
 import { useRows } from "@/hooks/useRows";
 import { collection, query, usingPostgres, where } from "@/lib/data/firestore";
 import { db } from "@/lib/firebase";
 import { cleanCode, coachCodes, dropInvitation, keepInvitation, type Invitation } from "@/lib/coach-codes";
-import logoFallback from "@/assets/logo-mark.svg";
 
 const Points = ({ yes, title, items }: { yes: boolean; title: string; items: string[] }) => <div><p className="text-sm font-bold">{title}</p><ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">{items.map(item => <li key={item} className="flex gap-2.5">{yes ? <Check size={17} className="mt-0.5 shrink-0 text-primary" /> : <X size={17} className="mt-0.5 shrink-0" />}{item}</li>)}</ul></div>;
 const TROUBLE: Record<Exclude<Invitation["state"], "ready" | "joined">, [string, string]> = {
@@ -23,7 +22,7 @@ const TROUBLE: Record<Exclude<Invitation["state"], "ready" | "joined">, [string,
 
 /** Opened from a coach's link, or by typing their code. Works on every plan, before and after signing up. */
 export default function JoinCoach() {
-  const { code: given } = useParams(), code = cleanCode(given ?? ""), navigate = useNavigate(), store = useQueryClient(), brand = useBrand(logoFallback);
+  const { code: given } = useParams(), code = cleanCode(given ?? ""), navigate = useNavigate(), store = useQueryClient(), brand = useSmallBrand();
   const { user, loading, needsOnboarding, profileError } = useAuth();
   const ready = !loading && !!user && !needsOnboarding && !profileError;
   const [goal, setGoal] = useState(""), [busy, setBusy] = useState(false), [answer, setAnswer] = useState<Invitation | null>(null), [failed, setFailed] = useState(false);
@@ -58,6 +57,6 @@ export default function JoinCoach() {
         {failed && <p role="alert" className="mt-4 text-sm text-destructive">That did not work. Check your connection and try again.</p>}
         <div className="mt-6 space-y-2"><button type="button" disabled={busy} onClick={join} className="member-action large w-full">{busy ? "Connecting…" : `Connect with ${name}`}</button><button type="button" onClick={() => { dropInvitation(); navigate("/dashboard", { replace: true }); }} className="member-action secondary large w-full">Not now</button></div></>;
   return <main id="main-content" className="member-shell flex min-h-screen flex-col items-center bg-background px-4 py-8 sm:justify-center">
-    <Link to="/" aria-label={brand.name} className="mb-6 flex items-center gap-2.5 text-lg font-extrabold tracking-tight"><img src={brand.logo || logoFallback} alt="" className="h-9 w-9 object-contain" />{brand.name}</Link>
+    <Link to="/" aria-label={brand.name} className="mb-6 flex items-center gap-2.5 text-lg font-extrabold tracking-tight"><img src={brand.logo} alt="" className="h-9 w-9 object-contain" />{brand.name}</Link>
     <div className="member-card w-full max-w-md p-6 text-center sm:p-8">{body}</div></main>;
 }
