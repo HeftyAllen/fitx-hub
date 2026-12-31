@@ -80,3 +80,11 @@ it("lets coaches change only the library plans they wrote", async () => {
   await expect(updateDoc(doc(other as never, "library_workouts", "p1"), { title: "Mine now" })).rejects.toMatchObject(no); await expect(deleteDoc(doc(other as never, "library_workouts", "p1"))).rejects.toMatchObject(no);
   await updateDoc(doc(own as never, "library_workouts", "p1"), { title: "Better plan" }); expect((await read("library_workouts/p1")).title).toBe("Better plan"); await deleteDoc(doc(boss as never, "library_workouts", "p1")); expect(await read("library_workouts/p1")).toBeUndefined();
 });
+it("lets anyone with a coach see and answer what that coach shares, on every plan", async () => {
+  await access({ library: { mode: "premium", requiredPlan: "pro" }, recipes: { mode: "premium", requiredPlan: "plus" } }); await add("memberAccess/ann", { plan: "free", features: [], expiresAt: null, trialStartedAt: null });
+  await ask("ann", "coach_join", { p_code: await code() }); await save("coach", { title: "For mine" }); await add("coachAssignments/coach_ann/programmes/w1", { title: "Home strength", kind: "workout", status: "published" });
+  expect(await titles("ann")).toEqual(["For mine"]); expect(await titles("ben")).toEqual([]);
+  const { doc, getDoc, serverTimestamp, setDoc } = await import("@/lib/data/api"), ann = await db.client("ann"), answer = () => setDoc(doc(ann as never, "coachAssignments", "coach_ann", "responses", "w1"), { memberId: "ann", status: "completed", feedback: "Done", updatedAt: serverTimestamp() });
+  await answer(); expect(await read("coachAssignments/coach_ann/responses/w1")).toMatchObject({ status: "completed" }); await add("library_workouts/p1", { title: "Library plan", status: "published" }); await expect(getDoc(doc(ann as never, "library_workouts", "p1"))).rejects.toMatchObject(no);
+  await access({ library: { mode: "disabled" } }); await expect(answer()).rejects.toMatchObject(no); await access({ library: { mode: "premium", requiredPlan: "pro" } }); await ask("ann", "coach_end", { p_assignment: "coach_ann" }); await expect(answer()).rejects.toMatchObject(no); expect(await titles("ann")).toEqual([]);
+});

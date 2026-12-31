@@ -501,7 +501,7 @@ test("withdrawal, archived assignments and feature policies stop coaching writes
   const feedback = { memberId: "member", status: "seen", feedback: "", updatedAt: serverTimestamp() };
   await setDoc(doc(admin, "siteSettings", "access"), { features: { nutrition: { mode: "disabled" } } });
   await assertFails(setDoc(feedbackRef, feedback));
-  await setDoc(doc(admin, "siteSettings", "access"), { features: { library: { mode: "premium", requiredPlan: "pro" } } });
+  await setDoc(doc(admin, "siteSettings", "access"), { features: { library: { mode: "disabled" } } });
   await assertFails(setDoc(feedbackRef, feedback));
   await setDoc(doc(admin, "siteSettings", "access"), { features: {} });
   await assertSucceeds(setDoc(feedbackRef, feedback));

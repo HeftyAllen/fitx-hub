@@ -91,7 +91,7 @@ function ProtectedRoute({
 }) {
   const { user, loading, needsOnboarding, profileError } = useAuth();
   const { pathname, search } = useLocation();
-  const community = useFeatureAccess().getAccess("community");
+  const { getAccess } = useFeatureAccess(), community = getAccess("community"), library = getAccess("library");
   // Signing out from a page goes home; opening a page while signed out asks for sign-in, then returns to it.
   const wasSignedIn = useRef(false);
   if (user) wasSignedIn.current = true;
@@ -103,6 +103,8 @@ function ProtectedRoute({
   const feature = featureForPath(pathname);
   // The community feed is open on every plan, so only switching Community off closes the page. Its coach groups check the plan themselves.
   if (feature === "community" && usingPostgres && community.state !== "disabled" && !community.loading && !community.error) return <>{children}</>;
+  // Whoever has a coach sees what that coach shares, on every plan. Only switching the coach library off closes the page.
+  if (pathname.replace(/\/$/, "") === "/coaching" && usingPostgres && library.state !== "disabled" && !library.loading && !library.error) return <>{children}</>;
   return feature ? <FeatureGate feature={feature}>{children}</FeatureGate> : <>{children}</>;
 }
 

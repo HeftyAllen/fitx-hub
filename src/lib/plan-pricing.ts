@@ -27,7 +27,7 @@ const CARD_COPY: Record<FeatureId, string> = {
   training: "Workout plans and set logging", nutrition: "Food diary, calories and macros", progress: "Weight, measurements and photos",
   calendar: "Training calendar", rewards: "Badges and rewards", recipes: "Recipes with full macros", mealPlanner: "Weekly meal planner",
   grocery: "Grocery list", barcode: "Barcode scanner", records: "Personal records and challenges",
-  library: "Coach library and private coaching", community: "Coach groups, live classes and chat",
+  library: "Workout and meal plans from every coach", community: "Coach groups, live classes and chat",
 };
 export interface CompareRow { label: string; summary: string; detail?: string; free: boolean; plus: boolean; pro: boolean }
 

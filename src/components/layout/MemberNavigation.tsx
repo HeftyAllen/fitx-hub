@@ -59,7 +59,7 @@ export default function MemberNavigation() {
   const { getAccess, config } = useFeatureAccess();
   const visible = (item: NavItem) => { const id = featureForPath(item.to); return !id || getAccess(id).state !== "disabled"; };
   // The community feed is open to everyone; only its coach groups follow a plan.
-  const premium = (item: NavItem) => { const id = item.to === "/community" && usingPostgres ? undefined : featureForPath(item.to); return !!id && getAccess(id).state === "premium"; };
+  const premium = (item: NavItem) => { const id = ["/community", "/coaching"].includes(item.to) && usingPostgres ? undefined : featureForPath(item.to); return !!id && getAccess(id).state === "premium"; };
   const label = (item: NavItem) => { const id = featureForPath(item.to); return item.to === "/coaching" ? item.label : id ? config.features[id].label || item.label : item.label; };
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);

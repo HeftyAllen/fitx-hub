@@ -5,7 +5,6 @@ import { Check, Loader2, X } from "lucide-react";
 import CodeBox from "@/components/coach/CodeBox";
 import LeaveCoach from "@/components/coach/LeaveCoach";
 import { useAuth } from "@/contexts/AuthContext";
-import { useFeatureAccess } from "@/contexts/FeatureAccessContext";
 import { useBrand } from "@/contexts/SiteSettingsContext";
 import { useRows } from "@/hooks/useRows";
 import { collection, query, usingPostgres, where } from "@/lib/data/firestore";
@@ -25,7 +24,7 @@ const TROUBLE: Record<Exclude<Invitation["state"], "ready" | "joined">, [string,
 /** Opened from a coach's link, or by typing their code. Works on every plan, before and after signing up. */
 export default function JoinCoach() {
   const { code: given } = useParams(), code = cleanCode(given ?? ""), navigate = useNavigate(), store = useQueryClient(), brand = useBrand(logoFallback);
-  const { user, loading, needsOnboarding, profileError } = useAuth(), { getAccess, config } = useFeatureAccess(), library = getAccess("library");
+  const { user, loading, needsOnboarding, profileError } = useAuth();
   const ready = !loading && !!user && !needsOnboarding && !profileError;
   const [goal, setGoal] = useState(""), [busy, setBusy] = useState(false), [answer, setAnswer] = useState<Invitation | null>(null), [failed, setFailed] = useState(false);
   const { data, error, refetch, isFetching } = useQuery({ queryKey: ["coach-invitation", code, user?.uid], queryFn: () => coachCodes.peek(code), enabled: ready && code.length === 6, staleTime: 6e4, gcTime: 0, retry: false });
@@ -36,7 +35,7 @@ export default function JoinCoach() {
   if (!usingPostgres) return <Navigate to="/" replace />;
   if (!loading && user && needsOnboarding) return <Navigate to="/onboarding" replace />;
   const join = async () => { setBusy(true); setFailed(false); try { const result = await coachCodes.join(code, goal); setAnswer(result); void store.invalidateQueries({ queryKey: ["coach-recipes"] }); } catch { setFailed(true); } finally { setBusy(false); } };
-  const name = seen?.name || "your coach", locked = library.state !== "allowed" && !library.loading && !library.error, plan = library.policy.requiredPlan === "pro" ? config.membership.proName : config.membership.plusName;
+  const name = seen?.name || "your coach";
   const home = <Link to="/" className="member-action secondary large w-full">Go to {brand.name}</Link>;
   const body = loading || (ready && code.length === 6 && !seen && !error) ? <p role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><Loader2 size={18} className="animate-spin" />Opening your invitation…</p>
     : !user ? code.length === 6 ? <>
@@ -49,14 +48,13 @@ export default function JoinCoach() {
     : error ? <><h1 className="text-2xl font-black tracking-tight">Your invitation could not open</h1><p className="mt-3 text-muted-foreground">Check your connection and try again.</p><div className="mt-6 space-y-2"><button type="button" disabled={isFetching} onClick={() => void refetch()} className="member-action large w-full">Try again</button>{home}</div></>
     : seen!.state === "joined" ? <>
         <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-primary/15 text-primary"><Check size={32} /></span><h1 className="mt-4 text-3xl font-black leading-tight tracking-tight">You're connected with {name}</h1>
-        <p className="mt-3 text-muted-foreground">{locked ? `${name} can plan for you now. Seeing what they share is part of ${plan}.` : `What ${name} shares with you will be in My coach.`}</p>
-        <div className="mt-6 space-y-2">{locked ? <Link to="/membership?feature=library" className="member-action large w-full">See {plan}</Link> : <Link to="/coaching" className="member-action large w-full">Open My coach</Link>}<Link to="/dashboard" className="member-action secondary large w-full">Go to Today</Link></div></>
+        <p className="mt-3 text-muted-foreground">What {name} shares with you will be in My coach. It's free for as long as they coach you.</p>
+        <div className="mt-6 space-y-2"><Link to="/coaching" className="member-action large w-full">Open My coach</Link><Link to="/dashboard" className="member-action secondary large w-full">Go to Today</Link></div></>
     : seen!.state !== "ready" ? <><h1 className="text-2xl font-black tracking-tight">{TROUBLE[seen!.state][0]}</h1><p className="mt-3 text-muted-foreground">{TROUBLE[seen!.state][1]}</p><div className="mt-6 space-y-4">{seen!.state === "unknown" && <CodeBox />}{home}</div></>
     : <>
         <h1 className="text-center text-3xl font-black leading-tight tracking-tight">Train with {name}?</h1>
         <div className="mt-6 grid gap-5 rounded-2xl bg-secondary/50 p-5 text-left"><Points yes title={`${name} will see`} items={["Your name and your goal", "Which of their programmes you finish", "The messages you send them"]} /><Points yes={false} title={`${name} won't see`} items={["Your weight, photos and measurements", "What you eat or train, unless you post it", "Your email address and payments"]} /></div>
         <label className="mt-5 block text-left text-sm font-semibold">What do you want to work on? <span className="font-normal text-muted-foreground">You can skip this.</span><input value={goal} onChange={event => setGoal(event.target.value)} maxLength={300} placeholder="Get stronger, run 5 km, lose 6 kg" className="mt-2 w-full rounded-2xl border border-border bg-secondary px-4 py-3 text-base font-normal focus:outline-none focus:ring-2 focus:ring-primary/50" /></label>
-        {locked && <p className="mt-4 rounded-2xl border border-border p-4 text-left text-sm text-muted-foreground">You can connect now. Seeing what {name} shares with you is part of {plan}.</p>}
         {failed && <p role="alert" className="mt-4 text-sm text-destructive">That did not work. Check your connection and try again.</p>}
         <div className="mt-6 space-y-2"><button type="button" disabled={busy} onClick={join} className="member-action large w-full">{busy ? "Connecting…" : `Connect with ${name}`}</button><button type="button" onClick={() => { dropInvitation(); navigate("/dashboard", { replace: true }); }} className="member-action secondary large w-full">Not now</button></div></>;
   return <main id="main-content" className="member-shell flex min-h-screen flex-col items-center bg-background px-4 py-8 sm:justify-center">

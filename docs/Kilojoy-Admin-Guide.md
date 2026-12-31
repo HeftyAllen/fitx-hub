@@ -75,7 +75,7 @@ Build what members see in their Coach Library and recipe sections. Coaches can c
 
 **Recipes.** The coach picks ingredients and amounts, and the calories, protein and allergens are worked out. A recipe goes to the coach's own members or to everyone, and shows in Recipes with the coach's name.
 
-**Invite codes.** Every coach has a six-character code, a link and a QR square under *My members*. Anyone who opens the link or types the code connects to that coach, on any plan, and new people can sign up from the same link. The coach can switch the code off or get a new one; members they have stay. You see all codes under *Coach assignments* and can still assign someone by hand. Either side can end the coaching. What a coach shares follows the plan you set for *Coach library* in Feature access.
+**Invite codes.** Every coach has a six-character code, a link and a QR square under *My members*. Anyone who opens the link or types the code connects to that coach, on any plan, and new people can sign up from the same link. The coach can switch the code off or get a new one; members they have stay. You see all codes under *Coach assignments* and can still assign someone by hand. Either side can end the coaching. What a member's own coach shares with them is free on every plan. *Coach library* in Feature access only decides who can browse the plans coaches publish for everyone; switching it off closes both.
 
 ## 6. Activity
 

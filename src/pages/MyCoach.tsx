@@ -93,7 +93,7 @@ function MemberCoachProgrammes({ assignment }: { assignment: CoachAssignment }) 
 }
 
 export default function MyCoach() {
-  const { user } = useAuth();
+  const { user } = useAuth(), { getAccess } = useFeatureAccess();
   const online = useOnline();
   const [assignments, setAssignments] = useState<CoachAssignment[]>([]);
   const [selected, setSelected] = useState("");
@@ -109,7 +109,7 @@ export default function MyCoach() {
   }, [user]);
   const assignment = assignments.find(row => row.id === selected);
   return <AppLayout><div className="max-w-4xl mx-auto px-4 md:px-7 py-6 pb-12 space-y-6">
-    <MemberPageHeader eyebrow="Together, even between sessions" title="Your coach. Your next step." description="Home workouts, gym or online classes, and nutrition guidance shared with you. Keep your coach updated as you go." actions={<Link to="/library" className="member-action secondary">Explore the coach library<ArrowUpRight size={14} /></Link>} />
+    <MemberPageHeader eyebrow="Together, even between sessions" title="Your coach. Your next step." description="Home workouts, gym or online classes, and nutrition guidance shared with you. Keep your coach updated as you go." actions={getAccess("library").state === "allowed" ? <Link to="/library" className="member-action secondary">Explore the coach library<ArrowUpRight size={14} /></Link> : undefined} />
     {!online && <p className="member-preview-banner text-xs">Viewing saved coaching information offline. Reconnect to share an update or save a plan. Saved workouts can still be resumed in Training.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!loaded && <p className="text-sm text-muted-foreground">Finding your coaching connection…</p>}

@@ -129,6 +129,7 @@ begin
   if fitx.uid() is null or not fitx.content_author() then raise exception 'permission denied' using errcode = 'FX403'; end if;
   delete from fitx.recipes where id = p_id and (coach = fitx.uid() or fitx.full_admin());
 end $$;
+create function fitx.coaching_off() returns boolean language sql stable set search_path = '' as $$ select coalesce(fitx.get('siteSettings/access')->'features'->'library'->>'mode' = 'disabled', false) $$;
 -- What this person may cook from: their own coaches' recipes, and the ones meant for everyone. With p_mine, what they wrote (an administrator sees all).
 create function public.fitx_recipes(p_mine boolean default false) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare me text := fitx.uid(); coaches text[]; pages boolean; whole boolean := fitx.full_admin();
@@ -139,7 +140,7 @@ begin
   else
     if not fitx.active_owner(me) then return '[]'; end if;
     select coalesce(array_agg(data->>'coachId'), '{}') into coaches from fitx.docs where parent = 'coachAssignments' and data->>'memberId' = me and data->>'status' = 'active';
-    pages := fitx.feature('recipes'); if not fitx.feature('library') then coaches := '{}'; end if;
+    pages := fitx.feature('recipes'); if fitx.coaching_off() then coaches := '{}'; end if;
   end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'by', fitx.name_of(r.coach, 'A coach'), 'mine', r.coach = me, 'yours', r.coach = any(coalesce(coaches, '{}')), 'coach', case when r.coach = any(coalesce(coaches, '{}')) then r.coach end, 'everyone', r.everyone, 'published', r.published, 'data', r.data) order by r.created_at desc)
     from (select * from fitx.recipes r where case when p_mine then r.coach = me or whole
@@ -149,7 +150,7 @@ end $$;
 -- ---------------------------------------------------------------- closing up
 alter table fitx.coach_codes enable row level security; alter table fitx.coach_tries enable row level security; alter table fitx.recipes enable row level security;
 revoke all on fitx.coach_codes, fitx.coach_tries, fitx.recipes from public, anon, authenticated;
-revoke all on function fitx.new_code(), fitx.is_coach(text), fitx.name_of(text, text), fitx.trail(text, jsonb), fitx.read_code(text), fitx.recipe_ok(jsonb) from public, anon, authenticated;
+revoke all on function fitx.new_code(), fitx.is_coach(text), fitx.name_of(text, text), fitx.trail(text, jsonb), fitx.read_code(text), fitx.recipe_ok(jsonb), fitx.coaching_off() from public, anon, authenticated;
 do $$ declare f text; begin
   for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'fitx\_coach\_%' or p.proname in ('fitx_recipe_save', 'fitx_recipe_remove', 'fitx_recipes')) loop
     execute 'revoke all on function ' || f || ' from public'; execute 'grant execute on function ' || f || ' to anon, authenticated'; end loop;
@@ -170,3 +171,15 @@ begin
 end $$;
 revoke all on function fitx.own_plan() from public, anon, authenticated;
 create trigger docs_own_plan before update or delete on fitx.docs for each row when (old.parent in ('library_workouts', 'library_mealPlans')) execute function fitx.own_plan();
+
+-- Whoever has a coach gets what that coach shares, on every plan. Only switching the coach library off for everyone stops it.
+create or replace function fitx.programme_response_valid(assignment text, programme text, d jsonb) returns boolean language plpgsql stable set search_path = '' as $$
+declare p jsonb := fitx.get('coachAssignments/' || assignment || '/programmes/' || programme);
+begin
+  return fitx.member_assignment(assignment) and fitx.active_owner(fitx.uid())
+    and p->>'status' = 'published' and not fitx.coaching_off()
+    and fitx.feature(case when p->>'kind' = 'nutrition' then 'nutrition' else 'training' end)
+    and fitx.only_keys(d, '{memberId,status,feedback,updatedAt}')
+    and d->>'memberId' = fitx.uid() and d->>'status' in ('seen', 'completed')
+    and fitx.is_text(d->'feedback', 0, 2000) and d->'updatedAt' = fitx.request_time();
+end $$;

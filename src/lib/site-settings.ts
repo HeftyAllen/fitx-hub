@@ -4,6 +4,8 @@ export const DEFAULT_BRAND = "Kilojoy";
 /** Who makes the app. The company is shown, and linked, wherever someone might ask. */
 export const MAKER = { name: "Toran", url: "https://toran.co.za/" };
 /** What the app was called until December 2026. Settings saved back then still say so. */
+/** The front page, one line behind the athlete and one in front. Saved copies of the old lines count as this one. */
+export const HEADLINE = ["Get strong.", "Grin about it."] as const;
 const OLD_NAMES = ["FitX Journey", "FitX"];
 export function safeAssetUrl(value: string) {
   if (!value) return true;
@@ -34,7 +36,7 @@ export const siteSettingsSchema = z.object({
   radius: z.number().min(0).max(2).catch(1.25).default(1.25),
   fontFamily: z.enum(["inter", "syne", "manrope", "outfit", "barlow", "system"]).catch("inter").default("inter"),
   motion: z.enum(["full", "reduced", "off"]).catch("full").default("full"),
-  heroTitle: copy("Your fitness.", 120), heroHighlight: copy("Your journey.", 120),
+  heroTitle: copy(HEADLINE[0], 120).transform(line => line === "Your fitness." ? HEADLINE[0] : line), heroHighlight: copy(HEADLINE[1], 120).transform(line => line === "Your journey." ? HEADLINE[1] : line),
   heroDescription: copy("Train smarter, eat better, and track every milestone — all in one place."),
   heroCta: copy("Get started", 50), loginTitle: copy("Welcome Back", 100),
   loginDescription: copy("Log in to continue your journey", 250),
